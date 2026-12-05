@@ -3,6 +3,25 @@
 Versões geradas automaticamente pelo workflow [Devlog e versão](.github/workflows/devlog.yml), seguindo [SemVer](https://semver.org/lang/pt-BR/) e Conventional Commits. Não edite o bloco abaixo à mão.
 
 <!-- versions:start -->
+## [0.21.0] — 05/12/2026
+
+- Documentação · registra correções da auditoria, MCP, CI e Docker no README e no cofre ([`3737995`](https://github.com/vexel-bot/res/commit/3737995d63fcc18ad406963a7a907ad66a0b4d12)) — Raphael Sparda
+- CI · roda lint, testes, build e pytest em todo PR e push na main ([`4178666`](https://github.com/vexel-bot/res/commit/4178666f80f1df4b2b1ad811aa445b7293bbd5f4)) — Raphael Sparda
+- Funcionalidade · **mcp:** servidor MCP do Estúdio de Vídeo para editar sem API paga ([`77b7363`](https://github.com/vexel-bot/res/commit/77b73636b139f81c9a89e825a332677ed258adb4)) — Raphael Sparda
+
+## [0.20.3] — 05/12/2026
+
+- Build · **deploy:** imagem da API dos Studios, compose e catálogo de evolução na web ([`86fe379`](https://github.com/vexel-bot/res/commit/86fe3792171c4debdad0acff7974fb9f1c04f9b4)) — Raphael Sparda
+- Correção · **video:** restringe cena programática a gestores, com cota e runtime isolado ([`61cef70`](https://github.com/vexel-bot/res/commit/61cef70fc94d01b8c2f7cba3e4b08062d90662dc)) — Raphael Sparda
+
+## [0.20.2] — 05/12/2026
+
+- Correção · **api:** protege proxy dos Studios, contexto do ambiente e prompts legados ([`6c4b03b`](https://github.com/vexel-bot/res/commit/6c4b03bd5893ceccdb049b31c8a1f88304b2cc79)) — Raphael Sparda
+
+## [0.20.1] — 05/12/2026
+
+- Correção · **governanca:** fecha registro por IDs do cliente, ordena eventos do Stripe e endurece login ([`07cfc52`](https://github.com/vexel-bot/res/commit/07cfc529a2fbb764cf61a8b50e1d91eea94e1146)) — Raphael Sparda
+
 ## [0.20.0] — 05/12/2026
 
 - Documentação · **video:** distingue a prévia da restauração em Volta ([`b1c25b5`](https://github.com/vexel-bot/res/commit/b1c25b56edaa9e82346548b91b0f12edc2a1c2a6)) — Codex (@codex)

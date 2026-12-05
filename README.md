@@ -5,7 +5,7 @@
 ### Estúdios de imagem, vídeo e publicidade com IA, governança comercial e execução local
 
 <!-- version-badge:start -->
-[![Versão](https://img.shields.io/badge/vers%C3%A3o-0.20.0-FF5C5C?style=for-the-badge)](CHANGELOG.md)
+[![Versão](https://img.shields.io/badge/vers%C3%A3o-0.21.0-FF5C5C?style=for-the-badge)](CHANGELOG.md)
 <!-- version-badge:end -->
 
 ![Node](https://img.shields.io/badge/Node-22-5FA04E?style=flat-square&logo=nodedotjs&logoColor=white)
@@ -31,6 +31,195 @@
 Cada commit novo na `main` vira um dropdown com **autor**, versão, tipo, link do commit e arquivos alterados. Clique para abrir. Os 15 mais recentes ficam aqui; o histórico completo por versão está no [CHANGELOG](CHANGELOG.md). Este bloco é regenerado pelo workflow, não edite à mão.
 
 <!-- devlog:start -->
+<details>
+<summary><b>v0.21.0</b> · 05/12/2026 · Documentação: registra correções da auditoria, MCP, CI e Docker no README e no cofre — <i>Raphael Sparda</i></summary>
+
+- **Autor:** Raphael Sparda
+- **Commit:** [`3737995d6`](https://github.com/vexel-bot/res/commit/3737995d63fcc18ad406963a7a907ad66a0b4d12)
+- **Versão:** `0.21.0` (sem mudança de versão)
+- **Tipo:** Documentação
+
+**Descrição**
+
+> Checklist da auditoria, devlog com commits e versão, nota do Estúdio de Vídeo
+> com o servidor MCP, e seções do README sobre CI, implantação com Docker e
+> edição de vídeo pelo MCP.
+
+**Arquivos (4)**
+
+- alterado: `"Clicko - Desenvolvimento/01 Produto/Est\303\272dio de V\303\255deo.md"`
+- adicionado: `"Clicko - Desenvolvimento/02 Planejamento/Checklist de corre\303\247\303\265es da auditoria.md"`
+- alterado: `"Clicko - Desenvolvimento/03 Hist\303\263rico/Devlog.md"`
+- alterado: `README.md`
+
+</details>
+
+<details>
+<summary><b>v0.21.0</b> · 05/12/2026 · CI: roda lint, testes, build e pytest em todo PR e push na main — <i>Raphael Sparda</i></summary>
+
+- **Autor:** Raphael Sparda
+- **Commit:** [`4178666f8`](https://github.com/vexel-bot/res/commit/4178666f80f1df4b2b1ad811aa445b7293bbd5f4)
+- **Versão:** `0.21.0` (sem mudança de versão)
+- **Tipo:** CI
+
+**Descrição**
+
+> Job python bloqueante com os testes do MCP e as suítes verificadas dos
+> Studios; pytest completo informativo até as falhas conhecidas serem corrigidas.
+> O bot do devlog só usa chore(release) quando a versão muda.
+
+**Arquivos (2)**
+
+- adicionado: `.github/workflows/ci.yml`
+- alterado: `.github/workflows/devlog.yml`
+
+</details>
+
+<details>
+<summary><b>v0.21.0</b> · 05/12/2026 · Funcionalidade(mcp): servidor MCP do Estúdio de Vídeo para editar sem API paga — <i>Raphael Sparda</i></summary>
+
+- **Autor:** Raphael Sparda
+- **Commit:** [`77b73636b`](https://github.com/vexel-bot/res/commit/77b73636b139f81c9a89e825a332677ed258adb4)
+- **Versão:** `0.21.0` (antes `0.20.3`)
+- **Tipo:** Funcionalidade · escopo `mcp`
+
+**Descrição**
+
+> clicko-studios expõe projetos, envio de materiais, quadros, análise, operações
+> da direção, montagem FFmpeg e download pela API local dos Studios. O cliente
+> MCP (Claude Code, Claude Desktop, Codex) faz a direção; a operação claude paga
+> não é exposta. Aceita somente Studios em loopback e assina o token da ponte
+> com a chave local. Launcher em scripts/mcp-studios.mjs, registro em .mcp.json
+> e npm run mcp:studios.
+
+**Arquivos (6)**
+
+- adicionado: `.mcp.json`
+- adicionado: `mcp-server/clicko_studios_mcp.py`
+- adicionado: `mcp-server/requirements.txt`
+- adicionado: `mcp-server/test_clicko_studios_mcp.py`
+- alterado: `package.json`
+- adicionado: `scripts/mcp-studios.mjs`
+
+</details>
+
+<details>
+<summary><b>v0.20.3</b> · 05/12/2026 · Build(deploy): imagem da API dos Studios, compose e catálogo de evolução na web — <i>Raphael Sparda</i></summary>
+
+- **Autor:** Raphael Sparda
+- **Commit:** [`86fe37921`](https://github.com/vexel-bot/res/commit/86fe3792171c4debdad0acff7974fb9f1c04f9b4)
+- **Versão:** `0.20.3` (sem mudança de versão)
+- **Tipo:** Build · escopo `deploy`
+
+**Descrição**
+
+> A imagem web passa a levar docs/evolution. Novos backend/Dockerfile (uvicorn,
+> Alembic, layout /opt/clicko) e docker-compose.yml com web, Studios, migração,
+> PostgreSQL e Redis. Não validado com Docker nesta máquina.
+
+**Arquivos (5)**
+
+- alterado: `Dockerfile`
+- alterado: `Dockerfile.dockerignore`
+- adicionado: `backend/Dockerfile`
+- adicionado: `backend/Dockerfile.dockerignore`
+- adicionado: `docker-compose.yml`
+
+</details>
+
+<details>
+<summary><b>v0.20.3</b> · 05/12/2026 · Correção(video): restringe cena programática a gestores, com cota e runtime isolado — <i>Raphael Sparda</i></summary>
+
+- **Autor:** Raphael Sparda
+- **Commit:** [`61cef70fc`](https://github.com/vexel-bot/res/commit/61cef70fc94d01b8c2f7cba3e4b08062d90662dc)
+- **Versão:** `0.20.3` (antes `0.20.2`)
+- **Tipo:** Correção · escopo `video`
+
+**Descrição**
+
+> A operação scene exige Owner ou Admin, respeita CLICKO_DIRECTION_SCENE_HOURLY_LIMIT
+> por ambiente (429 ao exceder) e aceita CLICKO_DIRECTION_CONTAINER_RUNTIME
+> (por exemplo runsc) no docker run. Comentário registra que a trava do
+> orçamento de edição é global.
+
+**Arquivos (5)**
+
+- alterado: `backend/app/providers/studios/direction_scene.py`
+- alterado: `backend/app/routers/studio_direction.py`
+- alterado: `backend/app/services/studios/contextual_editing.py`
+- alterado: `backend/app/services/studios/video_direction.py`
+- alterado: `backend/tests/test_video_direction.py`
+
+</details>
+
+<details>
+<summary><b>v0.20.2</b> · 05/12/2026 · Correção(api): protege proxy dos Studios, contexto do ambiente e prompts legados — <i>Raphael Sparda</i></summary>
+
+- **Autor:** Raphael Sparda
+- **Commit:** [`6c4b03bd5`](https://github.com/vexel-bot/res/commit/6c4b03bd5893ceccdb049b31c8a1f88304b2cc79)
+- **Versão:** `0.20.2` (antes `0.20.1`)
+- **Tipo:** Correção · escopo `api`
+
+**Descrição**
+
+> - Proxy recusa segmentos . e .. (inclusive codificados) e confere o caminho
+>   resolvido.
+> - Rotas /api/ai/* debitam klic_credits; Radar e /api/ai usam o ambiente da
+>   sessão e recusam workspaceId divergente.
+> - Campos do usuário entram nos prompts como literais JSON e o contexto do
+>   ambiente vai delimitado.
+> - Rotas legadas usam o cliente da KLIC; chat autentica uma vez; sai o
+>   brandCompatibilityScore heurístico.
+> - /api/* inexistente responde 404 JSON; /api/capabilities exige sessão;
+>   /api/ready não expõe o driver de armazenamento.
+
+**Arquivos (7)**
+
+- alterado: `server.ts`
+- adicionado: `server/klic/legacyCredits.test.ts`
+- adicionado: `server/klic/legacyCredits.ts`
+- adicionado: `server/klic/promptSafety.test.ts`
+- adicionado: `server/klic/promptSafety.ts`
+- alterado: `server/studios/proxy.test.ts`
+- alterado: `server/studios/proxy.ts`
+
+</details>
+
+<details>
+<summary><b>v0.20.1</b> · 05/12/2026 · Correção(governanca): fecha registro por IDs do cliente, ordena eventos do Stripe e endurece login — <i>Raphael Sparda</i></summary>
+
+- **Autor:** Raphael Sparda
+- **Commit:** [`07cfc529a`](https://github.com/vexel-bot/res/commit/07cfc529a2fbb764cf61a8b50e1d91eea94e1146)
+- **Versão:** `0.20.1` (antes `0.20.0`)
+- **Tipo:** Correção · escopo `governanca`
+
+**Descrição**
+
+> - /workspaces/register gera os IDs no servidor e exige a mesma origem; o seed
+>   de demonstração só carrega em development e test.
+> - Webhook do Stripe ignora eventos mais antigos que o último aplicado
+>   (lastProviderEventCreated).
+> - Limites de tentativa no cadastro e no login (IP+e-mail, e-mail, IP), scrypt
+>   também para e-mail inexistente, mapa de tentativas limitado e regra de senha
+>   no aceite de convite.
+> - Compactação do estado antes de cada mutação (sessões e tokens vencidos,
+>   auditoria por ambiente, eventos de cobrança por 90 dias).
+> - Snapshot de rollback refeito depois das chamadas ao Stripe e do avatar.
+
+**Arquivos (9)**
+
+- alterado: `server/auth.test.ts`
+- adicionado: `server/authThrottle.test.ts`
+- alterado: `server/billing.test.ts`
+- alterado: `server/governance.test.ts`
+- alterado: `server/governance.ts`
+- adicionado: `server/governanceCompaction.test.ts`
+- adicionado: `server/governanceSeed.test.ts`
+- alterado: `src/context/GovernanceContext.tsx`
+- alterado: `src/types.ts`
+
+</details>
+
 <details>
 <summary><b>v0.20.0</b> · 05/12/2026 · Documentação(video): distingue a prévia da restauração em Volta — <i>Codex (@codex)</i></summary>
 
@@ -202,183 +391,6 @@ Cada commit novo na `main` vira um dropdown com **autor**, versão, tipo, link d
 - adicionado: `src/studios/video/SceneMaterialComparison.tsx`
 - alterado: `src/studios/video/SceneMaterialSearch.tsx`
 - alterado: `src/studios/video/VideoSceneCards.tsx`
-
-</details>
-
-<details>
-<summary><b>v0.16.0</b> · 05/12/2026 · Funcionalidade(video): marca momentos editoriais na revisão de cena — <i>Codex (@codex)</i></summary>
-
-- **Autor:** Codex (@codex)
-- **Commit:** [`599111b93`](https://github.com/vexel-bot/res/commit/599111b93606f15ff343511dee50613790e4fe39)
-- **Versão:** `0.16.0` (antes `0.15.0`)
-- **Tipo:** Funcionalidade · escopo `video`
-
-**Arquivos (12)**
-
-- alterado: `"Clicko - Desenvolvimento/01 Produto/Est\303\272dio de V\303\255deo.md"`
-- alterado: `Clicko - Desenvolvimento/02 Planejamento/Roadmap.md`
-- alterado: `"Clicko - Desenvolvimento/03 Hist\303\263rico/Devlog.md"`
-- alterado: `backend/app/domain/studios/scene_cards.py`
-- alterado: `backend/app/routers/studio_direction.py`
-- alterado: `backend/app/services/studios/scene_review_records.py`
-- alterado: `backend/tests/test_video_direction.py`
-- alterado: `docs/plans/2026-12-05-clicko-roteiro-materiais-prova-visual.md`
-- alterado: `src/studios/video/SceneReviewHistory.tsx`
-- adicionado: `src/studios/video/SceneReviewMoments.tsx`
-- alterado: `src/studios/video/VideoSequenceReview.tsx`
-- alterado: `src/studios/video/sceneReviewModel.ts`
-
-</details>
-
-<details>
-<summary><b>v0.15.0</b> · 05/12/2026 · Funcionalidade(video): busca referências externas pela lacuna da ficha — <i>Codex (@codex)</i></summary>
-
-- **Autor:** Codex (@codex)
-- **Commit:** [`a8de15ad7`](https://github.com/vexel-bot/res/commit/a8de15ad789c580060cda99375879f2737922a36)
-- **Versão:** `0.15.0` (antes `0.14.0`)
-- **Tipo:** Funcionalidade · escopo `video`
-
-**Arquivos (12)**
-
-- alterado: `"Clicko - Desenvolvimento/01 Produto/Est\303\272dio de V\303\255deo.md"`
-- alterado: `Clicko - Desenvolvimento/02 Planejamento/Roadmap.md`
-- alterado: `"Clicko - Desenvolvimento/03 Hist\303\263rico/Devlog.md"`
-- alterado: `backend/app/domain/studios/scene_cards.py`
-- alterado: `backend/app/routers/studio_direction.py`
-- alterado: `backend/app/services/studios/craft_material_search.py`
-- adicionado: `backend/app/services/studios/scene_reference_search.py`
-- alterado: `backend/tests/test_video_direction.py`
-- alterado: `docs/plans/2026-12-05-clicko-roteiro-materiais-prova-visual.md`
-- alterado: `src/studios/video/SceneExternalReferences.tsx`
-- adicionado: `src/studios/video/SceneReferenceSearch.tsx`
-- alterado: `src/studios/video/VideoSceneCards.tsx`
-
-</details>
-
-<details>
-<summary><b>v0.14.0</b> · 05/12/2026 · Funcionalidade(video): cadastra referências externas nas fichas de cena — <i>Codex (@codex)</i></summary>
-
-- **Autor:** Codex (@codex)
-- **Commit:** [`2964fd8e0`](https://github.com/vexel-bot/res/commit/2964fd8e031958c00c326f04955bf2c430a69582)
-- **Versão:** `0.14.0` (antes `0.13.0`)
-- **Tipo:** Funcionalidade · escopo `video`
-
-**Arquivos (10)**
-
-- alterado: `"Clicko - Desenvolvimento/01 Produto/Est\303\272dio de V\303\255deo.md"`
-- alterado: `Clicko - Desenvolvimento/02 Planejamento/Roadmap.md`
-- alterado: `"Clicko - Desenvolvimento/03 Hist\303\263rico/Devlog.md"`
-- alterado: `backend/app/domain/studios/scene_cards.py`
-- alterado: `backend/app/routers/studio_direction.py`
-- alterado: `backend/tests/test_video_direction.py`
-- alterado: `docs/plans/2026-12-05-clicko-roteiro-materiais-prova-visual.md`
-- adicionado: `src/studios/video/SceneExternalReferences.tsx`
-- alterado: `src/studios/video/SceneMaterialSearch.tsx`
-- alterado: `src/studios/video/VideoSceneCards.tsx`
-
-</details>
-
-<details>
-<summary><b>v0.13.0</b> · 05/12/2026 · Funcionalidade(video): registra observações da revisão por versão do material — <i>Codex (@codex)</i></summary>
-
-- **Autor:** Codex (@codex)
-- **Commit:** [`a3c856fae`](https://github.com/vexel-bot/res/commit/a3c856faef590b3bba6ff040e95df039902ef5bb)
-- **Versão:** `0.13.0` (antes `0.12.0`)
-- **Tipo:** Funcionalidade · escopo `video`
-
-**Arquivos (13)**
-
-- alterado: `"Clicko - Desenvolvimento/01 Produto/Est\303\272dio de V\303\255deo.md"`
-- alterado: `Clicko - Desenvolvimento/02 Planejamento/Roadmap.md`
-- alterado: `"Clicko - Desenvolvimento/03 Hist\303\263rico/Devlog.md"`
-- alterado: `backend/app/domain/studios/scene_cards.py`
-- alterado: `backend/app/routers/studio_direction.py`
-- adicionado: `backend/app/services/studios/scene_review_records.py`
-- alterado: `backend/tests/test_video_direction.py`
-- alterado: `docs/plans/2026-12-05-clicko-roteiro-materiais-prova-visual.md`
-- adicionado: `src/studios/video/SceneReviewHistory.tsx`
-- alterado: `src/studios/video/VideoDirectionPanel.tsx`
-- alterado: `src/studios/video/VideoSceneCards.tsx`
-- alterado: `src/studios/video/VideoSequenceReview.tsx`
-- adicionado: `src/studios/video/sceneReviewModel.ts`
-
-</details>
-
-<details>
-<summary><b>v0.12.0</b> · 05/12/2026 · Funcionalidade(video): liga fichas ao roteiro e às posições da montagem — <i>Codex (@codex)</i></summary>
-
-- **Autor:** Codex (@codex)
-- **Commit:** [`294bddd50`](https://github.com/vexel-bot/res/commit/294bddd50b4863e30c81091bb904a8bd12384d05)
-- **Versão:** `0.12.0` (antes `0.11.0`)
-- **Tipo:** Funcionalidade · escopo `video`
-
-**Arquivos (14)**
-
-- alterado: `"Clicko - Desenvolvimento/01 Produto/Est\303\272dio de V\303\255deo.md"`
-- alterado: `Clicko - Desenvolvimento/02 Planejamento/Roadmap.md`
-- alterado: `"Clicko - Desenvolvimento/03 Hist\303\263rico/Devlog.md"`
-- alterado: `backend/app/domain/studios/scene_cards.py`
-- alterado: `backend/app/routers/studio_direction.py`
-- alterado: `backend/app/services/studios/kernel.py`
-- alterado: `backend/app/services/studios/scene_materials.py`
-- adicionado: `backend/app/services/studios/scene_positions.py`
-- alterado: `backend/tests/test_video_direction.py`
-- alterado: `docs/plans/2026-12-05-clicko-roteiro-materiais-prova-visual.md`
-- alterado: `src/studios/video/SceneMaterialSearch.tsx`
-- adicionado: `src/studios/video/SceneScriptEditor.tsx`
-- alterado: `src/studios/video/VideoAssemblyStudio.tsx`
-- alterado: `src/studios/video/VideoSceneCards.tsx`
-
-</details>
-
-<details>
-<summary><b>v0.11.0</b> · 05/12/2026 · Funcionalidade(video): busca materiais por função editorial — <i>Codex (@codex)</i></summary>
-
-- **Autor:** Codex (@codex)
-- **Commit:** [`c97e050b9`](https://github.com/vexel-bot/res/commit/c97e050b93c5e30ab883f841520e57b71edfee24)
-- **Versão:** `0.11.0` (antes `0.10.0`)
-- **Tipo:** Funcionalidade · escopo `video`
-
-**Arquivos (12)**
-
-- alterado: `"Clicko - Desenvolvimento/01 Produto/Est\303\272dio de V\303\255deo.md"`
-- alterado: `Clicko - Desenvolvimento/02 Planejamento/Roadmap.md`
-- alterado: `"Clicko - Desenvolvimento/03 Hist\303\263rico/Devlog.md"`
-- alterado: `backend/app/domain/studios/scene_cards.py`
-- alterado: `backend/app/routers/studio_direction.py`
-- alterado: `backend/app/services/studios/editing_resources.py`
-- adicionado: `backend/app/services/studios/scene_materials.py`
-- alterado: `backend/tests/test_video_direction.py`
-- alterado: `docs/plans/2026-12-05-clicko-roteiro-materiais-prova-visual.md`
-- adicionado: `src/studios/video/SceneMaterialSearch.tsx`
-- alterado: `src/studios/video/VideoDirectionPanel.tsx`
-- alterado: `src/studios/video/VideoSceneCards.tsx`
-
-</details>
-
-<details>
-<summary><b>v0.10.0</b> · 05/12/2026 · Funcionalidade(video): vincula fichas de cena à revisão do original — <i>Codex (@codex)</i></summary>
-
-- **Autor:** Codex (@codex)
-- **Commit:** [`9c1f1399e`](https://github.com/vexel-bot/res/commit/9c1f1399eafa75e3f37abb9b59f504573a24642b)
-- **Versão:** `0.10.0` (antes `0.9.0`)
-- **Tipo:** Funcionalidade · escopo `video`
-
-**Arquivos (13)**
-
-- alterado: `"Clicko - Desenvolvimento/01 Produto/Est\303\272dio de V\303\255deo.md"`
-- alterado: `Clicko - Desenvolvimento/02 Planejamento/Roadmap.md`
-- alterado: `"Clicko - Desenvolvimento/03 Hist\303\263rico/Devlog.md"`
-- adicionado: `backend/app/domain/studios/scene_cards.py`
-- alterado: `backend/app/providers/studios/sequence_review.py`
-- alterado: `backend/app/routers/studio_direction.py`
-- alterado: `backend/app/services/studios/kernel.py`
-- alterado: `backend/tests/test_video_direction.py`
-- adicionado: `docs/plans/2026-12-05-clicko-roteiro-materiais-prova-visual.md`
-- alterado: `src/studios/video/VideoAssemblyStudio.tsx`
-- alterado: `src/studios/video/VideoDirectionPanel.tsx`
-- adicionado: `src/studios/video/VideoSceneCards.tsx`
-- alterado: `src/studios/video/VideoSequenceReview.tsx`
 
 </details>
 

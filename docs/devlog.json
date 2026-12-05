@@ -1,7 +1,271 @@
 {
-  "version": "0.20.0",
-  "lastSha": "b1c25b56edaa9e82346548b91b0f12edc2a1c2a6",
+  "version": "0.21.0",
+  "lastSha": "3737995d63fcc18ad406963a7a907ad66a0b4d12",
   "entries": [
+    {
+      "sha": "3737995d63fcc18ad406963a7a907ad66a0b4d12",
+      "version": "0.21.0",
+      "previousVersion": "0.21.0",
+      "date": "2026-12-05T16:54:51-03:00",
+      "author": "Raphael Sparda",
+      "login": null,
+      "type": "docs",
+      "scope": null,
+      "breaking": false,
+      "subject": "registra correções da auditoria, MCP, CI e Docker no README e no cofre",
+      "body": "Checklist da auditoria, devlog com commits e versão, nota do Estúdio de Vídeo\ncom o servidor MCP, e seções do README sobre CI, implantação com Docker e\nedição de vídeo pelo MCP.",
+      "fileCount": 4,
+      "files": [
+        {
+          "status": "M",
+          "path": "\"Clicko - Desenvolvimento/01 Produto/Est\\303\\272dio de V\\303\\255deo.md\""
+        },
+        {
+          "status": "A",
+          "path": "\"Clicko - Desenvolvimento/02 Planejamento/Checklist de corre\\303\\247\\303\\265es da auditoria.md\""
+        },
+        {
+          "status": "M",
+          "path": "\"Clicko - Desenvolvimento/03 Hist\\303\\263rico/Devlog.md\""
+        },
+        {
+          "status": "M",
+          "path": "README.md"
+        }
+      ]
+    },
+    {
+      "sha": "4178666f80f1df4b2b1ad811aa445b7293bbd5f4",
+      "version": "0.21.0",
+      "previousVersion": "0.21.0",
+      "date": "2026-12-05T16:54:35-03:00",
+      "author": "Raphael Sparda",
+      "login": null,
+      "type": "ci",
+      "scope": null,
+      "breaking": false,
+      "subject": "roda lint, testes, build e pytest em todo PR e push na main",
+      "body": "Job python bloqueante com os testes do MCP e as suítes verificadas dos\nStudios; pytest completo informativo até as falhas conhecidas serem corrigidas.\nO bot do devlog só usa chore(release) quando a versão muda.",
+      "fileCount": 2,
+      "files": [
+        {
+          "status": "A",
+          "path": ".github/workflows/ci.yml"
+        },
+        {
+          "status": "M",
+          "path": ".github/workflows/devlog.yml"
+        }
+      ]
+    },
+    {
+      "sha": "77b73636b139f81c9a89e825a332677ed258adb4",
+      "version": "0.21.0",
+      "previousVersion": "0.20.3",
+      "date": "2026-12-05T16:54:35-03:00",
+      "author": "Raphael Sparda",
+      "login": null,
+      "type": "feat",
+      "scope": "mcp",
+      "breaking": false,
+      "subject": "servidor MCP do Estúdio de Vídeo para editar sem API paga",
+      "body": "clicko-studios expõe projetos, envio de materiais, quadros, análise, operações\nda direção, montagem FFmpeg e download pela API local dos Studios. O cliente\nMCP (Claude Code, Claude Desktop, Codex) faz a direção; a operação claude paga\nnão é exposta. Aceita somente Studios em loopback e assina o token da ponte\ncom a chave local. Launcher em scripts/mcp-studios.mjs, registro em .mcp.json\ne npm run mcp:studios.",
+      "fileCount": 6,
+      "files": [
+        {
+          "status": "A",
+          "path": ".mcp.json"
+        },
+        {
+          "status": "A",
+          "path": "mcp-server/clicko_studios_mcp.py"
+        },
+        {
+          "status": "A",
+          "path": "mcp-server/requirements.txt"
+        },
+        {
+          "status": "A",
+          "path": "mcp-server/test_clicko_studios_mcp.py"
+        },
+        {
+          "status": "M",
+          "path": "package.json"
+        },
+        {
+          "status": "A",
+          "path": "scripts/mcp-studios.mjs"
+        }
+      ]
+    },
+    {
+      "sha": "86fe3792171c4debdad0acff7974fb9f1c04f9b4",
+      "version": "0.20.3",
+      "previousVersion": "0.20.3",
+      "date": "2026-12-05T16:54:35-03:00",
+      "author": "Raphael Sparda",
+      "login": null,
+      "type": "build",
+      "scope": "deploy",
+      "breaking": false,
+      "subject": "imagem da API dos Studios, compose e catálogo de evolução na web",
+      "body": "A imagem web passa a levar docs/evolution. Novos backend/Dockerfile (uvicorn,\nAlembic, layout /opt/clicko) e docker-compose.yml com web, Studios, migração,\nPostgreSQL e Redis. Não validado com Docker nesta máquina.",
+      "fileCount": 5,
+      "files": [
+        {
+          "status": "M",
+          "path": "Dockerfile"
+        },
+        {
+          "status": "M",
+          "path": "Dockerfile.dockerignore"
+        },
+        {
+          "status": "A",
+          "path": "backend/Dockerfile"
+        },
+        {
+          "status": "A",
+          "path": "backend/Dockerfile.dockerignore"
+        },
+        {
+          "status": "A",
+          "path": "docker-compose.yml"
+        }
+      ]
+    },
+    {
+      "sha": "61cef70fc94d01b8c2f7cba3e4b08062d90662dc",
+      "version": "0.20.3",
+      "previousVersion": "0.20.2",
+      "date": "2026-12-05T16:54:34-03:00",
+      "author": "Raphael Sparda",
+      "login": null,
+      "type": "fix",
+      "scope": "video",
+      "breaking": false,
+      "subject": "restringe cena programática a gestores, com cota e runtime isolado",
+      "body": "A operação scene exige Owner ou Admin, respeita CLICKO_DIRECTION_SCENE_HOURLY_LIMIT\npor ambiente (429 ao exceder) e aceita CLICKO_DIRECTION_CONTAINER_RUNTIME\n(por exemplo runsc) no docker run. Comentário registra que a trava do\norçamento de edição é global.",
+      "fileCount": 5,
+      "files": [
+        {
+          "status": "M",
+          "path": "backend/app/providers/studios/direction_scene.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/app/routers/studio_direction.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/app/services/studios/contextual_editing.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/app/services/studios/video_direction.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/tests/test_video_direction.py"
+        }
+      ]
+    },
+    {
+      "sha": "6c4b03bd5893ceccdb049b31c8a1f88304b2cc79",
+      "version": "0.20.2",
+      "previousVersion": "0.20.1",
+      "date": "2026-12-05T16:54:34-03:00",
+      "author": "Raphael Sparda",
+      "login": null,
+      "type": "fix",
+      "scope": "api",
+      "breaking": false,
+      "subject": "protege proxy dos Studios, contexto do ambiente e prompts legados",
+      "body": "- Proxy recusa segmentos . e .. (inclusive codificados) e confere o caminho\n  resolvido.\n- Rotas /api/ai/* debitam klic_credits; Radar e /api/ai usam o ambiente da\n  sessão e recusam workspaceId divergente.\n- Campos do usuário entram nos prompts como literais JSON e o contexto do\n  ambiente vai delimitado.\n- Rotas legadas usam o cliente da KLIC; chat autentica uma vez; sai o\n  brandCompatibilityScore heurístico.\n- /api/* inexistente responde 404 JSON; /api/capabilities exige sessão;\n  /api/ready não expõe o driver de armazenamento.",
+      "fileCount": 7,
+      "files": [
+        {
+          "status": "M",
+          "path": "server.ts"
+        },
+        {
+          "status": "A",
+          "path": "server/klic/legacyCredits.test.ts"
+        },
+        {
+          "status": "A",
+          "path": "server/klic/legacyCredits.ts"
+        },
+        {
+          "status": "A",
+          "path": "server/klic/promptSafety.test.ts"
+        },
+        {
+          "status": "A",
+          "path": "server/klic/promptSafety.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/studios/proxy.test.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/studios/proxy.ts"
+        }
+      ]
+    },
+    {
+      "sha": "07cfc529a2fbb764cf61a8b50e1d91eea94e1146",
+      "version": "0.20.1",
+      "previousVersion": "0.20.0",
+      "date": "2026-12-05T16:54:34-03:00",
+      "author": "Raphael Sparda",
+      "login": null,
+      "type": "fix",
+      "scope": "governanca",
+      "breaking": false,
+      "subject": "fecha registro por IDs do cliente, ordena eventos do Stripe e endurece login",
+      "body": "- /workspaces/register gera os IDs no servidor e exige a mesma origem; o seed\n  de demonstração só carrega em development e test.\n- Webhook do Stripe ignora eventos mais antigos que o último aplicado\n  (lastProviderEventCreated).\n- Limites de tentativa no cadastro e no login (IP+e-mail, e-mail, IP), scrypt\n  também para e-mail inexistente, mapa de tentativas limitado e regra de senha\n  no aceite de convite.\n- Compactação do estado antes de cada mutação (sessões e tokens vencidos,\n  auditoria por ambiente, eventos de cobrança por 90 dias).\n- Snapshot de rollback refeito depois das chamadas ao Stripe e do avatar.",
+      "fileCount": 9,
+      "files": [
+        {
+          "status": "M",
+          "path": "server/auth.test.ts"
+        },
+        {
+          "status": "A",
+          "path": "server/authThrottle.test.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/billing.test.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/governance.test.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/governance.ts"
+        },
+        {
+          "status": "A",
+          "path": "server/governanceCompaction.test.ts"
+        },
+        {
+          "status": "A",
+          "path": "server/governanceSeed.test.ts"
+        },
+        {
+          "status": "M",
+          "path": "src/context/GovernanceContext.tsx"
+        },
+        {
+          "status": "M",
+          "path": "src/types.ts"
+        }
+      ]
+    },
     {
       "sha": "b1c25b56edaa9e82346548b91b0f12edc2a1c2a6",
       "version": "0.20.0",
