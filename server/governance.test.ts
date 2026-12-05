@@ -195,8 +195,9 @@ test('governance API regression audit', async t => {
     assert.equal(analystInvite.licenseId, undefined, 'an invite must not consume a license unless explicitly reserved');
     assert.equal((await call('/licenses')).status, 200);
     assert.equal((await (await call('/licenses')).json()).filter((license: any) => license.status === 'in_use').length, 1);
+    assert.equal((await call('/invites/accept', 'POST', { token: analystInvite.developmentInviteToken, password: 'alllowercase' }, {})).status, 400);
     assert.equal((await call('/invites/accept', 'POST', { token: analystInvite.developmentInviteToken, password: 'ValidPass1' }, {})).status, 200);
-    const analyst = { 'x-workspace-id': 'ws-1', 'x-user-id': analystInvite.id };
+    const analyst ={ 'x-workspace-id': 'ws-1', 'x-user-id': analystInvite.id };
     assert.equal((await call('/access/modules/analytics', 'GET', undefined, analyst)).status, 200);
     assert.equal((await call('/access/modules/create-image', 'GET', undefined, analyst)).status, 403);
     assert.equal((await call('/subscription', 'GET', undefined, analyst)).status, 403);

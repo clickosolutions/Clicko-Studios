@@ -311,6 +311,8 @@ export interface WorkspaceSubscription {
   quotaOverrides?: Partial<Record<UsageResource, number | null>>;
   history?: SubscriptionHistoryEntry[];
   accessOverride?: { enabled: boolean; reason: string };
+  /** Stripe `event.created` (Unix seconds) of the newest provider event applied. */
+  lastProviderEventCreated?: number;
 }
 
 export interface GovernanceWorkspace {

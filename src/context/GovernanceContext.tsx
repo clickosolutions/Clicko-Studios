@@ -136,7 +136,8 @@ export const GovernanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       const response = await fetch('/api/governance/workspaces/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ workspaceId, userId, name: newAcc.name, type: newAcc.type, email: newAcc.email, planName: newAcc.planName }),
+        // The server generates the workspace and member identifiers.
+        body: JSON.stringify({ name: newAcc.name, type: newAcc.type, planName: newAcc.planName }),
       });
       if (!response.ok) throw new Error('Não foi possível criar o ambiente isolado.');
     } catch (error) {

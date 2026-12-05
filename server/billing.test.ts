@@ -99,4 +99,19 @@ test('billing gates access and only signed idempotent provider events activate a
   const managedFailure = { id: 'evt_managed_failed', type: 'invoice.payment_failed', data: { object: { subscription: 'sub_managed', customer: 'cus_managed' } } };
   assert.equal((await sendEvent(managedFailure)).status, 200);
   assert.equal((await call(`/clients/${clientId}/operation-access`, 'GET', undefined, cookie)).status, 402);
+
+  // Stripe may deliver an older invoice.paid after the deletion; it must not reactivate access.
+  const deleted = { id: 'evt_subscription_deleted', type: 'customer.subscription.deleted', created: 2_000_000_000, data: { object: { id: 'sub_test', customer: 'cus_test', metadata: { workspaceId: created.account.workspaceId } } } };
+  assert.equal((await sendEvent(deleted)).status, 200);
+  const latePaid = { id: 'evt_invoice_paid_late', type: 'invoice.paid', created: 1_999_999_000, data: { object: { subscription: 'sub_test', customer: 'cus_test', metadata: { workspaceId: created.account.workspaceId } } } };
+  const lateResponse = await sendEvent(latePaid);
+  assert.equal(lateResponse.status, 200);
+  assert.equal((await lateResponse.json()).stale, true);
+  assert.equal((await (await sendEvent(latePaid)).json()).duplicate, true);
+  const ended = await (await call('/billing/status', 'GET', undefined, cookie)).json();
+  assert.equal(ended.subscription.status, 'ended');
+  assert.equal(ended.accessAllowed, false);
+  const newerPaid = { id: 'evt_invoice_paid_newer', type: 'invoice.paid', created: 2_000_000_100, data: { object: { subscription: 'sub_test', customer: 'cus_test', metadata: { workspaceId: created.account.workspaceId } } } };
+  assert.equal((await (await sendEvent(newerPaid)).json()).stale, undefined);
+  assert.equal((await (await call('/billing/status', 'GET', undefined, cookie)).json()).subscription.status, 'active');
 });

@@ -85,12 +85,20 @@ test('authentication protects private routes and completes signup, verification,
   assert.match(verified.headers.get('set-cookie')!, /SameSite=Strict/i);
   assert.equal((await json('/auth/verify-email', 'POST', { token: signupBody.developmentToken })).status, 400);
   assert.equal((await json('/session', 'GET', undefined, cookie)).status, 200);
-  const secondWorkspace = await json('/workspaces/register', 'POST', { workspaceId: 'ws-auth-company', userId: 'usr-auth-company', name: 'Empresa Segura', type: 'company' }, cookie);
+  // Request IDs naming the seeded administrator must not attach the caller to that workspace.
+  const secondWorkspace = await json('/workspaces/register', 'POST', { workspaceId: 'ws-1', userId: 'usr-master', name: 'Empresa Segura', type: 'company' }, cookie);
   assert.equal(secondWorkspace.status, 201);
+  const registered = (await secondWorkspace.json()) as { workspace: { id: string }; user: { id: string } };
+  assert.notEqual(registered.workspace.id, 'ws-1');
+  assert.notEqual(registered.user.id, 'usr-master');
+  assert.match(registered.workspace.id, /^ws-company-/);
   const switchedSession = await (await json('/auth/session', 'GET', undefined, cookie)).json();
-  assert.equal(switchedSession.account.workspaceId, 'ws-auth-company');
+  assert.equal(switchedSession.account.workspaceId, registered.workspace.id);
   assert.equal(switchedSession.accounts.length, 2);
-  const switchedBack = await json('/auth/session/workspace', 'POST', { workspaceId: switchedSession.accounts.find((item: { workspaceId: string }) => item.workspaceId !== 'ws-auth-company').workspaceId }, cookie);
+  assert.equal(switchedSession.accounts.some((item: { workspaceId: string }) => item.workspaceId === 'ws-1'), false);
+  assert.equal((await json('/auth/session/workspace', 'POST', { workspaceId: 'ws-1' }, cookie)).status, 403);
+  assert.equal((await json('/workspaces/register', 'POST', { name: 'Origem externa', type: 'company' }, cookie, 'https://attacker.invalid')).status, 403);
+  const switchedBack = await json('/auth/session/workspace', 'POST', { workspaceId: switchedSession.accounts.find((item: { workspaceId: string }) => item.workspaceId !== registered.workspace.id).workspaceId }, cookie);
   assert.equal(switchedBack.status, 200);
   assert.equal((await json('/auth/session/workspace', 'POST', { workspaceId: 'ws-foreign' }, cookie)).status, 403);
 

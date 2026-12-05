@@ -110,7 +110,12 @@ const developmentPlan: SaaSPlan = { id: 'development', name: 'Desenvolvimento', 
   audience: 'organization', includedLicenses: 1, entitlements: unlimitedEntitlements,
   capabilities: baseCapabilities, catalogVersion: 'local-dev-v1' };
 
-const workspaces: GovernanceWorkspace[] = [{
+// Demonstration identities exist only for local development and automated tests.
+// Any other environment, including an unset NODE_ENV, starts without them.
+const DEMO_SEED_ENABLED = ['development', 'test'].includes(process.env.NODE_ENV || '');
+const DEMO_SEED_WORKSPACE_IDS = ['ws-1', 'ws-personal'];
+
+const workspaces: GovernanceWorkspace[] = !DEMO_SEED_ENABLED ? [] : [{
   id: 'ws-1',
   name: 'Clicko Studio',
   logo: '/clicko-ai-studios-logo-stacked.png',
@@ -136,12 +141,12 @@ const workspaces: GovernanceWorkspace[] = [{
   settings: { inviteExpiryDays: 7, requireApproval: false, timezone: 'America/Sao_Paulo' },
 }];
 
-const users: WorkspaceMember[] = [
+const users: WorkspaceMember[] = !DEMO_SEED_ENABLED ? [] : [
   { id: 'usr-master', workspaceId: 'ws-1', name: 'Pedro Henrique', email: 'pedro@clickostudio.com', avatar: '', role: 'master', status: 'active', modules: [...moduleIds], permissions: [...rolePresets.master.permissions], scope: allScope(), licenseId: 'license-ws-1-1', lastAccess: new Date().toISOString(), createdAt: '2026-05-18T12:00:00.000Z' },
   { id: 'usr-master-personal', workspaceId: 'ws-personal', name: 'Pedro Henrique', email: 'pedro.henrique@gmail.com', avatar: '', role: 'master', status: 'active', modules: [...moduleIds], permissions: [...rolePresets.master.permissions], scope: allScope(), lastAccess: new Date().toISOString(), createdAt: '2026-06-01T12:00:00.000Z' },
 ];
 
-const subscriptions: WorkspaceSubscription[] = [{
+const subscriptions: WorkspaceSubscription[] = !DEMO_SEED_ENABLED ? [] : [{
   id: 'sub-1', workspaceId: 'ws-1', planId: 'team', status: 'active',
   startedAt: '2026-05-18T12:00:00.000Z', renewsAt: '2026-08-18T12:00:00.000Z',
   billingEmail: 'financeiro@clickostudio.com', paymentMethod: 'Gerenciado pelo provedor seguro', ownerType: 'organization', addOns: [],
@@ -151,7 +156,7 @@ const subscriptions: WorkspaceSubscription[] = [{
   billingEmail: 'pedro.henrique@gmail.com', paymentMethod: 'Gerenciado pelo provedor seguro', ownerType: 'personal_account', addOns: [],
 }];
 
-const licenses: OrganizationLicense[] = Array.from({ length: 6 }, (_, index) => ({
+const licenses: OrganizationLicense[] = Array.from({ length: DEMO_SEED_ENABLED ? 6 : 0 }, (_, index) => ({
   id: `license-ws-1-${index + 1}`, workspaceId: 'ws-1', status: index === 0 ? 'in_use' : 'available',
   ...(index === 0 ? { memberId: 'usr-master' } : {}), createdAt: '2026-05-18T12:00:00.000Z', updatedAt: '2026-05-18T12:00:00.000Z',
 }));
@@ -193,6 +198,8 @@ type RegisteredClient = Omit<ClientOperationRecord, 'portalDocuments'> & {
   independentExpiresAt?: string;
   portalDocuments?: Array<{ id: string; name: string; mime: string; uploadedAt: string; data: string }>;
   managedInitiatorUserId?: string;
+  /** Stripe `event.created` (Unix seconds) of the newest provider event applied. */
+  lastProviderEventCreated?: number;
 };
 const registeredClients: RegisteredClient[] = [];
 type BillingCheckoutSession = {
@@ -501,6 +508,10 @@ function configurePersistence(filename: string | null) {
     const store = new AtomicJsonStore(resolved, validSnapshot);
     restore(store.load(snapshot()));
     repository = store;
+    // Stores created before the seed was restricted keep their records. They are not
+    // deleted automatically because an operator may have claimed them legitimately.
+    const persistedSeed = workspaces.filter(item => DEMO_SEED_WORKSPACE_IDS.includes(item.id)).map(item => item.id);
+    if (!DEMO_SEED_ENABLED && persistedSeed.length) console.warn('GOVERNANCE_DEMO_SEED_PRESENT', { workspaceIds: persistedSeed });
   }
   repositoryFile = resolved;
 }
@@ -548,9 +559,44 @@ export function developmentAuth(): AuthContext | undefined {
 
 // All governance mutation handlers are synchronous. Commit before acknowledging
 // HTTP success, including 204 DELETE; on storage failure restore the previous state.
+const AUDIT_LOGS_PER_WORKSPACE = 5_000;
+const BILLING_EVENT_RETENTION_MS = 90 * 86_400_000;
+const MAX_PROCESSED_BILLING_EVENTS = 50_000;
+
+/**
+ * Bounds the whole-snapshot store until governance moves to a database. Expired
+ * sessions and action tokens are dropped. Each workspace keeps its newest audit
+ * entries. Billing event ids are kept for 90 days, longer than Stripe's 3-day
+ * retry window; older replays are still refused by `lastProviderEventCreated`.
+ */
+/** Replaces in place without spreading: a spread of a large list can exceed the argument limit. */
+function replaceContents<T>(list: T[], kept: T[]) {
+  if (kept.length === list.length) return;
+  list.length = 0;
+  for (const item of kept) list.push(item);
+}
+
+export function compactGovernanceState(now = Date.now()) {
+  const live = <T extends { expiresAt: string }>(list: T[]) => {
+    replaceContents(list, list.filter(item => Date.parse(item.expiresAt) > now));
+  };
+  live(authSessions);
+  live(authActionTokens);
+  const perWorkspace = new Map<string, number>();
+  const audit = auditLogs.filter(item => {
+    const count = (perWorkspace.get(item.workspaceId) || 0) + 1;
+    perWorkspace.set(item.workspaceId, count);
+    return count <= AUDIT_LOGS_PER_WORKSPACE;
+  });
+  replaceContents(auditLogs, audit);
+  replaceContents(processedBillingEvents, processedBillingEvents.filter(item => now - Date.parse(item.processedAt) < BILLING_EVENT_RETENTION_MS).slice(-MAX_PROCESSED_BILLING_EVENTS));
+}
+
 function persistMutation(req: Request, res: Response, next: NextFunction) {
-  if (!repository || !['POST', 'PATCH', 'PUT', 'DELETE'].includes(req.method)) return next();
-  const before = snapshot();
+  if (!['POST', 'PATCH', 'PUT', 'DELETE'].includes(req.method)) return next();
+  compactGovernanceState();
+  if (!repository) return next();
+  let before = snapshot();
   const originalJson = res.json.bind(res);
   const originalEnd = res.end.bind(res);
   let committed = false;
@@ -567,9 +613,17 @@ function persistMutation(req: Request, res: Response, next: NextFunction) {
       return false;
     }
   };
+  // A route that awaits a provider calls this before it mutates, so a failed save
+  // rolls back to the state after the await, not over concurrent requests.
+  res.locals.rebaseGovernanceRollback = () => { if (!committed) before = snapshot(); };
   res.json = ((body: unknown) => commit() ? originalJson(body) : res) as Response['json'];
   res.end = ((...args: any[]) => commit() ? originalEnd(...args) : res) as Response['end'];
   next();
+}
+
+/** Call right after an await, before the route mutates governance state. */
+function rebaseRollback(res: Response) {
+  (res.locals.rebaseGovernanceRollback as (() => void) | undefined)?.();
 }
 
 const nowIso = () => new Date().toISOString();
@@ -684,12 +738,22 @@ function authPayload(credential: AuthCredential, activeWorkspaceId: string) {
   return { account, accounts, user: users.find(item => item.id === account.userId && item.workspaceId === account.workspaceId)! };
 }
 const loginAttempts = new Map<string, { count: number; resetAt: number }>();
-function checkLoginThrottle(key: string) {
+// Bounded memory: expired windows are dropped, and under a flood of distinct keys
+// the oldest windows are evicted first (Map keeps insertion order).
+const MAX_TRACKED_ATTEMPT_KEYS = 50_000;
+function checkLoginThrottle(key: string, limit = 8) {
+  const now = Date.now();
+  if (loginAttempts.size >= MAX_TRACKED_ATTEMPT_KEYS) {
+    for (const [tracked, window] of loginAttempts) if (window.resetAt <= now) loginAttempts.delete(tracked);
+    for (const tracked of loginAttempts.keys()) { if (loginAttempts.size < MAX_TRACKED_ATTEMPT_KEYS) break; loginAttempts.delete(tracked); }
+  }
   const current = loginAttempts.get(key);
-  if (!current || current.resetAt <= Date.now()) { loginAttempts.set(key, { count: 1, resetAt: Date.now() + 15 * 60_000 }); return true; }
+  if (!current || current.resetAt <= now) { loginAttempts.set(key, { count: 1, resetAt: now + 15 * 60_000 }); return true; }
   current.count += 1;
-  return current.count <= 8;
+  return current.count <= limit;
 }
+// Compared when the e-mail has no credential, so a missing account costs the same scrypt work.
+const UNKNOWN_ACCOUNT_PASSWORD_HASH = hashPassword(randomBytes(16).toString('base64url'));
 
 function requireSameOrigin(req: Request, res: Response, next: NextFunction) {
   const origin = req.header('origin');
@@ -1119,7 +1183,7 @@ export function createGovernanceRouter(options: { dataFile?: string | null } = {
       if (req.header('x-workspace-id') !== req.auth!.workspaceId) return res.status(409).json({ error: 'O perfil ativo mudou. Selecione a foto novamente.' });
       if (!AVATAR_TYPES.includes(req.header('content-type')?.split(';')[0] || '')) return res.status(415).json({ error: 'Selecione uma imagem JPG, PNG ou WebP.' });
       if (!Buffer.isBuffer(req.body) || !req.body.length) return res.status(400).json({ error: 'Selecione uma imagem válida.' });
-      try { res.locals.avatar = await normalizeProfileAvatar(req.body); next(); }
+      try { res.locals.avatar = await normalizeProfileAvatar(req.body); rebaseRollback(res); next(); }
       catch { res.status(422).json({ error: 'Não foi possível abrir a imagem. Use um JPG, PNG ou WebP válido, sem animação.' }); }
     });
   router.use((error: { type?: string }, _req: Request, res: Response, next: NextFunction) => {
@@ -1134,11 +1198,22 @@ export function createGovernanceRouter(options: { dataFile?: string | null } = {
     const event = req.body as { id?: string; type?: string; data?: { object?: any } };
     if (!event.id || !event.type || !event.data?.object) return res.status(400).json({ error: 'Evento de cobrança inválido.', code: 'BILLING_EVENT_INVALID' });
     if (processedBillingEvents.some(item => item.eventId === event.id)) return res.json({ received: true, duplicate: true });
+    // Stripe does not guarantee delivery order. An event older than the newest one
+    // already applied to the same subscription is acknowledged and not applied, so a
+    // late invoice.paid cannot reactivate a subscription that was deleted afterwards.
+    const eventCreated = Number.isFinite(Number((event as { created?: unknown }).created)) ? Number((event as { created?: unknown }).created) : undefined;
+    const isStale = (holder?: { lastProviderEventCreated?: number }) => eventCreated !== undefined && holder?.lastProviderEventCreated !== undefined && eventCreated < holder.lastProviderEventCreated;
+    const markApplied = (holder?: { lastProviderEventCreated?: number }) => { if (holder && eventCreated !== undefined) holder.lastProviderEventCreated = Math.max(holder.lastProviderEventCreated ?? 0, eventCreated); };
+    const acknowledgeStale = (workspaceId?: string) => {
+      processedBillingEvents.push({ eventId: event.id!, provider: 'stripe', type: event.type!, ...(workspaceId ? { workspaceId } : {}), processedAt: nowIso() });
+      return res.json({ received: true, duplicate: false, stale: true });
+    };
     const object = event.data.object;
     const managedClient = registeredClients.find(item =>
       (item.providerCheckoutSessionId && item.providerCheckoutSessionId === object.id)
       || (item.providerSubscriptionId && [object.id, object.subscription].includes(item.providerSubscriptionId)));
     if (managedClient) {
+      if (isStale(managedClient)) return acknowledgeStale(managedClient.workspaceId);
       try {
         if (event.type === 'checkout.session.completed') {
           if (object.payment_status !== 'paid' || Number(object.amount_total) <= 0 || !object.subscription) return res.status(409).json({ error: 'O pagamento ainda não foi confirmado.', code: 'PAYMENT_NOT_CONFIRMED' });
@@ -1161,6 +1236,7 @@ export function createGovernanceRouter(options: { dataFile?: string | null } = {
           if (managedClient.linkedWorkspaceId) transitionSubscription(managedClient.linkedWorkspaceId, 'ended', event.id);
         }
         managedClient.updatedAt = nowIso();
+        markApplied(managedClient);
         processedBillingEvents.push({ eventId: event.id, provider: 'stripe', type: event.type, workspaceId: managedClient.workspaceId, processedAt: nowIso() });
         auditLogs.unshift({ id: id('audit'), workspaceId: managedClient.workspaceId, actorId: 'billing-provider', actorName: 'Stripe', action: `client-operation.${event.type}`, resource: `client:${managedClient.id}`, detail: 'Estado da operação atualizado por evento autenticado do provedor.', createdAt: nowIso() });
         return res.json({ received: true, duplicate: false });
@@ -1169,6 +1245,7 @@ export function createGovernanceRouter(options: { dataFile?: string | null } = {
     let workspaceId = String(object.metadata?.workspaceId || object.subscription_details?.metadata?.workspaceId || '');
     if (!workspaceId && object.subscription) workspaceId = subscriptions.find(item => item.providerSubscriptionId === object.subscription)?.workspaceId || '';
     if (!workspaceId && object.id) workspaceId = subscriptions.find(item => item.providerSubscriptionId === object.id)?.workspaceId || '';
+    if (workspaceId && isStale(subscriptionForWorkspace(workspaceId))) return acknowledgeStale(workspaceId);
     try {
       if (event.type === 'checkout.session.completed') {
         const checkoutId = String(object.metadata?.checkoutId || '');
@@ -1207,6 +1284,7 @@ export function createGovernanceRouter(options: { dataFile?: string | null } = {
         client.billingStatus = active ? 'active' : 'none';
         client.updatedAt = nowIso();
       }
+      if (workspaceId) markApplied(subscriptionForWorkspace(workspaceId));
       processedBillingEvents.push({ eventId: event.id, provider: 'stripe', type: event.type, ...(workspaceId ? { workspaceId } : {}), processedAt: nowIso() });
       if (workspaceId) auditLogs.unshift({ id: id('audit'), workspaceId, actorId: 'billing-provider', actorName: 'Stripe', action: `billing.${event.type}`, resource: `subscription:${subscriptionForWorkspace(workspaceId)?.id || 'unknown'}`, detail: `Evento confirmado pelo provedor (${event.id})`, createdAt: nowIso() });
       return res.json({ received: true, duplicate: false });
@@ -1315,8 +1393,9 @@ export function createGovernanceRouter(options: { dataFile?: string | null } = {
     const validation = validateSignup({ name, email, password, confirmation, termsAccepted: req.body?.termsAccepted === true, privacyAccepted: req.body?.privacyAccepted === true });
     if (Object.keys(validation).length) return res.status(400).json({ error: firstError(validation) || 'Revise os dados informados.', code: 'VALIDATION_ERROR', fieldErrors: validation });
     if (name.length > 100) return res.status(400).json({ error: 'Informe seu nome completo.', code: 'VALIDATION_ERROR', fieldErrors: { name: 'Informe seu nome completo.' } });
-    if (authCredentials.some(item => item.email === email) || users.some(item => normalizeEmail(item.email) === email)) return res.status(409).json({ error: 'Já existe uma conta utilizando este e-mail.', code: 'EMAIL_ALREADY_REGISTERED', fieldErrors: { email: 'Já existe uma conta utilizando este e-mail.' } });
+    // Throttle before the existence check, so the 409 cannot be used to enumerate e-mails at speed.
     if (!checkLoginThrottle(`signup:${req.ip}`)) return res.status(429).json({ error: 'Muitas tentativas de cadastro. Aguarde alguns minutos.' });
+    if (authCredentials.some(item => item.email === email) || users.some(item => normalizeEmail(item.email) === email)) return res.status(409).json({ error: 'Já existe uma conta utilizando este e-mail.', code: 'EMAIL_ALREADY_REGISTERED', fieldErrors: { email: 'Já existe uma conta utilizando este e-mail.' } });
     const createdAt = nowIso();
     const workspaceId = id('ws-personal');
     const userId = id('usr');
@@ -1351,11 +1430,15 @@ export function createGovernanceRouter(options: { dataFile?: string | null } = {
     const email = normalizeEmail(req.body?.email);
     const password = String(req.body?.password || '');
     const throttleKey = `${req.ip}:${email}`;
-    if (!checkLoginThrottle(throttleKey)) return res.status(429).json({ error: 'Muitas tentativas. Aguarde alguns minutos antes de tentar novamente.' });
+    // Per IP and e-mail, plus per e-mail across IPs and per IP across e-mails, so
+    // neither distributed guessing nor password spraying escapes the window.
+    const throttled = [checkLoginThrottle(throttleKey), checkLoginThrottle(`login-email:${email}`, 30), checkLoginThrottle(`login-ip:${req.ip}`, 100)];
+    if (throttled.includes(false)) return res.status(429).json({ error: 'Muitas tentativas. Aguarde alguns minutos antes de tentar novamente.' });
     const validation = validateLogin({ email, password });
     if (Object.keys(validation).length) return res.status(400).json({ error: 'E-mail ou senha incorretos.', code: 'INVALID_CREDENTIALS' });
     const credential = authCredentials.find(item => item.email === email);
-    if (!credential || !passwordMatches(password, credential.passwordHash)) return res.status(401).json({ error: 'E-mail ou senha incorretos.', code: 'INVALID_CREDENTIALS' });
+    const passwordValid = passwordMatches(password, credential?.passwordHash || UNKNOWN_ACCOUNT_PASSWORD_HASH);
+    if (!credential || !passwordValid) return res.status(401).json({ error: 'E-mail ou senha incorretos.', code: 'INVALID_CREDENTIALS' });
     if (!credential.verifiedAt) return res.status(403).json({ error: 'Confirme seu e-mail antes de entrar.', verificationRequired: true });
     loginAttempts.delete(throttleKey);
     const preferredWorkspace = String(req.body?.workspaceId || '');
@@ -1432,47 +1515,43 @@ export function createGovernanceRouter(options: { dataFile?: string | null } = {
     return res.json(authPayload(credential, session.record.workspaceId));
   });
 
-  router.post('/workspaces/register', (req, res) => {
+  router.post('/workspaces/register', requireSameOrigin, (req, res) => {
     const browserSession = resolveBrowserSession(req);
     if (!browserSession) return res.status(401).json({ error: 'Entre na Clicko antes de adicionar outro perfil.' });
-    const workspaceId = String(req.body?.workspaceId || '').trim();
-    const userId = String(req.body?.userId || '').trim();
     const name = String(req.body?.name || '').trim();
     const type = req.body?.type === 'personal' ? 'personal' : 'company';
     const email = browserSession.credential.email;
-    if (!/^ws-[a-z0-9-]+$/i.test(workspaceId) || !/^usr-[a-z0-9-]+$/i.test(userId) || !name) return res.status(400).json({ error: 'Identificação do ambiente inválida.' });
-    let workspace = workspaces.find((item) => item.id === workspaceId);
-    let user = users.find((item) => item.id === userId && item.workspaceId === workspaceId);
-    if (workspace && !user) return res.status(409).json({ error: 'Este ambiente já existe. Utilize uma conta autorizada ou um convite do administrador.' });
-    if (!workspace) {
-      const planId: SaaSPlan['id'] = type === 'personal' ? 'solo' : /enterprise/i.test(String(req.body?.planName)) ? 'enterprise' : /business/i.test(String(req.body?.planName)) ? 'business' : 'team';
-      const plan = plans.find((item) => item.id === planId)!;
-      const createdAt = nowIso();
-      workspace = { id: workspaceId, name, logo: '', planId, maxUsers: plan.maxUsers, activeUsers: 1, subscriptionDate: createdAt, subscriptionStatus: 'no_plan', kind: type === 'personal' ? 'personal' : 'organization', ownerUserId: userId, settings: { inviteExpiryDays: 7, requireApproval: type === 'company', timezone: 'America/Sao_Paulo' } };
-      workspaces.push(workspace);
-      subscriptions.push({ id: id('sub'), workspaceId, planId, status: 'no_plan', startedAt: createdAt, renewsAt: '', billingEmail: email, paymentMethod: 'Não configurado', ownerType: type === 'personal' ? 'personal_account' : 'organization', addOns: [], provider: 'none', billingCycle: 'monthly', history: [{ id: id('sub-history'), event: 'created', toStatus: 'no_plan', planId, occurredAt: createdAt }] });
-      usagePools.push(newUsagePool(workspaceId));
-      if (type === 'company') for (let index = 0; index < (plan.includedLicenses ?? plan.maxUsers ?? 1); index += 1) licenses.push({ id: id('license'), workspaceId, status: 'available', createdAt, updatedAt: createdAt });
-    }
-    if (!user) {
-      const license = type === 'company' ? licenses.find(item => item.workspaceId === workspaceId && item.status === 'available') : undefined;
-      user = { id: userId, workspaceId, name: type === 'personal' ? name : 'Administrador', email, avatar: '', role: 'master', status: 'active', modules: [...moduleIds], permissions: [...rolePresets.master.permissions], scope: allScope(), ...(license ? { licenseId: license.id } : {}), lastAccess: nowIso(), createdAt: nowIso() };
-      users.push(user);
-      if (license) { license.status = 'in_use'; license.memberId = user.id; license.updatedAt = nowIso(); }
-    }
-    if (!browserSession.credential.memberships.some(item => item.workspaceId === workspaceId)) browserSession.credential.memberships.push({ userId: user.id, workspaceId });
+    if (!name || name.length > 120) return res.status(400).json({ error: 'Informe um nome de até 120 caracteres para o ambiente.' });
+    // The server owns both identifiers. A browser-chosen ID could name an existing
+    // workspace and attach the caller to its administrator, so request IDs are ignored.
+    const workspaceId = id(type === 'personal' ? 'ws-personal' : 'ws-company');
+    const userId = id('usr');
+    const planId: SaaSPlan['id'] = type === 'personal' ? 'solo' : /enterprise/i.test(String(req.body?.planName)) ? 'enterprise' : /business/i.test(String(req.body?.planName)) ? 'business' : 'team';
+    const plan = plans.find((item) => item.id === planId)!;
+    const createdAt = nowIso();
+    const workspace: GovernanceWorkspace = { id: workspaceId, name, logo: '', planId, maxUsers: plan.maxUsers, activeUsers: 1, subscriptionDate: createdAt, subscriptionStatus: 'no_plan', kind: type === 'personal' ? 'personal' : 'organization', ownerUserId: userId, settings: { inviteExpiryDays: 7, requireApproval: type === 'company', timezone: 'America/Sao_Paulo' } };
+    workspaces.push(workspace);
+    subscriptions.push({ id: id('sub'), workspaceId, planId, status: 'no_plan', startedAt: createdAt, renewsAt: '', billingEmail: email, paymentMethod: 'Não configurado', ownerType: type === 'personal' ? 'personal_account' : 'organization', addOns: [], provider: 'none', billingCycle: 'monthly', history: [{ id: id('sub-history'), event: 'created', toStatus: 'no_plan', planId, occurredAt: createdAt }] });
+    usagePools.push(newUsagePool(workspaceId));
+    if (type === 'company') for (let index = 0; index < (plan.includedLicenses ?? plan.maxUsers ?? 1); index += 1) licenses.push({ id: id('license'), workspaceId, status: 'available', createdAt, updatedAt: createdAt });
+    const license = type === 'company' ? licenses.find(item => item.workspaceId === workspaceId && item.status === 'available') : undefined;
+    const user: WorkspaceMember = { id: userId, workspaceId, name: type === 'personal' ? name : 'Administrador', email, avatar: '', role: 'master', status: 'active', modules: [...moduleIds], permissions: [...rolePresets.master.permissions], scope: allScope(), ...(license ? { licenseId: license.id } : {}), lastAccess: createdAt, createdAt };
+    users.push(user);
+    if (license) { license.status = 'in_use'; license.memberId = user.id; license.updatedAt = createdAt; }
+    browserSession.credential.memberships.push({ userId, workspaceId });
     browserSession.record.workspaceId = workspaceId;
     res.status(201).json({ workspace, user });
   });
 
-  router.post('/invites/accept', (req, res) => {
+  router.post('/invites/accept', requireSameOrigin, (req, res) => {
     const token = String(req.body?.token || '');
     const password = String(req.body?.password || '');
     const userId = inviteTokens.get(token);
     const member = users.find((item) => item.id === userId && item.status === 'invited');
     if (!member) return res.status(404).json({ error: 'Convite inválido ou já utilizado.' });
     if (member.inviteExpiresAt && new Date(member.inviteExpiresAt).getTime() < Date.now()) return res.status(410).json({ error: 'Este convite expirou. Solicite um novo convite ao administrador.' });
-    if (password.length < 8) return res.status(400).json({ error: 'A senha deve possuir ao menos 8 caracteres.' });
+    // Same rule as signup and password reset.
+    if (!isValidPassword(password)) return res.status(400).json({ error: 'Use ao menos 8 caracteres, com letra maiúscula, minúscula e número.' });
     const memberWorkspace = workspaces.find(item => item.id === member.workspaceId)!;
     if (!subscriptionAccessAllowed(subscriptionForWorkspace(member.workspaceId))) return res.status(402).json({ error: 'A assinatura deste ambiente precisa estar ativa antes do aceite do convite.', code: 'SUBSCRIPTION_REQUIRED' });
     if (memberWorkspace.kind === 'organization') {
@@ -1527,6 +1606,7 @@ export function createGovernanceRouter(options: { dataFile?: string | null } = {
     const checkout: BillingCheckoutSession = { id: id('checkout'), workspaceId: workspace.id, planId: plan.id, billingCycle, seats, status: 'created', provider: 'stripe', previousStatus: currentSubscription.status, createdAt: nowIso() };
     try {
       const provider = await createStripeCheckout(req, checkout, auth.user.email);
+      rebaseRollback(res);
       billingCheckoutSessions.push(checkout);
       const subscription = subscriptionForWorkspace(workspace.id)!;
       const previousStatus = subscription.status;
@@ -1555,6 +1635,7 @@ export function createGovernanceRouter(options: { dataFile?: string | null } = {
       ...(atPeriodEnd ? { body: new URLSearchParams({ cancel_at_period_end: 'true' }) } : {}),
     });
     if (!response.ok) return res.status(502).json({ error: 'O provedor não confirmou o cancelamento.', code: 'BILLING_PROVIDER_ERROR' });
+    rebaseRollback(res);
     const previousStatus = subscription.status;
     subscription.cancelAtPeriodEnd = atPeriodEnd;
     subscription.canceledAt = nowIso();
@@ -1704,6 +1785,7 @@ export function createGovernanceRouter(options: { dataFile?: string | null } = {
         payload = await response.json() as { id?: string; url?: string };
         if (!response.ok || !payload.id || !payload.url) return res.status(502).json({ error: 'O provedor não iniciou o pagamento.', code: 'BILLING_PROVIDER_ERROR' });
       }
+      rebaseRollback(res);
       client.providerCheckoutSessionId = payload.id; client.managedInitiatorUserId = req.auth!.user.id; client.billingStatus = 'checkout_pending'; client.updatedAt = nowIso();
       addAudit(req.auth!, 'client.managed_checkout_started', `client:${client.id}`, 'Checkout da operação gerenciada iniciado; aguardando confirmação do provedor.');
       return res.status(201).json({ checkoutUrl: payload.url, client: publicClient(client) });
