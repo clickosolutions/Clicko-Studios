@@ -1,0 +1,2 @@
+# Clicko Studios MCP server. Also needs httpx and PyJWT from backend/requirements.txt.
+mcp==2.3.0

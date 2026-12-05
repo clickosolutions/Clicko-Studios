@@ -17,7 +17,8 @@
     "validate:production": "node scripts/validate-production-env.mjs",
     "lint": "tsc --noEmit",
     "test": "node scripts/run-audit-tests.cjs && node --test scripts/private-files.test.mjs",
-    "verify:studios": "node scripts/verify-studios.mjs"
+    "verify:studios": "node scripts/verify-studios.mjs",
+    "mcp:studios": "node scripts/mcp-studios.mjs"
   },
   "dependencies": {
     "@google-cloud/text-to-speech": "^7.0.0",

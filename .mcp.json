@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "clicko-studios": {
+      "command": "node",
+      "args": ["scripts/mcp-studios.mjs"]
+    }
+  }
+}
