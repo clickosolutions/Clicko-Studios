@@ -637,3 +637,32 @@ def test_explicit_anthropic_authentication_failure_releases_reservation(monkeypa
         history = client.get(root + "/direction", headers=auth).json()
         assert history["items"][0]["result"]["error"] == "direction_provider_authentication_failed"
         assert history["projectCost"] == {"costUsd": 0, "reservedUsd": 0}
+
+
+def test_scene_program_requires_manager_and_respects_hourly_limit(monkeypatch, tmp_path):
+    auth = setup(monkeypatch, tmp_path)
+    monkeypatch.setenv("CLICKO_DIRECTION_RENDER_IMAGE", "sha256:" + "a" * 64)
+    monkeypatch.setenv("CLICKO_DIRECTION_SCENE_HOURLY_LIMIT", "0")
+    request = {"expectedRevision": 1, "operation": "scene",
+               "program": {"runtime": "node", "code": "console.log(1)", "width": 480, "height": 480, "frames": 1}}
+    with TestClient(app) as client:
+        doc, root = project(client, auth)
+        request["expectedRevision"] = doc["revision"]
+        member = headers(module="create-video", client="timeline-real", role="Member")
+        denied = client.post(root + "/direction", json=request, headers={**member, "Idempotency-Key": "scene-member-1"})
+        assert denied.status_code == 403, denied.text
+        assert denied.json()["detail"]["code"] == "direction_scene_requires_manager"
+        limited = client.post(root + "/direction", json=request, headers={**auth, "Idempotency-Key": "scene-owner-1"})
+        assert limited.status_code == 429, limited.text
+        assert limited.json()["detail"]["code"] == "direction_scene_rate_limited"
+
+
+def test_scene_container_runtime_is_optional_and_validated(monkeypatch):
+    from app.providers.studios import direction_scene
+
+    monkeypatch.delenv("CLICKO_DIRECTION_CONTAINER_RUNTIME", raising=False)
+    assert direction_scene.container_runtime() is None
+    monkeypatch.setenv("CLICKO_DIRECTION_CONTAINER_RUNTIME", "runsc")
+    assert direction_scene.container_runtime() == "runsc"
+    monkeypatch.setenv("CLICKO_DIRECTION_CONTAINER_RUNTIME", "runsc --privileged")
+    assert direction_scene.container_runtime() is None

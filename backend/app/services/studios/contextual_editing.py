@@ -391,6 +391,9 @@ def budget_remaining(db, workspace_id):
 
 
 def lock_editing_budget(db, workspace_id):
+    # The lock is global in both dialects, because the budget ledgers are shared by
+    # every workspace: one fixed advisory key in PostgreSQL, and SQLite's single
+    # database write lock (taken by any UPDATE). The workspace id only names a row.
     if db.bind.dialect.name == "postgresql":
         db.execute(text("SELECT pg_advisory_xact_lock(740216510)"))
     elif db.bind.dialect.name == "sqlite":

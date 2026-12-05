@@ -41,6 +41,15 @@ OUTPUT_TOKENS = 3000
 RESERVE = 200_000 + OUTPUT_TOKENS * 5
 
 
+def scene_hourly_limit():
+    """Manual scene renders per workspace per hour; each one runs operator code in a container."""
+    try:
+        configured = int(os.getenv("CLICKO_DIRECTION_SCENE_HOURLY_LIMIT", "10"))
+    except ValueError:
+        return 0
+    return max(0, min(configured, 100))
+
+
 def evaluation_cap():
     raw = os.getenv("CLICKO_DIRECTION_BUDGET_MICROUSD")
     if raw is None:
@@ -309,6 +318,14 @@ def prepare(db, document, data, key):
             raise ValueError("direction_budget_exhausted")
     if data.operation == "scene" and not direction_scene.image_id():
         raise ValueError("direction_scene_runtime_unavailable")
+    if data.operation == "scene":
+        recent = db.scalar(select(func.count(VideoDirectionRevision.id)).join(CreativeDocument).where(
+            CreativeDocument.workspace_id == document.workspace_id,
+            VideoDirectionRevision.operation == "scene",
+            VideoDirectionRevision.created_at >= datetime.now(UTC) - timedelta(hours=1),
+        )) or 0
+        if recent >= scene_hourly_limit():
+            raise ValueError("direction_scene_rate_limited")
     if data.operation == "template" and not direction_templates.image_id():
         raise ValueError("direction_template_runtime_unavailable")
     if data.operation not in {"timing", "decision", "correct_word"} and db.scalar(select(VideoDirectionRevision.id).join(CreativeDocument).where(

@@ -63,14 +63,22 @@ def render_program(program, directory, assets=(), cancelled=lambda: False):
                             program.frames, program.width, program.height, cancelled)
 
 
+def container_runtime():
+    """Optional OCI runtime for scene containers, such as runsc (gVisor) for kernel isolation."""
+    configured = os.getenv("CLICKO_DIRECTION_CONTAINER_RUNTIME", "")
+    return configured if re.fullmatch(r"[a-z][a-z0-9_.-]{0,31}", configured) else None
+
+
 def render_container(image, source, arguments, frames, width, height, cancelled):
     if "," in str(source):
         raise ValueError("direction_scene_invalid_staging_path")
     directory = source.parent
     output = directory / "scene.mp4"
     name = f"clicko-direction-{uuid4().hex}"
+    runtime = container_runtime()
     args = [
-        "docker", "run", "--rm", "--pull=never", "--name", name, "--network=none", "--log-driver=none",
+        "docker", "run", *([f"--runtime={runtime}"] if runtime else []),
+        "--rm", "--pull=never", "--name", name, "--network=none", "--log-driver=none",
         "--read-only", "--user", "65534:65534", "--cap-drop=ALL",
         "--security-opt=no-new-privileges", "--pids-limit=384", "--cpus=2",
         "--memory=1024m", "--memory-swap=1024m", "--shm-size=128m",

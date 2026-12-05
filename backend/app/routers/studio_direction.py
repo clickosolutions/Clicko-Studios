@@ -20,7 +20,7 @@ from ..domain.studios.scene_cards import (
     SceneEvidence, SceneScript, SceneShot, SceneShotSource, ScriptExcerpt, SearchSceneReferences, VideoPlanningPatch,
 )
 from ..domain.studios.video_direction import DirectionRequest
-from ..models import CreativeDocument, LibraryAsset, User, VideoDirectionRevision
+from ..models import CreativeDocument, LibraryAsset, Membership, User, VideoDirectionRevision
 from ..providers.studios import direction_scene, direction_templates, sequence_review
 from ..providers.studios.media_runtime import resolve_tool
 from ..security import get_current_user
@@ -549,11 +549,19 @@ def submit(
     db: Session = Depends(get_db), user: User = Depends(get_current_user),
 ):
     document = owned_document(db, user.id, document_id)
+    if data.operation == "scene":
+        # A scene program is code that runs in a container; only workspace managers may submit one.
+        membership = db.scalar(select(Membership).where(
+            Membership.user_id == user.id, Membership.workspace_id == document.workspace_id,
+        ))
+        if not membership or membership.role not in {"Owner", "Admin"}:
+            raise HTTPException(403, detail={"code": "direction_scene_requires_manager"})
     try:
         row, created = direction.prepare(db, document, data, key)
     except ValueError as error:
         db.rollback()
-        raise HTTPException(409 if "conflict" in str(error) else 422, detail={"code": str(error)}) from error
+        status = 409 if "conflict" in str(error) else 429 if str(error).endswith("_rate_limited") else 422
+        raise HTTPException(status, detail={"code": str(error)}) from error
     if created and row.status == "queued":
         settings = get_settings()
         if data.operation == "analyze" and settings.studio_isolated_queues_enabled and not settings.celery_task_always_eager:
