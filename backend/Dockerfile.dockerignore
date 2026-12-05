@@ -1,0 +1,15 @@
+**
+!backend/requirements.txt
+!backend/app/
+!backend/app/**
+!backend/alembic/
+!backend/alembic/**
+!backend/alembic.ini
+!docs/studios/knowledge/reference-evidence/
+!docs/studios/knowledge/reference-evidence/**
+!workers/direction-render/package-lock.json
+**/__pycache__/**
+**/*.py[cod]
+**/.env*
+**/*.pem
+**/*.key

@@ -1,0 +1,77 @@
+# Production-shaped stack: web (Express + SPA), Studios API (FastAPI), PostgreSQL and Redis.
+# Secrets come from .env (see .env.example); nothing secret is written here.
+# Media, speech, vision and LLM workers have their own images under workers/ and are
+# added per deployment. The web server validates its production settings at start-up
+# (PUBLIC_APP_URL with HTTPS, SOCIAL_DATABASE_URL with SSL, Stripe, OAuth).
+#
+#   docker compose --profile migrate run --rm studios-migrate   # apply Alembic migrations
+#   docker compose up -d
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: clicko
+      POSTGRES_DB: clicko
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
+    volumes: [postgres-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U clicko -d clicko"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes: [redis-data:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  studios-migrate:
+    build: { context: ., dockerfile: backend/Dockerfile }
+    profiles: [migrate]
+    env_file: .env
+    environment: &studios-env
+      ENVIRONMENT: production
+      DATABASE_URL: postgresql+psycopg://clicko:${POSTGRES_PASSWORD}@postgres:5432/clicko
+      REDIS_URL: redis://redis:6379/0
+      SECRET_KEY: ${STUDIOS_SECRET_KEY:?defina STUDIOS_SECRET_KEY no .env (32+ caracteres)}
+      CLICKO_STUDIOS_BRIDGE_SECRET: ${CLICKO_STUDIOS_BRIDGE_SECRET:?defina CLICKO_STUDIOS_BRIDGE_SECRET no .env}
+      STORAGE_PATH: /var/lib/clicko/uploads
+    command: ["alembic", "upgrade", "head"]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  studios:
+    build: { context: ., dockerfile: backend/Dockerfile }
+    env_file: .env
+    environment: *studios-env
+    volumes: [studios-data:/var/lib/clicko]
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    restart: unless-stopped
+
+  web:
+    build: { context: ., dockerfile: Dockerfile }
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      CLICKO_STUDIOS_ORIGIN: http://studios:8000
+      CLICKO_STUDIOS_BRIDGE_SECRET: ${CLICKO_STUDIOS_BRIDGE_SECRET}
+    ports: ["3000:3000"]
+    volumes: [web-data:/app/.clicko-data]
+    depends_on:
+      studios: { condition: service_healthy }
+    restart: unless-stopped
+
+volumes:
+  postgres-data:
+  redis-data:
+  studios-data:
+  web-data:

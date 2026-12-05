@@ -17,6 +17,9 @@
 !clicko_imagens_png/**
 !scripts/
 !scripts/migrate-social.mjs
+# Product evolution catalog, read at runtime by server/evolution.ts.
+!docs/evolution/
+!docs/evolution/**
 **/.env*
 **/.git/**
 **/.secrets/**
