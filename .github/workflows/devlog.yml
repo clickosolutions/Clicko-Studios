@@ -22,7 +22,9 @@ jobs:
           node-version: '22'
       - run: node --test scripts/devlog.test.mjs
       - name: Registrar commits e calcular versão
-        run: node scripts/devlog.mjs --print-new-tags > "$RUNNER_TEMP/tags.txt"
+        run: |
+          node -p "require('./package.json').version" > "$RUNNER_TEMP/previous-version.txt"
+          node scripts/devlog.mjs --print-new-tags > "$RUNNER_TEMP/tags.txt"
       - name: Publicar devlog, versão e tags
         run: |
           if git diff --quiet; then
@@ -33,7 +35,12 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add README.md CHANGELOG.md package.json package-lock.json docs/devlog.json
-          git commit -m "chore(release): v${version} [skip ci]"
+          # Sem mudança de versão, o commit só registra o devlog; a mensagem de release fica para versões novas.
+          if [ "$version" = "$(cat "$RUNNER_TEMP/previous-version.txt")" ]; then
+            git commit -m "docs(devlog): registra ${GITHUB_SHA::7} [skip ci]"
+          else
+            git commit -m "chore(release): v${version} [skip ci]"
+          fi
           git pull --rebase origin main
           git push origin HEAD:main
           while read -r tag sha; do
