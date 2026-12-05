@@ -422,7 +422,7 @@ O projeto segue [SemVer](https://semver.org/lang/pt-BR/) e [Conventional Commits
 | `feat!:` ou rodapé `BREAKING CHANGE:` | sobe a **major** (a **minor** enquanto a versão for `0.x`) |
 | `docs:` · `test:` · `ci:` · `chore:` · `style:` · `build:` | não altera a versão |
 
-O workflow atualiza `package.json`, `package-lock.json`, este README e o [CHANGELOG](CHANGELOG.md), commita como `chore(release): vX.Y.Z [skip ci]` e cria a tag `vX.Y.Z`. Exemplos de mensagem:
+O workflow atualiza `package.json`, `package-lock.json`, este README e o [CHANGELOG](CHANGELOG.md), commita como `chore(release): vX.Y.Z [skip ci]` e cria a tag `vX.Y.Z`. Quando a versão não muda, o commit do bot é `docs(devlog): registra <sha> [skip ci]`. Exemplos de mensagem:
 
 ```text
 feat(video): adiciona exportação de briefing para o Claude
@@ -444,3 +444,13 @@ feat(api)!: remove rota legada de edição de imagem
 Com Node 22, Python 3.11, FFmpeg e ffprobe no caminho de execução, instale as dependências com `npm ci` e `python -m pip install -r backend/requirements-dev.txt`. Prepare também o ambiente local `.venv` com as dependências do backend usadas pela Clicko. Instale Chromium com `npx playwright install chromium`. Execute `npm run verify:studios`.
 
 O comando roda as suítes Node, a verificação da distribuição, os cinco testes do Devlog, os testes Python do fluxo de vídeo e a montagem com consulta ao acervo pelo navegador. O resumo fica em `test-results/studios-verification/resumo.json`. Falhas ou testes obrigatórios pulados encerram a verificação com erro. As suítes específicas de outros módulos continuam disponíveis em seus comandos e configurações.
+
+O workflow [CI](.github/workflows/ci.yml) roda em todo PR e push na `main`: lint, testes Node, build e as suítes Python verificadas. O pytest completo do backend roda como job informativo até as falhas conhecidas serem corrigidas.
+
+## Implantação com Docker
+
+`docker-compose.yml` sobe a web, a API dos Studios (`backend/Dockerfile`), PostgreSQL e Redis, com segredos lidos do `.env`. Aplique as migrações com `docker compose --profile migrate run --rm studios-migrate` e suba com `docker compose up -d`. Os workers de mídia, fala, visão e LLM usam as imagens próprias em `workers/`.
+
+## Edição de vídeo pelo MCP
+
+O servidor MCP `clicko-studios` permite criar projetos, enviar materiais, ver quadros, dirigir e exportar o MP4 pelo Claude Code ou Claude Desktop, sem API paga. Instale `pip install -r mcp-server/requirements.txt` no `.venv`, rode `npm run dev:local` e abra o Claude Code na raiz do repositório: o servidor está em `.mcp.json`. Para o Claude Desktop, use `node <repositório>/scripts/mcp-studios.mjs` como comando. Funciona só na máquina que roda os Studios.

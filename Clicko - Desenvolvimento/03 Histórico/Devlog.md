@@ -2,6 +2,43 @@
 
 Adicione a entrada mais recente no topo. Quando uma mudança afetar um fluxo, atualize também a nota correspondente e o [[Roadmap]].
 
+## 05/12/2026 · Versão v0.21.0 na branch Dev-Sparda
+
+Mudança: as correções da auditoria e o servidor MCP foram commitados em `Dev-Sparda` em Conventional Commits, e `scripts/devlog.mjs` registrou os commits e calculou a versão (três `fix` levaram a v0.20.3; o `feat(mcp)` levou a v0.21.0; `build`, `ci` e `docs` não mudam a versão). Também foi produzida pelo MCP uma apresentação em motion de 60 s da plataforma (1920×1080, sem API paga); o vídeo e os scripts ficam fora do repositório. Verificação antes do push: `npm test` com 283 de 284 (a falha restante já existia: `governanceDataAccess`), `npm run lint` sem erros, `scripts/devlog.test.mjs` e `scripts/private-files.test.mjs` sem falhas, `mcp-server/test_clicko_studios_mcp.py` com 5 testes. Pendentes: item 9 (governança em PostgreSQL), item 17 (limpeza do histórico) e validação do Docker e do CI no GitHub. Quando a branch entrar na `main` por merge, o workflow reconhece os commits já registrados; um squash criaria commits novos e contaria a versão de novo.
+
+## 05/12/2026 · Servidor MCP do Estúdio de Vídeo
+
+Mudança: novo servidor MCP `clicko-studios` em `mcp-server/clicko_studios_mcp.py`, com launcher `scripts/mcp-studios.mjs`, `.mcp.json` e `npm run mcp:studios`. O Claude Code ou o Claude Desktop cria projetos, envia materiais, vê quadros, analisa, executa a direção e monta o MP4 pela API local dos Studios. Motivo: editar sem `ANTHROPIC_API_KEY`; o cliente faz a direção dentro da assinatura. Verificação: cliente MCP real por stdio contra o `dev:local` entregou um MP4 1080×1920 de 3,0 s com trilha, legenda e transição; prévia de emenda bem-sucedida; operação `claude` recusada; `mcp-server/test_clicko_studios_mcp.py` com 5 testes; o CI roda esses testes no job `python`. Detalhes em [[Estúdio de Vídeo]]. Commit: `77b7363` (`feat(mcp)`), na branch `Dev-Sparda`. Versão: v0.21.0.
+
+## 05/12/2026 · Correções restantes da auditoria (itens 3 e 5 a 17)
+
+Mudança, por item do [[Checklist de correções da auditoria]]:
+
+- 3: a cena programática exige Owner ou Admin, tem limite por hora por ambiente (`CLICKO_DIRECTION_SCENE_HOURLY_LIMIT`) e aceita runtime isolado (`CLICKO_DIRECTION_CONTAINER_RUNTIME`, por exemplo `runsc`).
+- 5: eventos do Stripe mais antigos que o último aplicado são reconhecidos sem alterar o estado.
+- 6: limites de tentativa no cadastro e no login (IP com e-mail, e-mail, IP), scrypt também para e-mail inexistente, mapa de tentativas limitado e regra de senha no convite.
+- 7: Radar e `/api/ai/*` usam o ambiente da sessão; um `workspaceId` divergente no corpo recebe 403.
+- 8: campos do usuário entram nos prompts como literais JSON e o contexto do ambiente vai delimitado, com aviso de que são dados.
+- 9 (parcial): compactação da governança antes de cada mutação. A migração para PostgreSQL continua pendente.
+- 10: o snapshot de rollback é refeito depois das chamadas ao Stripe e do processamento do avatar.
+- 13: sem mudança de comportamento; o orçamento do Claude da direção é avaliação de um único ambiente.
+- 14 a 16: 404 JSON para `/api/*` inexistente, `/api/capabilities` com sessão, `/api/ready` sem driver de armazenamento, rotas legadas no cliente da KLIC e sem o selo de compatibilidade calculado por heurística.
+- 11, 12 e 17: ver a seção de CI, deploy e higiene abaixo.
+
+Motivo: fechar os achados da auditoria da v0.20.0. Verificação: `npm test` com 283 de 284 (a falha restante já existia: `governanceDataAccess`); `npm run lint` sem erros; `scripts/devlog.test.mjs` e `scripts/private-files.test.mjs` sem falhas; os dois testes novos de `backend/tests/test_video_direction.py` passaram com Python 3.11 no Windows. Servidor local em modo de desenvolvimento: `/api/nao-existe` 404 JSON, `/api/capabilities` 401 sem sessão. Commits: `07cfc52` (governança), `6c4b03b` (API), `61cef70` (vídeo), `86fe379` (Docker) e `4178666` (CI), na branch `Dev-Sparda`. Versões: v0.20.1 a v0.20.3.
+
+## 05/12/2026 · Créditos KLIC nas ferramentas legadas de IA
+
+Mudança: as oito rotas generativas de `/api/ai/*` passaram a debitar 1 `klic_credits` do plano antes de chamar o provedor, pelo helper `server/klic/legacyCredits.ts`. Motivo: só a conversa KLIC descontava créditos, e as ferramentas de campanha, copy, calendário, métricas, matriz e briefing contornavam a quota do plano. Verificação: `server/klic/legacyCredits.test.ts` confere o débito, a recusa sem sessão e a recusa com saldo esgotado sem chamada ao provedor. `npm test` passou em 278 de 279 testes; a falha restante já existia (`governanceDataAccess`). `npm run lint` sem erros. Commit: `6c4b03b`, na branch `Dev-Sparda`. O item 3 do [[Checklist de correções da auditoria]] aguarda decisão de produto. Próximo passo: item 5, ordem dos eventos do Stripe.
+
+## 05/12/2026 · Caminhos com segmentos de ponto no proxy dos Studios
+
+Mudança: o proxy dos Studios recusa com 400 (`STUDIOS_PATH_INVALID`) caminhos com segmento `.` ou `..`, inclusive codificados ou com barra invertida, e confere o caminho já resolvido antes de repassar. Motivo: a verificação usava o caminho bruto e o repasse usava `new URL`, que resolve esses segmentos; `/api/v1/assets/../product-evolution` chegava a rotas fora dos Studios com o JWT da ponte, e um `POST` com `%2e%2e` escapava da regra de cobrança de `editing-ai-jobs`. Verificação: `server/studios/proxy.test.ts` envia os caminhos crus; o teste falhou antes da correção (200 em vez de 400) e passa depois. `npm test` passou em 277 de 278 testes; a falha restante já existia (`governanceDataAccess`). `npm run lint` sem erros. Commit: `6c4b03b`, na branch `Dev-Sparda`. Próximo passo: item 3 do [[Checklist de correções da auditoria]], programa de cena enviado pelo cliente.
+
+## 05/12/2026 · Registro de ambiente com IDs do servidor
+
+Mudança: `POST /api/governance/workspaces/register` passou a gerar os IDs do ambiente e do administrador, ignorar os IDs enviados pelo navegador e exigir a mesma origem. As identidades de demonstração `ws-1` e `ws-personal` só carregam com `NODE_ENV` igual a `development` ou `test`. Motivo: com IDs existentes, a rota vinculava a credencial do chamador ao administrador daquele ambiente; com o seed ativo em produção, qualquer conta nova administrava um plano pago. Verificação: `server/auth.test.ts` cobre o registro com `ws-1`/`usr-master` e a troca recusada; `server/governanceSeed.test.ts` sobe a governança em processos separados por ambiente. `npm test` passou em 276 de 277 testes; a falha restante já existia (`governanceDataAccess`, 404 em vez de 403 no Windows com Node 26). `npm run lint` sem erros. Commit: `07cfc52`, na branch `Dev-Sparda`. Próximo passo: item 2 do [[Checklist de correções da auditoria]], path traversal no proxy dos Studios.
+
 ## 05/12/2026 · Primeira resposta e revisão do questionário
 
 A primeira sessão cobriu Startups inicial e Volta. Em Startups, a compreensão declarada ficou sem evidência na resposta e a pergunta de detalhe foi interpretada como uma comparação entre vídeos. Em Volta, a pessoa relatou confusão. O questionário 2 explicita que a pergunta de detalhe se refere ao vídeo recém-exibido. O relato espontâneo permanece igual e a consolidação identifica as versões do questionário. A amostra ainda não permite comparar os cortes de Startups.
