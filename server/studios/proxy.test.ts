@@ -84,3 +84,45 @@ test('Canonical JSON is bounded and forwarded as a complete body while media upl
   const upload = bodies.at(-1) as NodeJS.ReadableStream;
   assert.equal(typeof upload.pipe, 'function');
 });
+
+test('Dot segments cannot move a request outside the checked Studio route', async t => {
+  const { request } = await import('node:http');
+  const app = express();
+  app.use('/api/governance', createGovernanceRouter({ dataFile: null }));
+  const forwarded: string[] = [];
+  app.use(['/api/v1/studios/v1', '/api/v1/assets'], createStudiosProxy({
+    origin: 'http://127.0.0.1:9',
+    secret: 'private-studio-test-secret-with-more-than-32-characters',
+    fetch: async url => {
+      forwarded.push(new URL(String(url)).pathname);
+      return new Response('{}', { headers: { 'content-type': 'application/json' } });
+    },
+  }));
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise<void>(resolve => server.once('listening', resolve));
+  t.after(() => new Promise<void>(resolve => server.close(() => resolve())));
+  const port = (server.address() as { port: number }).port;
+  // Node's fetch normalizes dot segments before sending, so send the raw path.
+  const raw = (path: string, method = 'GET') => new Promise<number>((resolve, reject) => {
+    const outgoing = request({ host: '127.0.0.1', port, path, method, headers: {
+      'x-workspace-id': 'ws-1', 'x-user-id': 'usr-master', 'x-clicko-studio-module': 'create-image', 'content-type': 'application/json',
+    } }, response => { response.resume(); resolve(response.statusCode || 0); });
+    outgoing.once('error', reject);
+    outgoing.end(method === 'POST' ? JSON.stringify({ operation: 'generate_image' }) : undefined);
+  });
+  for (const path of [
+    '/api/v1/assets/../product-evolution',
+    '/api/v1/studios/v1/../../../docs',
+    '/api/v1/studios/v1/./bridge/session',
+    '/api/v1/studios/v1/x/%2e%2e/bridge/session',
+    '/api/v1/studios/v1/x/%2E%2e/bridge/session',
+    '/api/v1/studios/v1/x/.%2E/bridge/session',
+    '/api/v1/studios/v1/x/%2e/bridge/session',
+    '/api/v1/studios/v1/x%5C..%5Cbridge/session',
+  ]) assert.equal(await raw(path), 400, path);
+  assert.equal(await raw('/api/v1/studios/v1/x/%2e%2e/documents/doc/editing-ai-jobs', 'POST'), 400);
+  assert.deepEqual(forwarded, []);
+  assert.equal(await raw('/api/v1/studios/v1/bridge/session'), 200);
+  assert.equal(await raw('/api/v1/studios/v1/assets/file..name.png'), 200);
+  assert.deepEqual(forwarded, ['/api/v1/studios/v1/bridge/session', '/api/v1/studios/v1/assets/file..name.png']);
+});

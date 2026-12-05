@@ -31,6 +31,19 @@ export function studioBridgeToken(auth: AuthContext, clientId: string | null, mo
   return `${header}.${payload}.${signature}`;
 }
 
+const STUDIOS_PATH = /^\/api\/v1\/(?:studios\/v1(?:\/|$)|assets(?:\/|$))/;
+
+/**
+ * The upstream URL is resolved with WHATWG rules, which collapse "." and ".."
+ * segments, including percent-encoded and backslash forms. Such a path would be
+ * checked in one shape and forwarded in another, so it is refused outright.
+ */
+export function hasDotSegment(rawPath: string) {
+  let decoded: string;
+  try { decoded = decodeURIComponent(rawPath); } catch { return true; }
+  return decoded.split(/[\\/]/).some(segment => segment === '.' || segment === '..');
+}
+
 /** Only Studios routes cross this boundary; the existing session remains authoritative. */
 export function createStudiosProxy(options: { origin?: string; secret?: string; fetch?: typeof fetch } = {}) {
   const router = express.Router();
@@ -70,6 +83,11 @@ export function createStudiosProxy(options: { origin?: string; secret?: string; 
         || (req.method === 'PUT' && /^\/video\/documents\/[^/]+\/timeline\/?$/.test(path));
     } catch { return false; }
   };
+  // Reject before any route check, metering decision or authentication side effect.
+  router.use((req, res, next) => {
+    if (hasDotSegment(req.originalUrl.split('?')[0])) return res.status(400).json({ detail: 'Caminho inválido.', code: 'STUDIOS_PATH_INVALID' });
+    next();
+  });
   // Media elements cannot attach custom headers. Only this read-only, scoped
   // video delivery route accepts equivalent query context; session checks remain mandatory.
   router.use((req, _res, next) => {
@@ -110,7 +128,7 @@ export function createStudiosProxy(options: { origin?: string; secret?: string; 
       return res.status(failure.status || 403).json({ detail: failure.message, code: failure.code || 'STUDIOS_ACCESS_DENIED' });
     }
     // Do not expose the rest of the imported backend or accept a browser bearer token.
-    if (!/^\/api\/v1\/(?:studios\/v1(?:\/|$)|assets(?:\/|$))/.test(req.originalUrl.split('?')[0])) {
+    if (!STUDIOS_PATH.test(req.originalUrl.split('?')[0])) {
       return res.status(404).json({ detail: 'Operação não disponível nos Studios.' });
     }
     const experimental = process.env.CLICKO_MOTION_GEMINI_EXPERIMENTAL === 'true' && module === 'create-video' && isLocalDevRequest(req);
@@ -138,7 +156,8 @@ export function createStudiosProxy(options: { origin?: string; secret?: string; 
     req.on('aborted', abort); res.on('close', abort);
     try {
       const target = new URL(req.originalUrl, origin);
-      if (target.origin !== origin.origin) return res.status(400).json({ detail: 'Destino inválido.' });
+      // Check the resolved path too: it is the one the upstream service will route.
+      if (target.origin !== origin.origin || !STUDIOS_PATH.test(target.pathname)) return res.status(400).json({ detail: 'Destino inválido.' });
       const imageRoute = imageJobRoute(req);
       const editingRoute = editingJobRoute(req);
       const avatarRoute = avatarJobRoute(req);

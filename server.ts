@@ -20,10 +20,11 @@ import { startLocalStudios, stopLocalStudios } from './server/studios/runtime';
 import { studiosReadiness } from './server/studios/readiness';
 import { retiredEditing } from './server/studios/legacyEditing';
 import { financialContext } from './server/finance/admission';
-import { governGemini } from './server/finance/gemini';
 import { devConfiguration, devNetworkBoundary } from './server/devMode';
 import { createDevelopmentRouter, devBridgeStatus } from './server/developmentRouter';
 import { createEvolutionRouter } from './server/evolution';
+import { debitLegacyKlicCredit } from './server/klic/legacyCredits';
+import { UNTRUSTED_NOTICE, userField, workspaceContextBlock } from './server/klic/promptSafety';
 import { copyContext } from './src/studios/video/adCopy';
 import { copyResponseSchema, copyWritingInstructions, parseVideoCopy } from './server/studios/videoAdCopy';
 
@@ -58,22 +59,9 @@ async function startServer() {
     },
   }));
 
-  // Helper to initialize Gemini SDK on server-side
-  const getAiClient = () => {
-    const apiKey = process.env.GEMINI_API_KEY;
-    if (!apiKey) {
-      return null;
-    }
-    return governGemini(new GoogleGenAI({
-      apiKey,
-      httpOptions: {
-        retryOptions: { attempts: 1 },
-        headers: {
-          'User-Agent': 'aistudio-build',
-        },
-      },
-    }));
-  };
+  // Legacy tools use the same KLIC client as the assistant: same provider mode
+  // (Developer API or Vertex), credentials and governance. Null when unconfigured.
+  const getAiClient = () => (klicProviderConfig().configured ? getKlicAiClient() : null);
 
   // Legacy Clicko AI tools use the same configured KLIC model and transient retry policy.
   // A provider failure must stay an explicit failure; fabricated local output is never
@@ -148,16 +136,18 @@ async function startServer() {
   app.get('/api/ready', async (_req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     try {
-      const [social, studios] = await Promise.all([socialIntegrationReadiness(), studiosReadiness()]);
+      const [, studios] = await Promise.all([socialIntegrationReadiness(), studiosReadiness()]);
       const development = await devBridgeStatus();
       const ready = studios.status === 'ready' && (!development || development.bridge);
-      res.status(ready ? 200 : 503).json({ status: ready ? 'ready' : 'not_ready', socialStorage: social.storage, studios: studios.status, development, timestamp: new Date().toISOString() });
+      // Public probe: component states only. Storage drivers stay out of the unauthenticated response.
+      res.status(ready ? 200 : 503).json({ status: ready ? 'ready' : 'not_ready', studios: studios.status, development, timestamp: new Date().toISOString() });
     } catch {
       res.status(503).json({ status: 'not_ready', timestamp: new Date().toISOString() });
     }
   });
 
-  app.get('/api/capabilities', (_req, res) => {
+  // Provider and storage details are for signed-in operators only; the settings screen is the sole reader.
+  app.get('/api/capabilities', authenticate, (_req, res) => {
     const klicProvider = klicProviderConfig();
     const metaConfigured = Boolean((process.env.META_APP_ID || process.env.META_CLIENT_ID) && (process.env.META_APP_SECRET || process.env.META_CLIENT_SECRET));
     const socialProviders = {
@@ -200,7 +190,7 @@ async function startServer() {
           .map(([key, value]) => `- ${key}: ${Array.isArray(value) ? value.join(', ') : String(value)}`)
           .join('\n')
       : '';
-    return `\n\nCONTEXTO OPERACIONAL OBRIGATÓRIO — WORKSPACE ${body?.workspaceId || 'ATIVO'}:
+    const text = `CONTEXTO OPERACIONAL — WORKSPACE ${body?.workspaceId || 'ATIVO'}:
  ${contextProfile ? `CONTEXTO CONSOLIDADO revisão ${contextProfile.revision}:\nIdentidade: ${contextProfile.company}\nProdutos: ${contextProfile.products}\nServiços: ${contextProfile.services}\nTom: ${contextProfile.toneOfVoice}\nPúblico: ${contextProfile.audience}\nObjetivos: ${contextProfile.objectives}\nDiferenciais: ${contextProfile.differentiators}\nConcorrentes: ${contextProfile.competitors}\nPreferências visuais: ${contextProfile.visualIdentity}\nPalavras obrigatórias: ${contextProfile.requiredWords}\nPalavras a evitar: ${contextProfile.forbiddenWords}` : ''}
 ${client ? `\nPERFIL/CLIENTE ATIVO: ${client.name}\nSegmento: ${client.segment}\nObjetivo atual: ${client.currentObjective}\nOferta: ${client.featuredOffer}\nPosicionamento: ${client.positioning}\nPúblico: ${client.audience}\nTom: ${client.toneOfVoice}` : ''}
 ${strategy ? `\nESTRATÉGIA: ${strategy.name}\nObjetivo: ${strategy.objective}\nOferta: ${strategy.offer}\nFunil: ${strategy.funnel}\nCTAs: ${strategy.ctas?.join(', ')}` : ''}
@@ -216,7 +206,8 @@ ${operation?.approvals?.map((item: any) => `${item.title} (${item.stage})`).join
 \nCONTAS SOCIAIS:
 ${accountsText || 'Nenhuma conta informada.'}
 \nLACUNAS DE CONHECIMENTO: ${gaps || 'nenhuma crítica identificada'}.
- \nTela: ${body?.screenContext || 'não informada'}. Não misture contas ou workspaces. Use somente as memórias relevantes para o pedido atual; não trate informações temporárias como regras permanentes. Adapte profundidade e formato às preferências do operador. Diferencie fato, hipótese e pesquisa externa. Se uma informação crítica estiver ausente, faça somente as perguntas objetivas necessárias e não repita perguntas já respondidas.`;
+ \nTela: ${body?.screenContext || 'não informada'}.`;
+    return `\n\n${UNTRUSTED_NOTICE}\n${workspaceContextBlock(text)}\nNão misture contas ou workspaces. Use somente as memórias relevantes para o pedido atual; não trate informações temporárias como regras permanentes. Adapte profundidade e formato às preferências do operador. Diferencie fato, hipótese e pesquisa externa. Se uma informação crítica estiver ausente, faça somente as perguntas objetivas necessárias e não repita perguntas já respondidas.`;
   };
 
   const chatActions = (actionId = '', message = '') => {
@@ -239,16 +230,6 @@ ${accountsText || 'Nenhuma conta informada.'}
     return ['Criar estratégia', 'Pesquisar tendências', 'Criar imagem', 'Criar vídeo', 'Analisar resultados'];
   };
 
-  const compatibilityScore = (body: any) => {
-    let score = 58;
-    if (body?.contextProfile) score += 15;
-    if (body?.clientContext) score += 10;
-    if (body?.strategyContext) score += 7;
-    if (body?.memoryContext?.length) score += Math.min(8, body.memoryContext.length);
-    const forbidden = String(body?.contextProfile?.forbiddenWords || '').split(/[;,]/).map((word: string) => word.trim().toLowerCase()).filter(Boolean);
-    if (forbidden.some((word: string) => String(body?.message || '').toLowerCase().includes(word))) score -= 18;
-    return Math.max(35, Math.min(98, score));
-  };
 
 
   app.post('/api/ai/radar', authenticate, async (req, res) => {
@@ -256,7 +237,8 @@ ${accountsText || 'Nenhuma conta informada.'}
     try { assertGovernanceAccess(auth, { module: 'strategy' }); }
     catch (error) { const failure = error as Error & { status?: number; code?: string }; return res.status(failure.status || 403).json({ error: failure.message, code: failure.code }); }
     try {
-      return res.json(await getRadarSnapshot(req.body || {}));
+      // Radar history and cache are keyed by tenant: the key comes from the session, never from the body.
+      return res.json(await getRadarSnapshot({ ...(req.body || {}), workspaceId: auth.workspaceId, isolationKey: JSON.stringify([auth.workspaceId, auth.user.id, null]) }));
     } catch (error: any) {
       console.error('KLIC Radar failed:', error?.message);
       return res.status(503).json({
@@ -271,7 +253,12 @@ ${accountsText || 'Nenhuma conta informada.'}
   // Every legacy AI route now inherits the authenticated account and tenant.
   // Individual media endpoints add their own module and usage checks below.
   app.use('/api/ai', authenticate, (req, res, next) => {
-    try { assertGovernanceAccess((req as Parameters<typeof authenticate>[0]).auth!, {}); next(); }
+    const auth = (req as Parameters<typeof authenticate>[0]).auth!;
+    // A body may name only the session's workspace; the prompt context must not claim another tenant.
+    if (req.body?.workspaceId !== undefined && req.body.workspaceId !== auth.workspaceId) {
+      return res.status(403).json({ error: 'O workspace informado não corresponde à sessão.', code: 'WORKSPACE_MISMATCH' });
+    }
+    try { assertGovernanceAccess(auth, {}); next(); }
     catch (error) { const failure = error as Error & { status?: number; code?: string }; res.status(failure.status || 403).json({ error: failure.message, code: failure.code }); }
   });
 
@@ -296,7 +283,7 @@ ${accountsText || 'Nenhuma conta informada.'}
     });
   };
 
-  app.post('/api/ai/chat', authenticate, async (req, res) => {
+  app.post('/api/ai/chat', async (req, res) => {
     const auth = (req as Parameters<typeof authenticate>[0]).auth!;
     const { user, accountType } = readKlicGovernance(auth);
     const source = req.body.screenContext === 'create-image' || req.body.screenContext === 'create-video' ? req.body.screenContext : 'ai-chat';
@@ -306,6 +293,7 @@ ${accountsText || 'Nenhuma conta informada.'}
     try {
       const { message, brandProfile, actionId, conversationContext } = req.body;
       const ai = getKlicAiClient();
+      if (!debitLegacyKlicCredit(req, res)) return;
 
       const systemInstruction = `Você é o cérebro estratégico da plataforma Clicko Studio. Sua marca atual é ${req.body?.clientContext?.name || brandProfile?.name || 'Marca Padrão'}. Coordene estratégia, pesquisa, análise, criação, biblioteca, calendário e aprendizado. Responda em português do Brasil, de forma específica e acionável. Nunca dê sugestões genéricas. Preserve o contexto da conversa e não peça novamente informações já fornecidas. Não transforme comentários casuais em regras permanentes. Antes de responder, faça autocrítica silenciosa: valide DNA da marca, objetivo, diferenciação, hook, possível repetição com os conteúdos recentes e informações que exigem confirmação. Evite repetir temas, estruturas e ângulos usados recentemente; aplique distância criativa sem romper a identidade. Se o pedido contradizer claramente o posicionamento, alerte e ofereça uma alternativa. Em planos estratégicos, pense em ciclos de 30, 60 e 90 dias.${actionId ? `\nAÇÃO SOLICITADA: ${actionId}. Entregue um resultado utilizável.` : ''}${operatingContext(req.body)}`;
       try {
@@ -320,10 +308,10 @@ ${accountsText || 'Nenhuma conta informada.'}
         const signal = AbortSignal.timeout(85000);
         const response = await withKlicRetry(() => ai.models.generateContent({
           model: provider.model,
-          contents: [...history, { role: 'user', parts: [{ text: `${systemInstruction}\n\nPedido atual: ${message}${needsResearch ? '\nUse pesquisa externa atualizada quando disponível e deixe explícito o que veio de fonte externa.' : ''}${attachmentParts.length ? '\nAnalise também os anexos enviados e identifique claramente qualquer limitação de leitura.' : ''}` }, ...attachmentParts] }],
+          contents: [...history, { role: 'user', parts: [{ text: `${systemInstruction}\n\n${UNTRUSTED_NOTICE}\nPedido atual: ${userField(message, 8000)}${needsResearch ? '\nUse pesquisa externa atualizada quando disponível e deixe explícito o que veio de fonte externa.' : ''}${attachmentParts.length ? '\nAnalise também os anexos enviados e identifique claramente qualquer limitação de leitura.' : ''}` }, ...attachmentParts] }],
           config: { abortSignal: signal, ...(needsResearch ? { tools: [{ googleSearch: {} }] } : {}) },
         }), signal, { provider: provider.mode, model: provider.model, stage: 'legacy-chat' });
-        res.json({ reply: assertKlicText(response.text, Boolean(response.promptFeedback?.blockReason)), actionSuggestions: chatActions(actionId, message), researchedExternally: Boolean(response.candidates?.some(c => c.groundingMetadata?.groundingChunks?.length)), brandCompatibilityScore: compatibilityScore(req.body) });
+        res.json({ reply: assertKlicText(response.text, Boolean(response.promptFeedback?.blockReason)), actionSuggestions: chatActions(actionId, message), researchedExternally: Boolean(response.candidates?.some(c => c.groundingMetadata?.groundingChunks?.length)) });
       } catch (apiErr: any) {
         throw apiErr;
       }
@@ -341,12 +329,14 @@ ${accountsText || 'Nenhuma conta informada.'}
       const ai = getAiClient();
 
       if (!ai) return legacyAiFailure(res, new Error('KLIC_GEMINI_API_KEY_REQUIRED'), 'generate-campaign');
+      if (!debitLegacyKlicCredit(req, res)) return;
 
-      const prompt = `Gere uma campanha completa de mídias sociais para a marca "${brandName || 'Sua Marca'}".
-Objetivo da campanha: ${campaignGoal}
-Tópico / Produto: ${productOrTopic}
-Plataformas desejadas: ${platforms?.join(', ') || 'Instagram, LinkedIn, TikTok'}
-Tom de voz: ${tone || 'Profissional e moderno'}
+      const prompt = `Gere uma campanha completa de mídias sociais para a marca ${userField(brandName || 'Sua Marca')}.
+${UNTRUSTED_NOTICE}
+Objetivo da campanha: ${userField(campaignGoal)}
+Tópico / Produto: ${userField(productOrTopic)}
+Plataformas desejadas: ${userField(Array.isArray(platforms) && platforms.length ? platforms : 'Instagram, LinkedIn, TikTok')}
+Tom de voz: ${userField(tone || 'Profissional e moderno')}
 
 Retorne obrigatoriamente um objeto JSON com a seguinte estrutura:
 {
@@ -421,13 +411,15 @@ Retorne obrigatoriamente um objeto JSON com a seguinte estrutura:
       : [];
     if (!objective) return res.status(400).json({ error: 'Informe o objetivo do planejamento.' });
     if (!requestedPlatforms.length) return res.status(409).json({ error: 'Conecte ao menos uma rede social antes de planejar a distribuição com a KLIC.' });
+    if (!debitLegacyKlicCredit(req, res)) return;
 
     const existingPosts = Array.isArray(req.body?.existingPosts) ? req.body.existingPosts.slice(0, 80) : [];
     const prompt = `Crie sugestões editoriais para revisão humana. Nunca afirme que publicou ou alterou o calendário.
-Objetivo: ${objective}
-Período permitido: ${periodStart} até ${periodEnd}
+${UNTRUSTED_NOTICE}
+Objetivo: ${userField(objective)}
+Período permitido: ${userField(periodStart, 40)} até ${userField(periodEnd, 40)}
 Plataformas autorizadas: ${requestedPlatforms.join(', ')}
-Conteúdos já planejados: ${existingPosts.map((post: any) => `${post.scheduledAt || 'sem data'} | ${post.platform} | ${post.title}`).join('\n') || 'nenhum'}
+Conteúdos já planejados: ${existingPosts.map((post: any) => `${userField(post?.scheduledAt || 'sem data', 40)} | ${userField(post?.platform, 40)} | ${userField(post?.title, 300)}`).join('\n') || 'nenhum'}
 
 Distribua temas e horários sem sobrepor conteúdos existentes. Retorne de 3 a 8 sugestões. Cada suggestedAt deve ser uma data ISO dentro do período permitido e cada platform deve pertencer às plataformas autorizadas. Explique brevemente a razão de cada escolha.`;
 
@@ -490,13 +482,15 @@ Distribua temas e horários sem sobrepor conteúdos existentes. Retorne de 3 a 8
       const ai = getAiClient();
 
       if (!ai) return legacyAiFailure(res, new Error('KLIC_GEMINI_API_KEY_REQUIRED'), 'generate-copy');
+      if (!debitLegacyKlicCredit(req, res)) return;
 
       const prompt = `Você é um copywriter de mídia social de nível mundial.
-Gere um conteúdo de altíssima conversão para a plataforma "${platform}" no formato "${format}".
-Tópico: ${topic}
-Tom de voz: ${tone}
-Público-alvo: ${targetAudience}
-CTA desejada: ${callToAction}
+Gere um conteúdo de altíssima conversão para a plataforma ${userField(platform, 80)} no formato ${userField(format, 80)}.
+${UNTRUSTED_NOTICE}
+Tópico: ${userField(topic)}
+Tom de voz: ${userField(tone)}
+Público-alvo: ${userField(targetAudience)}
+CTA desejada: ${userField(callToAction)}
 
 Retorne um JSON com:
 {
@@ -546,7 +540,9 @@ Retorne um JSON com:
       return res.status(422).json({ error: 'Revise o contexto, o objetivo do vídeo e as fontes da oferta.' });
     }
     try {
-      const response = await generateLegacyContent(getKlicAiClient(), {
+      const ai = getKlicAiClient();
+      if (!debitLegacyKlicCredit(req, res)) return;
+      const response = await generateLegacyContent(ai, {
         contents: JSON.stringify({ context, objective, durationSeconds, tone, untestedIdeas: { angle: angleIdea, hook: hookIdea } }),
         config: {
           systemInstruction: copyWritingInstructions.join('\n'),
@@ -581,9 +577,11 @@ Retorne um JSON com:
       const ai = getAiClient();
 
       if (!ai) return legacyAiFailure(res, new Error('KLIC_GEMINI_API_KEY_REQUIRED'), 'analyze-metrics');
+      if (!debitLegacyKlicCredit(req, res)) return;
 
       const prompt = `Você é um analista de dados e cientista de crescimento de mídia social.
-Análise de desempenho do período (${period}) usando exclusivamente estas métricas provenientes de APIs conectadas:
+${UNTRUSTED_NOTICE}
+Análise de desempenho do período (${userField(period, 80)}) usando exclusivamente estas métricas provenientes de APIs conectadas:
 ${JSON.stringify(metrics)}
 
 Diferencie dados recebidos, cálculos e inferências. Não faça alegações causais sem evidência. Gere uma explicação contextual inteligente (em português) em formato JSON:
@@ -625,19 +623,21 @@ Diferencie dados recebidos, cálculos e inferências. Não faça alegações cau
     try {
       const ai = getAiClient();
       if (!ai) return legacyAiFailure(res, new Error('KLIC_GEMINI_API_KEY_REQUIRED'), 'creative-matrix');
+      if (!debitLegacyKlicCredit(req, res)) return;
 
       const prompt = `Você é o Diretor Criativo e de Inteligência de Conteúdo do Clicko AI Studio.
 Gere um conteúdo de alta conversão baseado estritamente na Matriz Criativa fornecida:
-- Gancho (Hook): ${gancho}
-- Ângulo estratégico: ${angulo}
-- Emoção direcionada: ${emocao}
-- Dor principal: ${dor}
-- Desejo ativado: ${desejo}
-- CTA (Chamada para Ação): ${cta}
-- Estágio do Funil: ${estagioFunil}
-- Persona: ${persona}
-- Plataforma: ${platform}
-- Formato: ${format}
+${UNTRUSTED_NOTICE}
+- Gancho (Hook): ${userField(gancho)}
+- Ângulo estratégico: ${userField(angulo)}
+- Emoção direcionada: ${userField(emocao)}
+- Dor principal: ${userField(dor)}
+- Desejo ativado: ${userField(desejo)}
+- CTA (Chamada para Ação): ${userField(cta)}
+- Estágio do Funil: ${userField(estagioFunil)}
+- Persona: ${userField(persona)}
+- Plataforma: ${userField(platform, 80)}
+- Formato: ${userField(format, 80)}
 
 Retorne um JSON com a estrutura:
 {
@@ -645,8 +645,8 @@ Retorne um JSON com a estrutura:
   "copy": "Texto completo do post com formatação, quebras de linha e CTA",
   "slides": [{"slideNumber": 1, "headline": "...", "text": "..."}],
   "aiScore": 95,
-  "funnelStage": "${estagioFunil || 'Topo de Funil'}",
-  "targetPersona": "${persona || 'Público Geral'}"
+  "funnelStage": ${userField(estagioFunil || 'Topo de Funil', 200)},
+  "targetPersona": ${userField(persona || 'Público Geral', 200)}
 }`;
 
       const response = await generateLegacyContent(ai, {
@@ -669,13 +669,15 @@ Retorne um JSON com a estrutura:
     try {
       const ai = getAiClient();
       if (!ai) return legacyAiFailure(res, new Error('KLIC_GEMINI_API_KEY_REQUIRED'), 'intelligent-briefing');
+      if (!debitLegacyKlicCredit(req, res)) return;
 
       const prompt = `Você é o Diretor de Estratégia de Mídia Social da plataforma Clicko AI Studio.
 O usuário preencheu o Briefing Inteligente:
-- Objetivo: ${objetivo}
-- Nome da Campanha: ${campanha}
-- Produto/Serviço: ${produto}
-- Oferta Principal: ${oferta}
+${UNTRUSTED_NOTICE}
+- Objetivo: ${userField(objetivo)}
+- Nome da Campanha: ${userField(campanha)}
+- Produto/Serviço: ${userField(produto)}
+- Oferta Principal: ${userField(oferta)}
 
 Monte automaticamente o planejamento completo com cronograma, lista de conteúdos, calendário e anúncios em JSON:
 {
@@ -704,6 +706,11 @@ Monte automaticamente o planejamento completo com cronograma, lista de conteúdo
 
   app.post('/api/ai/image-edit', retiredEditing('create-image'));
   app.post('/api/ai/video-edit', retiredEditing('create-video'));
+
+  // An unknown API path is a JSON 404, never the SPA document with status 200.
+  app.use('/api', (req, res) => {
+    res.status(404).json({ error: 'Rota da API não encontrada.', code: 'API_ROUTE_NOT_FOUND', path: req.originalUrl.split('?')[0].slice(0, 200) });
+  });
 
   // Missing JS/WASM is a missing runtime, never an HTML SPA document.
 
