@@ -5,6 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from app.providers.studios.media_runtime import h264_encoder, resolve_tool
 from app.services.object_storage import LocalObjectStorage
 from app.services.studios import project_montage, project_presenter_overlay
 
@@ -26,7 +27,7 @@ def materials(tmp_path, monkeypatch):
             "-threads",
             "1",
             "-c:v",
-            "libx264",
+            h264_encoder(resolve_tool("ffmpeg")),
             "-pix_fmt",
             "yuv420p",
             "-c:a",

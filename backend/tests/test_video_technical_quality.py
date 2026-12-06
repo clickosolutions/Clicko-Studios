@@ -10,6 +10,7 @@ from app.domain.studios.contracts import (
     VideoRenderSpecV1,
     VideoTechnicalQualityPolicyV1,
 )
+from app.providers.studios.media_runtime import h264_encoder, resolve_tool
 from app.providers.studios.video_quality import FFmpegVideoTechnicalQualityProvider
 
 
@@ -34,7 +35,7 @@ def create_fixture(path: Path, *, color: str, audio: bool = True) -> None:
                 "sine=frequency=440:sample_rate=48000:duration=2",
             ]
         )
-    command.extend(["-c:v", "libx264", "-pix_fmt", "yuv420p"])
+    command.extend(["-c:v", h264_encoder(resolve_tool("ffmpeg")), "-pix_fmt", "yuv420p"])
     if audio:
         command.extend(["-c:a", "aac", "-shortest"])
     command.append(str(path))

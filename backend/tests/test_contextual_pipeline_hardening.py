@@ -566,6 +566,27 @@ def test_raw_contract_repair_resolves_duplicate_blur_and_camera_identifies_prima
     assert all(repair["classification"] == "bounded_normalization" for repair in repairs)
 
 
+def test_explicit_camera_anchor_is_preserved_when_it_is_not_the_first_hero():
+    from copy import deepcopy
+
+    from app.domain.studios.contextual_editing_v2 import ContextualPlanRequestV2
+    from app.services.studios.editorial_components import repair_raw_composition_contracts
+
+    raw = direction().model_dump(mode="json", by_alias=True)
+    scene = raw["scenes"][0]
+    first = scene["elements"][0]
+    first["visualRole"] = "hero"
+    selected = deepcopy(first)
+    selected.update(id="camera-selected", text="Foco da câmera", visualRole="hero")
+    scene["elements"].append(selected)
+    scene["cameraCues"] = [{"mode": "push_in", "targetId": selected["id"], "startFrame": 0,
+                            "durationFrames": 20, "intensity": .05, "rationale": "Foco explícito"}]
+    repair_raw_composition_contracts(raw)
+    result = ContextualPlanRequestV2.model_validate(raw).scenes[0]
+    assert [element.id for element in result.elements if element.visual_role == "hero"] == [selected["id"]]
+    assert result.camera_cues[0].target_id == selected["id"]
+
+
 def test_duplicate_target_stays_with_composition_that_cannot_spare_it():
     from app.domain.studios.contextual_editing_v2 import ContextualPlanRequestV2
     from app.services.studios.editorial_components import repair_raw_composition_contracts
@@ -1179,7 +1200,7 @@ def test_material_inspection_samples_selected_interval_and_scene_changes(monkeyp
 
             Path(args[-1]).write_bytes(b"sample")
 
-    monkeypatch.setattr(service.ContextualFFmpegProvider, "_run", run)
+    monkeypatch.setattr(service.FFmpegUtility, "_run", run)
     with ExitStack() as stack:
         _, samples, _ = service.prepare_samples(
             None, "tenant", request, stack, tmp_path, NS(ffmpeg_path="ffmpeg", ffmpeg_timeout_seconds=30), lambda: False

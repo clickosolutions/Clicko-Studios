@@ -1,5 +1,6 @@
 from functools import lru_cache
 from typing import Literal
+from urllib.parse import parse_qs, urlsplit
 
 from pydantic import AliasChoices, Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -220,6 +221,8 @@ class Settings(BaseSettings):
 
     def validate_for_startup(self) -> None:
         if self.environment == "production":
+            if self.clicko_dev_mode or self.clicko_local_owner_mode:
+                raise RuntimeError("Development and local owner access are forbidden in production")
             if self.openai_outbound_enabled or self.openai_video_generation_enabled:
                 raise RuntimeError("OpenAI is restricted to local tests")
             if self.secret_key == "development-only-change-me" or len(self.secret_key) < 32:
@@ -228,6 +231,8 @@ class Settings(BaseSettings):
                 raise RuntimeError("Production requires PostgreSQL")
             if self.celery_task_always_eager:
                 raise RuntimeError("CELERY_TASK_ALWAYS_EAGER cannot be enabled in production")
+            if parse_qs(urlsplit(self.database_url).query).get("sslmode") != ["verify-full"]:
+                raise RuntimeError("Production PostgreSQL requires sslmode=verify-full")
         if self.object_storage_backend == "s3" and not self.object_storage_bucket:
             raise RuntimeError("OBJECT_STORAGE_BUCKET is required when OBJECT_STORAGE_BACKEND=s3")
         if bool(self.object_storage_access_key) != bool(self.object_storage_secret_key):
@@ -281,6 +286,25 @@ class Settings(BaseSettings):
                 raise RuntimeError("LongCat avatar worker requires STUDIO_LONGCAT_AVATAR_TOKEN")
             if not self.studio_longcat_avatar_url.startswith(("http://127.0.0.1:", "http://localhost:")):
                 raise RuntimeError("LongCat avatar worker must use a loopback URL")
+        if self.environment == "production":
+            from urllib.parse import urlparse
+
+            if self.object_storage_backend != "s3":
+                raise RuntimeError("Production permanent files require OBJECT_STORAGE_BACKEND=s3")
+            if not self.cors_origins or any(
+                not origin.startswith("https://") or not urlparse(origin).hostname
+                or urlparse(origin).path not in {"", "/"} or urlparse(origin).query or urlparse(origin).fragment
+                or urlparse(origin).username or urlparse(origin).password or "*" in origin
+                for origin in self.cors_origins
+            ):
+                raise RuntimeError("Production CORS requires explicit HTTPS origins")
+            if self.object_storage_endpoint_url:
+                endpoint = urlparse(self.object_storage_endpoint_url)
+                if (
+                    endpoint.scheme != "https" or not endpoint.hostname or endpoint.username
+                    or endpoint.password or endpoint.query or endpoint.fragment
+                ):
+                    raise RuntimeError("Production object storage requires a secure endpoint")
 
 
 @lru_cache

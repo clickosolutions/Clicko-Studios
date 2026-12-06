@@ -1,0 +1,27 @@
+CLICKO — ACESSO DIRETO TEMPORÁRIO NO COMPUTADOR
+
+Durante o desenvolvimento, iniciar com npm run dev:direct.
+Endereço: http://localhost:3000/dashboard
+O launcher já existente de validação local aceita acesso direto sem formulário
+de login. Também preserva a escolha explícita de perfil; o padrão é Corporativo.
+Não foram retiradas opções do menu, contas, arquivos ou verificações de escopo.
+
+Para voltar a exigir login, parar esse processo local e iniciar npm run dev:login.
+Os dois comandos utilizam o mesmo diretório privado de dados já existente:
+.codex-runtime/social-auth-validation. Não movem, apagam ou recriam os dados.
+Não executar duas instâncias simultâneas na mesma porta.
+
+Isso NÃO é uma remoção de autenticação pública. O acesso direto só funciona em
+desenvolvimento, no loopback do próprio computador. A execução em produção é
+recusada; os testes e bloqueios de produção continuam ativos. Nenhuma flag
+de bypass foi incluída em .env.example nem em configuração de deploy.
+
+Autenticação normal, cookies, permissões, isolamento por workspace e controles
+financeiros permanecem implementados. IA paga, publicação automática e scheduler
+não são ativados pelo acesso direto. Os serviços externos conservam suas próprias
+condições de disponibilidade e autorização; ausência de login não os homologa.
+
+Validado nesta etapa: GET de sessão sem cookie no servidor local e abertura de
+/login redirecionando para /dashboard sem campos de senha/e-mail. Testes do
+launcher rejeitam produção com e sem --require-login. Os testes existentes de
+autenticação e produção permanecem parte da bateria completa.

@@ -79,7 +79,7 @@ export type RadarTrend = {
 type RadarSourceStatus = { id: string; label: string; available: boolean; lastCheckedAt: string; detail: string };
 export type RadarResponse = { trends?: unknown; sourceStatus?: unknown; updatedAt?: string; message?: string; historyAvailable?: boolean };
 export type RadarInitialSnapshot = { scope: string; region: RadarRegion; data: RadarResponse };
-type KlicRadarSectionProps = { activeWorkspace: Workspace; onNavigate: (tab: NavigationTab) => void; initialSnapshot?: RadarInitialSnapshot };
+type KlicRadarSectionProps = { activeWorkspace: Workspace; onNavigate: (tab: NavigationTab) => void; initialSnapshot?: RadarInitialSnapshot; source?: NavigationTab; initialQuery?: string; initialRegion?: RadarRegion };
 
 const statusMeta: Record<RadarStatus, { label: string; tone: string; icon: React.ComponentType<{ className?: string }> }> = {
   exploding: { label: 'Explodindo', tone: 'text-[#FF7F50]', icon: Flame },
@@ -119,7 +119,7 @@ const formatRelativeTime = (value?: string) => {
   return `Atualizado em ${new Date(value).toLocaleString('pt-BR')}`;
 };
 
-export function KlicRadarSection({ activeWorkspace, onNavigate, initialSnapshot }: KlicRadarSectionProps) {
+export function KlicRadarSection({ activeWorkspace, onNavigate, initialSnapshot, source = 'ai-chat', initialQuery = '', initialRegion = 'BR' }: KlicRadarSectionProps) {
   const { activeClient, activeCampaign, contextSnapshot, prepareStudioHandoff, addPosts } = useOperations();
   const { canAccess } = useGovernance();
   const { startRadarConversation } = useAIChat();
@@ -128,10 +128,10 @@ export function KlicRadarSection({ activeWorkspace, onNavigate, initialSnapshot 
   const [storedTrends, setTrends] = React.useState<RadarTrend[]>(() => Array.isArray(seeded?.trends) ? seeded.trends.filter(isRadarTrend) : []);
   const [storedSources, setSources] = React.useState<RadarSourceStatus[]>(() => Array.isArray(seeded?.sourceStatus) ? seeded.sourceStatus as RadarSourceStatus[] : []);
   const [loadedScope, setLoadedScope] = React.useState(seeded ? `${klic.scope}:BR` : '');
-  const [region, setRegion] = React.useState<RadarRegion>('BR');
+  const [region, setRegion] = React.useState<RadarRegion>(initialRegion);
   const [storedSelection, setSelectedTrend] = React.useState<RadarTrend | null>(null);
   const [view, setView] = React.useState<'hot' | 'emerging' | 'personal'>('hot');
-  const [query, setQuery] = React.useState('');
+  const [query, setQuery] = React.useState(initialQuery);
   const [sortBy, setSortBy] = React.useState<'score' | 'growth' | 'recent' | 'relevance'>('score');
   const [network, setNetwork] = React.useState('all');
   const [period, setPeriod] = React.useState<'now' | '24h' | '7d' | '30d'>('now');
@@ -174,7 +174,7 @@ export function KlicRadarSection({ activeWorkspace, onNavigate, initialSnapshot 
     setRefreshing(true);
     setError('');
     try {
-      const data = await klic.request<RadarResponse>('radar', 'ai-chat', { region, forceRefresh }, signal);
+      const data = await klic.request<RadarResponse>('radar', source, { region, forceRefresh }, signal);
       if (!isCurrent() || signal?.aborted) return;
       setLoadedScope(`${klic.scope}:${region}`);
       setTrends(Array.isArray(data.trends) ? data.trends.filter(isRadarTrend) : []);
@@ -190,7 +190,7 @@ export function KlicRadarSection({ activeWorkspace, onNavigate, initialSnapshot 
     } finally {
       if (isCurrent() && !signal?.aborted) { setLoading(false); setRefreshing(false); }
     }
-  }, [klic.request, klic.scope, region]);
+  }, [klic.request, klic.scope, region, source]);
 
   React.useEffect(() => {
     const controller = new AbortController();

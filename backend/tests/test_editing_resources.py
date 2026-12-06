@@ -17,6 +17,7 @@ from app.config import get_settings
 from app.database import SessionLocal
 from app.models import LibraryAsset, StudioGenerationJob
 from app.providers.studios.gemini_editing import GeminiEditingProvider
+from app.providers.studios.media_runtime import h264_encoder, resolve_tool
 from app.providers.studios.resource_download import PublicHTTPSConnection, download_resource
 from app.services.studios.jobs import execute_job_once, retry_job
 
@@ -1015,7 +1016,7 @@ def test_video_transformation_preserves_original_audio_and_neighboring_footage(c
             "-i",
             f"sine=frequency={frequency}:duration={seconds}:sample_rate=48000",
             "-c:v",
-            "libx264",
+            h264_encoder(resolve_tool("ffmpeg")),
             "-pix_fmt",
             "yuv420p",
             "-c:a",

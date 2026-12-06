@@ -4,6 +4,7 @@ import pytest
 from PIL import Image, ImageDraw
 
 from app.domain.studios.contextual_editing_v2 import ContextualPlanRequestV2
+from app.providers.studios.media_runtime import h264_encoder, resolve_tool
 from app.providers.studios.visual_state_observation import observe_visual_states
 
 
@@ -78,7 +79,7 @@ def test_audible_assertion_uses_exported_samples_not_stream_presence(tmp_path, a
             audio,
             "-shortest",
             "-c:v",
-            "libx264",
+            h264_encoder(resolve_tool("ffmpeg")),
             "-c:a",
             "aac",
             str(output),
@@ -204,7 +205,7 @@ def test_geometry_only_canonical_claim_does_not_pass_pixel_semantics(tmp_path, h
             "-i",
             "color=c=#101820:s=320x480:r=30:d=1",
             "-c:v",
-            "libx264",
+            h264_encoder(resolve_tool("ffmpeg")),
             str(output),
         ],
         check=True,
@@ -245,7 +246,7 @@ def test_staggered_canonical_states_are_sampled_inside_their_active_ranges(tmp_p
             "-i",
             "color=c=#101820:s=320x480:r=30:d=8",
             "-c:v",
-            "libx264",
+            h264_encoder(resolve_tool("ffmpeg")),
             str(output),
         ],
         check=True,
@@ -342,7 +343,7 @@ def test_exported_pixels_and_order_prove_canonical_format_adaptation(tmp_path):
             "-filter_complex",
             "[0:v][1:v]concat=n=2:v=1:a=0,fps=30",
             "-c:v",
-            "libx264",
+            h264_encoder(resolve_tool("ffmpeg")),
             "-pix_fmt",
             "yuv420p",
             str(output),
@@ -453,7 +454,7 @@ def test_feed_insertion_requires_canonical_pixels_and_vertical_trajectory(
             "-i",
             str(source),
             "-c:v",
-            "libx264",
+            h264_encoder(resolve_tool("ffmpeg")),
             "-pix_fmt",
             "yuv420p",
             str(output),

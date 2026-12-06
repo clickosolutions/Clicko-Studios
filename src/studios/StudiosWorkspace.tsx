@@ -46,7 +46,7 @@ export function StudiosWorkspace({ tool, onToolChange, onNavigate }: {
     <header className="studios-workspace__bar">
       <Clapperboard size={18} aria-hidden="true"/>
       <span className="studios-workspace__brand">Studios</span><span aria-hidden="true" className="studios-workspace__divider">/</span>
-      <h1>{tool.label}</h1><StudioKlicButton/>
+      <h1>{tool.label}</h1>{canAccess('create-copy') && <button type="button" className="studio-klic-access" onClick={() => { if (studioNavigationAllowed()) onNavigate('create-copy'); }}>Textos e roteiros</button>}<StudioKlicButton/>
     </header>
     <div className="studios-navigation">
       <nav className="studios-category-nav" aria-label="Áreas dos Studios" onKeyDown={arrowNavigation}>

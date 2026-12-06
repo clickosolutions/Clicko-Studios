@@ -39,6 +39,8 @@ export const hasPermission = (user: Pick<WorkspaceMember, 'role' | 'permissions'
   Boolean(user && (user.role === 'master' || effectivePermissions(user).includes(permission)));
 
 const tabPermissions: Partial<Record<NavigationTab, OrganizationPermission>> = {
+  inbox: 'connections.read',
+  projects: 'clients.read',
   approvals: 'content.approve',
   'connected-accounts': 'connections.read',
   workspace: 'clients.read',
@@ -49,6 +51,7 @@ const tabPermissions: Partial<Record<NavigationTab, OrganizationPermission>> = {
 };
 
 const tabModules: Partial<Record<NavigationTab, WorkspaceModule>> = {
+  inbox: 'connected-accounts', radar: 'ai-chat', projects: 'workspace',
   dashboard: 'dashboard',
   'create-image': 'create-image',
   'create-video': 'create-video',
@@ -61,7 +64,7 @@ const tabModules: Partial<Record<NavigationTab, WorkspaceModule>> = {
   workspace: 'workspace', strategy: 'strategy', library: 'library',
 };
 
-const corporateOnlyTabs = new Set<NavigationTab>(['approvals', 'team', 'automations', 'workspace']);
+const corporateOnlyTabs = new Set<NavigationTab>(['approvals', 'team', 'automations', 'workspace', 'projects']);
 
 export function canAccessNavigation(
   user: Pick<WorkspaceMember, 'role' | 'modules' | 'permissions'> | undefined,

@@ -1,5 +1,3 @@
-import React from 'react';
-
 export function isReservedSampleWorkspace(workspaceId?: string) {
   return workspaceId === 'ws-1' || workspaceId === 'ws-personal';
 }

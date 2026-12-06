@@ -10,6 +10,7 @@ import subprocess
 import sys
 import time
 from array import array
+from collections import deque
 from fractions import Fraction
 from io import BytesIO
 from pathlib import Path
@@ -72,7 +73,8 @@ def _audio_report(path, output, start, duration, deadline):
     raw = output / "audio.f32"
     _run([resolve_tool("ffmpeg"), "-v", "error", "-nostdin", "-y", "-threads", "1", "-protocol_whitelist", "file,pipe",
           "-ss", str(start), "-i", str(path), "-t", str(duration), "-map", "0:a:0", "-vn", "-ac", "1",
-          "-ar", str(AUDIO_RATE), "-c:a", "pcm_f32le", "-f", "f32le", str(raw)], deadline)
+          "-ar", str(AUDIO_RATE), "-af", "aresample=async=1:first_pts=0",
+          "-c:a", "pcm_f32le", "-f", "f32le", str(raw)], deadline)
     window_samples = round(AUDIO_WINDOW_SECONDS * AUDIO_RATE)
     silent_threshold = 10 ** (-50 / 20)
     waveform_stride = max(1, math.ceil(duration / AUDIO_WINDOW_SECONDS / 128))
@@ -87,7 +89,11 @@ def _audio_report(path, output, start, duration, deadline):
     silence_start = None
     onsets = []
     onset_count = 0
-    previous_level = -120.0
+    # AAC pre-echo and normal envelopes can rise over several 20 ms windows.
+    # Compare a short measured baseline, not only the immediately previous bin.
+    onset_history = deque([-120.0], maxlen=4)
+    onset_armed = True
+    onset_peak = -120.0
     previous_onset = -1.0
     with raw.open("rb") as handle:
         for payload in iter(lambda: handle.read(window_samples * 4), b""):
@@ -110,12 +116,19 @@ def _audio_report(path, output, start, duration, deadline):
                 if elapsed - silence_start >= 0.1:
                     silence.append({"startSeconds": round(start + silence_start, 4), "endSeconds": round(start + elapsed, 4)})
                 silence_start = None
-            if level >= -35 and level - previous_level >= 8 and elapsed - previous_onset >= 0.08:
+            if not onset_armed:
+                onset_peak = max(onset_peak, level)
+                if level <= onset_peak - 8:
+                    onset_armed = True
+            if (onset_armed and level >= -35 and level - min(onset_history) >= 8
+                    and elapsed - previous_onset >= 0.08):
                 onset_count += 1
                 if len(onsets) < 200:
                     onsets.append({"timeSeconds": round(start + elapsed, 4), "rmsDbfs": level})
                 previous_onset = elapsed
-            previous_level = level
+                onset_armed = False
+                onset_peak = level
+            onset_history.append(level)
             sample_count += len(samples)
             squared_sum += energy
             peak = max(peak, local_peak)
@@ -139,6 +152,7 @@ def _audio_report(path, output, start, duration, deadline):
         "silenceThresholdDbfs": -50, "minimumSilenceSeconds": 0.1, "silenceIntervals": silence[:200],
         "silenceIntervalCount": len(silence), "onsetThresholdRiseDb": 8, "onsetMinimumRmsDbfs": -35,
         "onsetCount": onset_count, "onsets": onsets,
+        "onsetReferenceWindowSeconds": 0.08, "onsetRearmFallDb": 8,
         "eventListTruncated": len(silence) > 200 or onset_count > 200,
         "waveformPeaks": waveform, "waveformBinSeconds": round(waveform_stride * AUDIO_WINDOW_SECONDS, 6),
     }

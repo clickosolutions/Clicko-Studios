@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createGovernanceRouter } from '../server/governance';
 import { requestContext, securityHeaders } from '../server/production';
+import { frontendFiles } from '../server/security/http';
 
 process.env.NODE_ENV = 'test';
 process.env.CLICKO_DEV_AUTH_BYPASS = 'false';
@@ -24,8 +25,7 @@ app.use(requestContext, securityHeaders, express.json({
 }));
 app.use('/api/governance', createGovernanceRouter({ dataFile: path.join(folder, 'governance.json') }));
 app.use('/api', (_req, res) => { res.status(404).json({ error: 'Outside avatar fixture scope' }); });
-app.use(express.static(path.resolve('dist')));
-app.get('*', (_req, res) => res.sendFile(path.resolve('dist/index.html')));
+app.use(frontendFiles(path.resolve('dist/web')));
 const server = app.listen(3109, '127.0.0.1');
 function cleanup() {
   server.close();

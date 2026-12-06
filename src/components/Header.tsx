@@ -8,6 +8,8 @@ import { AddAccountModal } from './AddAccountModal';
 import { useAuth } from '../context/AuthContext';
 import { ProfileAvatar } from './ProfileAvatar';
 import { DevEnvironmentBadge } from '../development/DevEnvironmentBadge';
+import { useOperationData } from '../operations/api';
+import type { RuntimeNotification } from '../automations/runtimeContracts';
 
 interface HeaderProps {
   currentTab: NavigationTab;
@@ -48,6 +50,10 @@ export const Header: React.FC<HeaderProps> = ({ onOpenSpotlight, onNavigate }) =
     switchAccount,
     removeAccount,
   } = useGovernance();
+  const runtimeInbox = useOperationData<{workspaceId:string;notifications:RuntimeNotification[]}>(activeAccount.workspaceId, '/notifications');
+  const runtimeNotices = runtimeInbox.data?.workspaceId === activeAccount.workspaceId
+    ? runtimeInbox.data.notifications.filter(row=>row.recipientId===currentUser?.id).slice(0,10) : [];
+  React.useEffect(()=>{if(showNotifications)void runtimeInbox.refresh();},[showNotifications,runtimeInbox.refresh]);
 
   const pendingApprovals = approvals.filter((item) => ['in_review', 'pending_approval'].includes(item.stage)).length;
   const failedPublications = posts.filter((post) => post.status === 'error' || Boolean(post.publicationError)).length;
@@ -108,6 +114,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenSpotlight, onNavigate }) =
         <button
           type="button"
           onClick={onOpenSpotlight}
+            aria-label="Buscar no workspace, conteúdos ou KLIC..."
           className="clicko-command-search group flex h-9 w-[420px] max-w-[42vw] items-center justify-between gap-3 rounded-xl border border-white/[0.06] bg-transparent px-3.5 text-[#808080] transition-colors hover:border-white/15 hover:bg-white/[0.025] hover:text-white max-[900px]:w-9 max-[900px]:px-2.5"
         >
           <div className="flex items-center gap-3 min-w-0">
@@ -143,6 +150,8 @@ export const Header: React.FC<HeaderProps> = ({ onOpenSpotlight, onNavigate }) =
                 <span className="text-[10px] text-[#FF7F50] font-semibold">{actionableCount} exigem atenção</span>
               </div>
               <div className="space-y-2 text-xs text-[rgba(255,255,255,0.72)]">
+                {runtimeInbox.error && <p role="status">Não foi possível verificar os avisos internos. Os demais alertas continuam disponíveis.</p>}
+                {runtimeNotices.map(item=><article key={item.id} className="clicko-notification-item rounded-xl border p-3"><strong className="block">{item.title}</strong><p>{item.body}</p><small>{new Date(item.createdAt).toLocaleString('pt-BR')}</small></article>)}
                 {notifications.map((item) => (
                   <button
                     key={item.id}
@@ -158,7 +167,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenSpotlight, onNavigate }) =
                     <span className="text-[10px] font-bold text-[#FF7F50]">{item.count}</span>
                   </button>
                 ))}
-                {notifications.length === 0 && <div className="rounded-xl border border-white/[0.06] bg-[#000000] p-3"><span className="font-semibold text-white block mb-0.5">Operação em dia</span>Não há eventos operacionais pendentes neste Perfil/Workspace.</div>}
+                {notifications.length === 0 && runtimeNotices.length === 0 && !runtimeInbox.error && <div className="rounded-xl border border-white/[0.06] bg-[#000000] p-3"><span className="font-semibold text-white block mb-0.5">Nenhum alerta disponível</span>Os dados locais e as fontes verificadas não retornaram novos avisos neste Perfil/Workspace.</div>}
               </div>
             </div>
           )}

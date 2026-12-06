@@ -362,7 +362,16 @@ def test_mixed_montage_allows_a_typographic_ending_after_real_media():
     validate_blueprint_composition(candidate, storyboard, request)
 
 
-def test_visual_only_skips_voice_without_provider_calls():
+def test_visual_only_skips_voice_without_provider_calls(monkeypatch):
+    from test_scene_compiler_v2 import document
+
+    from app.services.studios import production_narration
     from app.services.studios.production_narration import prepare_narration
 
-    assert prepare_narration(None, None, {}, SimpleNamespace(evaluation_scope="visual_only"), None) == ([], None)
+    contract = document()
+    record = SimpleNamespace(canonical_document=contract.model_dump(mode="json"), revision=contract.revision,
+                             version=contract.version, updated_at=contract.updated_at)
+    def no_provider(*args, **kwargs):
+        raise AssertionError("Visual-only review must not call a voice provider")
+    monkeypatch.setattr(production_narration, "resolve_speech_provider", no_provider)
+    assert prepare_narration(None, record, {}, SimpleNamespace(evaluation_scope="visual_only"), None) == ([], None)

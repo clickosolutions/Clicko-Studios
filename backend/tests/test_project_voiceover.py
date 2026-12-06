@@ -11,6 +11,7 @@ from test_project_narration import prepare as prepare_narration
 
 from app.database import SessionLocal
 from app.models import CreativeDocument, LibraryAsset, StudioGenerationJob, WorkspaceResource
+from app.providers.studios.media_runtime import h264_encoder, resolve_tool
 from app.routers import studio_department
 from app.services.object_storage import sha256_file
 from app.services.studios import craft, project_montage, project_voiceover
@@ -56,7 +57,7 @@ def prepare(client, monkeypatch, tmp_path, kind="cloned", source_kind="video", v
             "-threads",
             1,
             "-c:v",
-            "libx264",
+            h264_encoder(resolve_tool("ffmpeg")),
             "-pix_fmt",
             "yuv420p",
             "-c:a",

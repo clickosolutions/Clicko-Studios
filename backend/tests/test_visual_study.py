@@ -127,17 +127,23 @@ def test_real_event_store_empty_and_latest_receipt(client):
 
 
 def test_woff2_upload_validates_contents_and_scope(client, monkeypatch, tmp_path):
+    from io import BytesIO
     from pathlib import Path
 
     from conftest import register
+    from fontTools.ttLib import TTFont
 
     from app.routers import assets
 
     monkeypatch.setattr(assets.settings, "storage_path", str(tmp_path))
     token, workspace = register(client, "font-owner@example.com")
     root = Path(__file__).resolve().parents[2]
-    font = root / "node_modules/@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2"
-    data = {"workspace_id": workspace, "title": "Manrope licensed study"}
+    # Use the licensed font already shipped with Clicko, not an undeclared npm dependency.
+    buffer = BytesIO()
+    with TTFont(root / "backend/app/resources/editorial_fonts/Inter[opsz,wght].ttf") as font:
+        font.flavor = "woff2"
+        font.save(buffer)
+    data = {"workspace_id": workspace, "title": "Inter licensed study"}
     headers = {"Authorization": "Bearer " + token}
     malformed = client.post(
         "/api/v1/assets/upload",
@@ -150,7 +156,7 @@ def test_woff2_upload_validates_contents_and_scope(client, monkeypatch, tmp_path
         "/api/v1/assets/upload",
         data=data,
         headers=headers,
-        files={"file": (font.name, font.read_bytes(), "font/woff2")},
+        files={"file": ("inter-qa-fixture.woff2", buffer.getvalue(), "font/woff2")},
     )
     assert uploaded.status_code == 201, uploaded.text
     assert uploaded.json()["mediaType"] == "font/woff2"

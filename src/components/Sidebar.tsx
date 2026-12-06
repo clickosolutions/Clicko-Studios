@@ -2,7 +2,7 @@ import React from 'react';
 import {
   LayoutDashboard, Clapperboard, CalendarDays, CheckCircle2,
   ChartNoAxesCombined, Workflow, Link2, User, Users,
-  Settings, ChevronLeft, FolderKanban, CreditCard, Gauge
+  Settings, ChevronLeft, FolderKanban, CreditCard, Gauge, Inbox, Radar, ListTodo
 } from 'lucide-react';
 import type { NavigationTab } from '../types';
 import { ClickoLogo } from './ClickoLogo';
@@ -10,6 +10,7 @@ import { KlicSymbol } from './KlicSymbol';
 import { useGovernance } from '../context/GovernanceContext';
 import { hasPermission } from '../security/accessControl';
 import { isStudioModule } from '../studios/studioNavigation';
+import { corporateNavigation, klicNavigation } from '../navigation/modules';
 
 interface SidebarProps {
   currentTab: NavigationTab;
@@ -36,24 +37,28 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentTab, onSelectTab, isCom
 
   const navItems: NavItem[] = [
     { label: 'Dashboard', id: 'dashboard', icon: LayoutDashboard },
+    { label: 'KLIC AI', id: canAccess('ai-chat') ? 'ai-chat' : canAccess('strategy') ? 'strategy' : 'create-copy', icon: KlicSymbol },
     { label: 'Studios', id: canAccess('create-image') ? 'create-image' : 'create-video', icon: Clapperboard },
-    { label: 'Klic AI', id: 'ai-chat', icon: KlicSymbol },
     { label: 'Biblioteca', id: 'library', icon: FolderKanban },
     { label: 'Calendário', id: 'calendar', icon: CalendarDays },
-    { label: 'Conexões', id: 'connected-accounts', icon: Link2 },
+    { label: 'Caixa de Entrada', id: 'inbox', icon: Inbox },
+    { label: 'Radar', id: 'radar', icon: Radar },
+    { label: 'Analytics', id: 'analytics', icon: ChartNoAxesCombined },
+    { label: 'Contas Conectadas', id: 'connected-accounts', icon: Link2 },
     ...(!isPersonal ? [
       { label: 'Clientes', id: 'workspace' as const, icon: User },
+      { label: 'Projetos e Tarefas', id: 'projects' as const, icon: ListTodo },
       { label: 'Aprovações', id: 'approvals' as const, icon: CheckCircle2 },
       { label: 'Automações', id: 'automations' as const, icon: Workflow },
     ] : []),
-    { label: 'Analytics', id: 'analytics', icon: ChartNoAxesCombined },
     ...(!isPersonal ? [{ label: 'Equipe', id: 'team' as const, icon: Users }] : []),
     { label: 'Configurações', id: 'settings', icon: Settings },
   ];
 
   const renderItem = (item: NavItem) => {
     const Icon = item.icon;
-    const selected = currentTab === item.id || (item.label === 'Studios' && isStudioModule(currentTab));
+    const selected = currentTab === item.id || (item.label === 'Studios' && isStudioModule(currentTab))
+      || (item.label === 'KLIC AI' && klicNavigation.includes(currentTab));
     const badge = item.id === 'approvals' ? approvals.filter((approval) => ['in_review', 'pending_approval'].includes(approval.stage)).length : 0;
     
     if (currentUser && !canAccess(item.id)) return null;
@@ -134,7 +139,12 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentTab, onSelectTab, isCom
 
       {/* Navigation Group Scroll */}
       <nav className={`clicko-sidebar-nav custom-scrollbar flex-1 overflow-y-auto py-4 ${isCompact ? 'px-2' : 'px-3'}`}>
-        <div className="space-y-0.5">{navItems.map(renderItem)}</div>
+        <div className="space-y-0.5">{navItems.filter(item => !corporateNavigation.includes(item.id) && item.id !== 'settings').map(renderItem)}</div>
+        {!isPersonal && navItems.some(item => corporateNavigation.includes(item.id) && canAccess(item.id)) && <section className="mt-3 border-t border-white/[0.05] pt-3" aria-label="Gestão corporativa">
+          {!isCompact && <span className="mb-2 block px-3 text-[8px] uppercase tracking-[0.16em] text-[#808080] max-[900px]:hidden">Gestão</span>}
+          <div className="space-y-0.5">{navItems.filter(item => corporateNavigation.includes(item.id)).map(renderItem)}</div>
+        </section>}
+        <div className="mt-3 border-t border-white/[0.05] pt-3">{navItems.filter(item => item.id === 'settings').map(renderItem)}</div>
       </nav>
 
       {/* Subscription actions */}

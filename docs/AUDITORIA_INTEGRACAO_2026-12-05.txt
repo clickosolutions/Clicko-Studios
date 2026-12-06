@@ -1,0 +1,488 @@
+CLICKO STUDIOS — AUDITORIA TÉCNICA E INTEGRAÇÃO OPERACIONAL
+Data: 05/12/2026 — horário de Brasília
+Repositório: C:\Users\pedro\Downloads\Clicko\res
+Prévia local: http://localhost:3000/dashboard
+Complementa, sem substituir, REESTRUTURACAO_OPERACIONAL_2026-12-04.txt.
+
+1. CONCLUSÃO EXECUTIVA E LIMITES DESTA ENTREGA
+
+A etapa de auditoria acrescentou um executor real e persistente de automações
+INTERNAS, conectou seu histórico e notificações à interface e à leitura contextual
+da KLIC, corrigiu falhas comprovadas de origem de requisições, atribuição de
+conteúdo, indicadores de Analytics/Clientes, processamento de anexos e sobreposição
+de formulários. Não foi reconstruída a arquitetura, trocado um provedor ou criado
+um motor paralelo aos repositórios existentes.
+
+Funcionamento local comprovado não equivale a produção homologada. Permanecem
+dependências externas e partes legadas com persistência apenas no navegador.
+Não há evidência suficiente para declarar todas as redes, Inbox, voz, IA, cobrança,
+armazenamento remoto ou sincronização entre dispositivos integralmente homologados.
+
+Nenhum push, deploy, pagamento, publicação, mensagem social ou inferência externa
+foi executado nesta auditoria. As credenciais, os modelos e os controles financeiros
+existentes foram preservados. Não foi ampliado consentimento OAuth.
+
+Studios: nenhuma alteração nova nos arquivos de geração/edição, imagem, vídeo,
+motion, renderização ou projetos nativos. Somente compatibilidade de leitura de
+referências pela área de tarefas. Seu serviço permaneceu sem autostart na instância
+controlada. O diff já existente de um atalho Textos e roteiros é da etapa anterior.
+
+2. MÉTODO, AMBIENTE E QUALIDADE DA EVIDÊNCIA
+
+Foram combinados inspeção de contratos e chamadas reais do código, testes unitários,
+serviços com arquivos temporários, servidores HTTP Express isolados, consultas GET
+ao servidor local e operações controladas pelo navegador. Testes com diretórios,
+relógio, provedor ou dados fixture são identificados como OFFLINE; não constituem
+prova de integração com uma rede social ou uma resposta real de IA.
+
+A instância utiliza scripts/social-validation.mjs, acesso direto restrito ao
+loopback e armazenamento privado de validação já existente. Não é uma implantação
+pública sem autenticação. IA paga, TTS, scheduler de publicação e autostart dos
+Studios permaneceram desativados. Foi habilitado somente o worker interno, por
+variável do processo CLICKO_AUTOMATION_WORKER_ENABLED=true, sem editar credenciais.
+
+Classificação adotada:
+H-LOCAL: cadeia interna relevante exercitada com dados controlados e persistência.
+PARCIAL: há implementação real, mas parte do fluxo ou da centralização está incompleta.
+IMPLEMENTADO/NÃO HOMOLOGADO: existe código, mas falta execução real da dependência.
+INDISPONÍVEL: faltam credenciais, permissões, adaptador ou serviço nesta instância.
+PRESERVADO: fora de intervenção; compatibilidade não equivale a homologação de mídia.
+
+3. MAPA FUNCIONAL E ESTADO POR MÓDULO
+
+DASHBOARD — PARCIAL, navegação local validada.
+Reaproveita componentes e dados existentes. Atalhos seguem os destinos reais e
+permissões. O resumo legado de automações agora declara que apresenta configurações
+locais; não oferece validação de rascunho como prova de execução. Avisos de ambiente
+reservado continuam distinguindo dados iniciais de atividade real. Não houve redesign.
+
+KLIC AI — integração contextual interna testada; inferência/voz externa não homologadas.
+Conversação, Estratégia/Campanhas e Textos/Copy preservados. Os adaptadores consultam
+Projetos, Inbox, Radar e agora definições/execuções reais de automações no backend.
+Permissões são verificadas no servidor; contexto do browser não concede autoridade.
+O executor não interpreta texto livre como comando. Ações críticas continuam sujeitas
+à confirmação e controle financeiro. Anexos tiveram validação e consumo de recursos
+corrigidos. Não foi feita nova chamada Gemini, OpenAI ou TTS para provar resultado.
+
+STUDIOS — PRESERVADO, compatibilidade parcial.
+Imagem, Vídeo, Motion, Publicidade e projetos nativos não foram modificados ou
+submetidos a geração/renderização. A consulta de recursos por tarefas reutiliza a
+API de Biblioteca dos Studios, sem gravar/mover/copiar arquivos. Com o serviço
+indisponível, a tarefa informa a indisponibilidade em vez de fabricar anexos.
+
+BIBLIOTECA — compatibilidade de referências implementada; cadeia nativa não homologada.
+Uploads, imagens e vídeos nativos são consultados sob demanda e separados por
+workspace/cliente. IDs de referência preservam origem native:upload/image/video.
+Os vínculos são metadados, não cópias e não concedem acesso ao arquivo. Uma referência
+salva não prova a existência atual nem substitui a autorização de download no serviço
+de origem. Registro central verificável de todos os anexos ainda é trabalho futuro.
+
+CALENDÁRIO — PARCIAL.
+Navegação por períodos, filtros, formulário e ressincronização de datas possuem
+testes. A troca Mês/Semana foi conferida no navegador. Planejamento editorial legado
+continua parcialmente no OperationsContext/localStorage; remarcações de aprovações
+possuem caminho de governança no servidor. Não há sincronização universal automática
+entre uma tarefa e uma publicação. Publicar exige a operação social real e autorizada;
+um prazo, aprovação ou data planejada não é comprovante de envio.
+
+CAIXA DE ENTRADA — triagem interna implementada/testada; leitura externa bloqueada.
+Listagem, classificação, status, responsável e ingestão idempotente possuem serviço
+persistente e proteção por conta/cliente/workspace. O transporte existente de leitura
+é YouTube comments, com host fixo e cursor validado. Na conta atual, read=false,
+reply=false e directMessages=false. A permissão readonly não habilita o transporte
+de comentários que exige consentimento adicional. Não se repetiu a tentativa externa
+403 da etapa anterior. Outras caixas sociais, DMs e envio de respostas não possuem
+homologação, e diversos adaptadores de Inbox ainda não estão implementados.
+
+RADAR — PARCIAL.
+Reutiliza fontes e pesquisa existentes, com acompanhamentos persistidos de termos
+e referências competitivas. CRUD e isolamento internos testados. No navegador desta
+rodada a atualização estava indisponível, com aviso e ação de tentar novamente;
+nenhuma tendência foi inventada. Leituras reais observadas em 04/12 não provam
+disponibilidade atual. Acompanhar concorrente não é crawler nem acesso a métricas
+privadas. Coleta programada e alertas competitivos autônomos não foram implementados.
+
+ANALYTICS — PARCIAL, tratamento dos dados disponíveis corrigido.
+Usa snapshots reais já armazenados e continua exibindo lacunas. Visualizações
+acumuladas de canal do YouTube e seguidores atuais não são séries históricas do
+período. Totais agregados de outras redes valem apenas para sua cobertura exata e
+não são artificialmente repartidos em dias. Zero informado continua diferente de
+ausência de dado. Atualização externa por rede e atribuição completa de campanha
+permanecem pendentes de permissões/dados; não foi feita nova sincronização externa.
+
+CONTAS CONECTADAS — configuração parcial; OAuth completo não rehomologado.
+A interface e a API reportaram Instagram, Facebook, YouTube e X configurados.
+Há uma conexão YouTube previamente existente. TikTok, LinkedIn, Threads e Pinterest
+continuam sem credenciais necessárias. Configured/available é configuração do
+aplicativo, não prova de token atual, scopes, seleção de ativos ou publicação em
+cada formato. Não houve novo login, consentimento, refresh forçado, desconexão ou envio.
+
+CLIENTES — PARCIAL, fonte legada explicitada e indicadores corrigidos.
+Perfis de marca ainda são locais. Cadastro operacional, convites e licenças usam
+governança; abrir/cadastrar um cliente pode sincronizar seu ID/nome, mas não ativa
+licença nem transporta todo o perfil para o servidor. O portfólio agora diferencia
+cadastro apenas local de registro confirmado e identifica o ambiente com seeds.
+Conteúdo sem atribuição não é do primeiro cliente. Uma decisão aprovada/rejeitada
+não permanece artificialmente pendente. Datas passadas e posts publicados não são
+contados como próximas publicações. Planejamento local não é publicação confirmada.
+Não se realizou migração automática dos perfis ou registro de clientes reais antigos.
+
+PROJETOS E TAREFAS — H-LOCAL para o fluxo controlado.
+Criação/edição, responsável ativo, prioridade, prazo, etapas, comentários, referências,
+filtros, versão de gravação e arquivamento são persistentes. Revisão desatualizada
+retorna 409 sem sobrescrever o vencedor. O teste do navegador criou um projeto e
+uma tarefa identificados TESTE CONTROLADO, salvou responsável, prioridade Alta,
+prazo 07/12/2026, etapa Em revisão e comentário. Recuperação após gravação/reinício
+e arquivamento por filtro foram conferidos. O projeto ficou arquivado e recuperável.
+O gesto físico de drag-and-drop não foi homologado; sua operação de status foi
+testada pelo formulário e APIs. Não é o projeto nativo de vídeo/imagem dos Studios.
+
+APROVAÇÕES — H-LOCAL em testes HTTP controlados; publicação externa não homologada.
+Decisões, revisão, auditoria e licença continuam no serviço existente. O teste
+HTTP ligou uma aprovação real de fixture ao executor interno e a uma tarefa.
+Após processar duas vezes, houve uma execução e um aviso; a aprovação permaneceu
+approved, sem publishedAt. Nada foi enviado para rede. Aprovação não é publicação.
+
+AUTOMAÇÕES — H-LOCAL para o subconjunto interno; etapas externas indisponíveis.
+Agora há definições versionadas no servidor, enfileiramento durável, condições de
+status, esperas, avisos internos, tentativas, histórico, pausa e retomada controlada.
+Editor/rascunhos antigos são preservados e não são executados automaticamente.
+IA, Studios, agendar/publicar conteúdo e mensagens externas não têm handler nesse
+executor: ativá-los retorna erro explícito, não sucesso simulado. Mais detalhes na
+seção 4. O painel atual destina os avisos ao próprio operador; destinatário diferente
+existe no contrato protegido da API, mas não há seletor completo de equipe na UI.
+
+EQUIPE — implementada e testada nas fronteiras internas; fluxos externos pendentes.
+Papéis, módulos, escopos, licenças e atribuição são verificados em governança e
+novas operações. Sessões e revogação possuem testes. Não foram enviados convites
+reais por e-mail nem alteradas permissões de pessoas reais. Entrega de convite
+depende de transporte configurado e aceite; criação de URL não equivale a envio.
+
+RELATÓRIOS — geração interna implementada/testada; dados externos limitados.
+Prévia do recorte disponível foi conferida com lacunas e último valor de seguidores.
+PDF local, paginação, caracteres e consistência de dados possuem testes; exportação
+e inspeção de páginas da implementação anterior estão registradas em 04/12.
+Nesta rodada não se atribuiu um relatório de conta a uma campanha sem dados
+associados. Campanhas iniciais reservadas são sinalizadas. Não há PPTX nem coleta
+adicional realizada para preencher os gráficos. Inferência da KLIC não foi acionada.
+
+CONFIGURAÇÕES — implementadas/testadas nas operações internas; parcial em infraestrutura.
+Logs operacionais de projetos/tarefas, perfil, sessão, licenças, consumo e fronteiras
+financeiras foram cobertos pelos testes existentes e pela inspeção de endpoints.
+Histórico detalhado do executor permanece em Automações; não há espelhamento completo
+de cada etapa em Logs gerais. Não foram executados pagamentos, troca real de senha,
+convites a terceiros ou alterações de chaves. Parte das preferências continua local.
+
+4. EXECUTOR INTERNO DURÁVEL — FUNCIONAMENTO REAL
+
+Tecnologia: TypeScript/Express e os repositórios operacionais existentes. Sem nova
+dependência de fila, sem segundo banco e sem executar código fornecido pelo modelo.
+
+Eventos aceitos:
+  manual; project.created; project.updated; task.created; task.updated;
+  approval.approved.
+Etapas aceitas: trigger, condition, wait, notify.
+
+Eventos de projetos/tarefas são registrados e enfileirados na mesma transação da
+gravação. Aprovações são reconciliadas de snapshots reais da governança depois da
+ativação; o browser não pode inventar que aprovou algo. O ID deriva de definição,
+versão e evento, evitando duplicidade. A execução manual usa requestKey para retries
+da mesma solicitação. A versão aplicada é congelada; editar rascunho não a modifica.
+
+Cada passo revalida proprietário, destinatário, status da conta, licença, módulo,
+cliente e acesso ao recurso. Pausa/revisão da definição cancela pendências da versão
+antiga. Condição não satisfeita ou perda de acesso bloqueia; erro transitório tem
+backoff e até três tentativas. Retentativa explícita exige versão atual da execução.
+Esperas usam dueAt persistido; não dependem de um temporizador que se perde ao fechar
+a página. Aviso e avanço de passo são gravados atomicamente, sem repetir aviso pronto.
+
+Worker opt-in a cada 5 segundos, sem sobreposição de poll e com isolamento de falhas
+por workspace. O processamento manual utiliza exatamente o mesmo runtime. A UI
+reconsulta enquanto visível e limpa o intervalo ao sair. Limites atuais: 100
+definições, 2.000 execuções e 5.000 avisos por workspace. Retenção/arquivamento e
+monitoramento de volume precisam ser definidos antes de escala de produção.
+
+Evidência no navegador:
+  TESTE CONTROLADO — Auditoria integrada 05/12.
+  Ativação manual -> execução pending -> completed -> IN_APP_NOTIFICATION_STORED.
+  Aviso exibido no painel e na Central de Notificações.
+  Recarga preservou os registros. Reinício do servidor também preservou o estado.
+  Ao final: definição pausada (revisão 2), 1 execução concluída e 1 aviso.
+  Não há rotinas de teste ativas nem ação externa emitida.
+
+Os avisos são dados internos, não e-mail/push social. Existe endpoint de leitura
+de aviso, mas o cabeçalho ainda não oferece um ciclo completo de lido/não lido.
+Em serverless, o intervalo do processo não é um agendador durável disponível 24h:
+produção precisa de processo contínuo ou acionador periódico autenticado, usando
+o mesmo executor, e homologação real da persistência compartilhada.
+
+5. PROBLEMAS COMPROVADOS E CORREÇÕES PONTUAIS
+
+P01 — ALTA — origem estrangeira em escritas de governança.
+Reprodução: em servidor de teste autenticado, PATCH de licença com Origin de outro
+site e sec-fetch-site=cross-site recebia 200 e alterava a licença fixture.
+Esperado: 403 e nenhuma mutação. Correção: guarda global de origem após authenticate
+para métodos mutantes, reutilizando a checagem existente. Regressão confirmou 403
+e igualdade dos registros antes/depois. Webhooks com validação própria não foram
+substituídos por esta regra nem teve autenticação relaxada.
+
+P02 — ALTA — atribuição arbitrária a cliente.
+Ao carregar dados sem clientId, havia atribuição implícita; o portfólio também
+atribuía itens desconhecidos ao primeiro cliente. Isso podia contaminar contexto,
+indicadores e seleção de campanha. Correção: preservar atribuição desconhecida,
+filtrar workspace, retirar fallback por posição e limpar campanha incompatível.
+Antes de filtrar cache estrangeiro, preservar cópia versionada; se a cópia falhar,
+bloquear a regravação. Não se apagou o cache original para esconder a inconsistência.
+
+P03 — MÉDIA — falha de armazenamento local podia sobrescrever informação legada.
+Tratamento agora bloqueia writes após cache ilegível/backup impossível e mostra
+falha de persistência, mantendo o último conteúdo do disco. Não promete recuperar
+arquivos já corrompidos sem intervenção, nem sincronização remota que não existe.
+
+P04 — ALTA — indicadores acumulados apresentados como desempenho do período.
+O coletor YouTube fornece visualizações vitalícias do canal, não visualizações
+históricas diárias. Correção: não promover esse total a métrica do recorte;
+seguidores recebem a data observada. Agregados ganham cobertura e só servem para
+o intervalo exato; séries, comparação e relatório não repartem valores por dia.
+
+P05 — MÉDIA — indicadores de Clientes inconsistentes com os registros.
+Uma aprovação existente era contada como pendência mesmo depois de decidida;
+qualquer scheduledAt, inclusive passado/publicado, contava como próxima publicação.
+Correção: decisão efetiva prevalece, datas inválidas/passadas são excluídas e
+somente plano futuro scheduled entra no indicador. Cadastro local não é exibido
+como registro confirmado. Seeds de clientes/campanhas ganham aviso explícito.
+
+P06 — MÉDIA — anexos pesados e falhas de regressão na KLIC.
+Na primeira rodada, dois testes falharam no caminho de anexos. PDF inválido podia
+iniciar parsers pesados; vários formatos carregavam módulos desnecessários.
+Correção: preflight barato, limite total de 6 MB, imports por formato e processamento
+sequencial com workers independentes para liberar memória. Mantidos 128 MB por
+worker, timeout de 15 s, cancelamento e persistência integral, nunca resposta parcial
+salva como sucesso. Teste multifile exige evento final done. Um teste de avatar
+falhou em uma rodada interrompida; isolado passou sem alterar sua regra nem mascarar
+a falha. A reexecução completa é o critério final, não apenas os testes isolados.
+
+P07 — ALTA para veracidade funcional — configurações não executavam automações.
+O editor local validava rascunhos, mas não dispunha de execução durável integrada.
+Correção: subconjunto interno real descrito acima, snapshots versionados, dedup,
+permissões, histórico e aviso real. A UI distingue validações locais de execuções;
+pausar/remover rascunho não é anunciado como pausa da versão do servidor.
+
+P08 — MÉDIA — formulário operacional coberto pela sidebar/cabeçalho.
+Reprodução visual: parte do modal aparecia atrás do menu. O ancestral main usa
+isolation:isolate, impedindo que o z-index do overlay supere a navegação externa.
+Correção: dialog nativo em showModal/top layer, preservando estilos e contratos.
+Navegador confirmou :modal=true, conteúdo sem cobertura da sidebar, Escape e retorno
+de foco. O teste de renderização verifica semântica, alerta e bloqueio ao salvar.
+
+P09 — ALTA preventiva — cópia privada local podia ser adicionada ao Git.
+Incluída exclusão explícita de /res2/ no .gitignore. A proteção de upload Vercel já
+excluía essa cópia. git check-ignore confirmou a regra. Não foram lidas/reveladas
+credenciais no relatório, apagados arquivos ou executado push. Isso não é evidência
+de revogação de um segredo eventualmente exposto antes; não foi constatada exposição
+histórica nesta etapa.
+
+Observação de teste, não defeito de domínio:
+O preenchimento automatizado inicial do campo date não confirmou o valor no estado
+do formulário. Seleção/teclado nativo confirmou 07/12/2026; gravação e reabertura
+preservaram o prazo. Foi reforçada a regressão de round-trip de data no serviço,
+sem alterar indevidamente o contrato de datas para resolver um limite da automação.
+
+6. PERSISTÊNCIA E CENTRALIZAÇÃO SEM MIGRAÇÃO DESTRUTIVA
+
+Autoridades atuais:
+- Governança: identidade, membros, licenças, aprovações e cadastro operacional.
+- Integrações: conexões, tokens criptografados, snapshots e jobs sociais existentes.
+- Operations: projetos, tarefas, Inbox, monitores, eventos e runtime interno.
+- KLIC: conversas, anexos e memória conforme seus mecanismos atuais.
+- OperationsContext/localStorage: parte dos perfis, campanhas, planejamento e
+  preferências legadas; não foi convertido silenciosamente em banco central.
+- Studios: serviços e persistência nativa independentes, preservados.
+
+O repositório operacional local usa AtomicJsonStore privado e escrita atômica.
+Valida identidade do workspace, estrutura, vínculos e runtime. Novos campos são
+opcionais, de forma retrocompatível; projetos antigos não foram regravados por uma
+migração. O adaptador PostgreSQL mantém JSONB por workspace, transação, row lock,
+rollback, limite de payload e parâmetros. Não foi provisionado nem homologado um
+banco Postgres real. JSON local não é seguro para múltiplas instâncias concorrentes.
+
+Preparação consistente: contratos, IDs, revisões e repositório existentes são a base.
+Próxima etapa deve escolher autoridade por entidade, migrar em modo opt-in com
+manifesto/backup/contagens, validar relações por recurso, manter ponte de leitura
+durante transição e testar restauração antes de qualquer corte. Eventos/outbox e
+dedup devem usar o mesmo banco compartilhado, sem importar seeds como dados reais.
+Sincronização entre dispositivos exige mover dados hoje locais com consentimento
+e isolamento comprovado; não foi apresentada como pronta.
+
+7. ENDPOINTS ENVOLVIDOS
+
+Novos endpoints do executor, todos sob autenticação/governança:
+  GET, POST /api/operations/automations
+  POST /api/operations/automations/:id/run
+  POST /api/operations/automations/process
+  POST /api/operations/automations/runs/:id/retry
+  PATCH /api/operations/automations/notifications/:id
+  GET /api/operations/notifications
+
+Reutilizados/integrados:
+  GET, POST /api/operations/projects
+  PATCH /api/operations/projects/:id
+  POST /api/operations/projects/:id/tasks
+  PATCH /api/operations/tasks/:id
+  GET /api/operations/events
+  GET /api/operations/inbox; POST /inbox/sync; PATCH /inbox/:id
+  GET, POST /api/operations/radar/monitors; DELETE /radar/monitors/:id
+  /api/governance/session, clients, users, licenses, usage, approvals, audit-logs
+  /api/integrations/providers, connections, analytics/snapshots,
+  /api/integrations/publications/scheduled
+  APIs nativas de listagem da Biblioteca via cliente já existente, somente leitura.
+
+POST/PATCH/DELETE não são chamados só porque uma tela foi aberta no probe GET.
+Automações e notificações não devolvem tokens, mensagens sociais completas ou
+hashes de senha. Falhas de origem, licença, revisão e escopo falham fechadas.
+
+8. TESTES, RESULTADOS E ARTEFATOS
+
+Resultado final: 298 testes da aplicação, 298 aprovados, 0 reprovados,
+0 cancelados e 0 ignorados. Duração registrada: 192.065,7389 ms.
+Scripts de privacidade e configuração: 7 aprovados, 0 reprovados.
+Total automatizado das duas execuções finais: 305 aprovados, 0 reprovados.
+TypeScript (npm run lint): código 0.
+Build Vite + servidor + worker de anexos: código 0.
+git diff --check: código 0; avisos de LF/CRLF não são falhas de lógica.
+
+Comandos reproduzíveis:
+  $env:CLICKO_AUDIT_CONCURRENCY='1'; node scripts/verify-operations.cjs
+  node --test scripts/private-files.test.mjs scripts/social-environment.test.mjs
+  npm run lint
+  npm run build
+  node scripts/audit-operational-runtime.mjs
+  git diff --check
+
+A descoberta TS/TSX exclui diretórios studios; não executa geração de mídia.
+O build compila o app existente, mas não renderiza ou altera projetos nativos.
+Não foi usado mock como evidência de integração externa. Há testes OFFLINE com
+fixtures para limites, falhas, parser, transação, concorrência, auth e provedor.
+
+Cobertura automatizada relevante:
+- Perfis Pessoal/Corporativo, permissões, escopos e módulos, autenticação e sessões.
+- Revogação de sessões, troca de senha em conta isolada e auditoria sem segredo.
+- Licenças, convites, cobrança/webhooks controlados, limites e consumo.
+- Projetos/tarefas, conflitos, datas, comentários, arquivo reaberto e rollback.
+- Aprovação -> executor -> aviso via HTTP real, sem publicação.
+- Dupla requisição, poll concorrente, espera após reabertura, pausa, revogação,
+  condição falsa, erro transitório, máximo de tentativas e retomada manual.
+- Inbox idempotente, triagem, cursor, escopo e rejeição de readonly antes do provedor.
+- Analytics, cobertura de períodos, null versus zero, relatórios e contextos.
+- Cache legado, atribuição, troca de cliente e falha de backup/quota.
+- Anexos CSV/DOCX/XLSX/PDF, cancelamento, arquivos inválidos e conversa multifile.
+- Modais, rotas novas/legadas, tema, calendário e fronteiras de produção existentes.
+
+Probe de runtime: 19 endpoints GET, 18 com HTTP 200 e readiness com HTTP 503.
+503 não foi transformado artificialmente em sucesso: Studios não pronto e
+armazenamento social JSON impedem declarar prontidão de produção desta instância.
+HTTP 200 sozinho NÃO homologa a operação de cada módulo.
+
+Navegador, dados controlados e observação:
+- Automação interna ativada, processada pelo worker, recarregada e depois pausada;
+  histórico concluído e aviso no cabeçalho. Nenhuma ação externa.
+- Projeto/tarefa criados, responsável/prioridade/prazo/comentário/etapa editados;
+  projeto arquivado e encontrado no filtro, sem apagar registro.
+- Modal acima do menu, Escape e foco de retorno conferidos após a correção.
+- Painel de executor sem overflow horizontal em larguras CSS efetivas 391 e 768;
+  o navegador usa zoom, por isso tamanho solicitado não foi confundido com CSS.
+  Overrides temporários de viewport foram restaurados.
+- Calendário Mês/Semana, Inbox indisponível por consentimento, Radar sem atualização,
+  Analytics e prévia do relatório com lacunas, seleção de redes com dependências.
+- Não se clicou em Publicar, Enviar, Pagar, Desconectar, renovar consentimento ou IA.
+- Avisos finais de Clientes conferidos: demonstração reservada, perfis locais,
+  cadastro não sincronizado e ausência de publicações futuras passadas.
+- Automações conferidas após reinício: Concluída, rotina pausada, aviso preservado,
+  contadores explicitamente locais. Nenhum novo disparo foi feito na conferência.
+- Equipe e Configurações abertas sem alterar permissões; Logs exibiu 9 eventos,
+  incluindo os quatro registros do projeto/tarefa desta rodada.
+- KLIC abriu com conversação/voz preservadas, sem enviar mensagem ou usar microfone.
+- Perfil Pessoal selecionado: gestão corporativa oculta e aviso corporativo ausente
+  da central pessoal. Perfil Corporativo original restaurado e Dashboard carregado.
+- Console final: nenhum erro capturado na leitura disponível da ferramenta.
+- Após o último reinício houve carregamento inicial demorado; saúde e módulo fonte
+  responderam HTTP 200. Navegação subsequente confirmou a prévia funcional; não se
+  declarou teste de carga ou meta de latência aprovada a partir disso.
+
+Logs e evidências locais (fora do Git):
+  C:\Users\pedro\Documents\Codex\2026-08-15\fa-a-git-pull-no-projeto\artifacts\
+    integration-audit-tests-first-run.log
+    integration-audit-tests-final.log
+    integration-audit-scripts-final.log
+    integration-audit-lint-final.log
+    integration-audit-build-final.log
+    integration-audit-runtime-final.json
+    integration-audit-git-check.log
+  .codex-runtime/social-auth-validation/integration-audit-20261205*.stdout/stderr.log
+Logs de casos negativos de teste contêm códigos esperados de falha; isso não é
+o mesmo que um erro da instância em uso. Nenhum log bruto com segredo é publicado.
+
+9. ARQUIVOS TRABALHADOS NESTA AUDITORIA
+
+Novos:
+  src/automations/runtimeContracts.ts
+  server/operations/automationRuntime.ts e automationRuntime.test.ts
+  server/operations/automationDirectory.ts
+  server/operations/ecosystem.test.ts
+  server/governanceOrigin.test.ts
+  src/components/operations/AutomationRuntimePanel.tsx
+  src/components/operations/OperationDialog.test.tsx
+  src/operations/legacyScope.ts e legacyScope.test.ts
+  src/operations/useLibraryReferences.ts
+  src/clients/portfolioModel.ts e portfolioModel.test.ts
+  src/analytics/providerSnapshot.test.ts
+  scripts/audit-operational-runtime.mjs
+  docs/AUDITORIA_INTEGRACAO_2026-12-05.txt
+
+Integrações/correções em arquivos já presentes na árvore de trabalho:
+  server.ts; server/governance.ts; server/klic/adapters.ts
+  server/klic/attachments.ts; attachmentProcessing.ts; conversations.test.ts
+  server/operations/repository.ts; service.ts; service.test.ts; router.ts
+  src/operations/contracts.ts; src/context/OperationsContext.tsx
+  src/components/Header.tsx; AutomationBuilderView.tsx; DashboardAutomationOverview.tsx
+  src/components/WorkspaceView.tsx
+  src/components/operations/ProjectsView.tsx; AnalyticsReports.tsx
+  src/components/operations/OperationDialog.tsx e operations.css
+  src/analytics/providerSnapshot.ts; analyticsModel.ts; analyticsWorkbench.ts;
+  presentation.ts; src/components/AnalyticsIntelligenceView.tsx; src/types.ts
+  scripts/verify-operations.cjs; .gitignore
+
+Parte desses arquivos é nova da reestruturação anterior e ainda não commitada;
+"git diff HEAD" não separa automaticamente autoria por etapa. Outros arquivos
+sujos de GitHub/social/produção, package.json e package-lock anteriores foram
+preservados, não atribuídos integralmente à auditoria. Nenhuma nova dependência
+foi acrescentada nesta etapa. Pastas privadas/referências não foram publicadas.
+
+10. BLOQUEIOS E PRÓXIMOS CRITÉRIOS DE HOMOLOGAÇÃO
+
+SEGURANÇA/INFRAESTRUTURA — antes de produção:
+1) Banco compartilhado real, backup/restore e concorrência entre instâncias.
+2) Sessões autenticadas reais em TLS, sem bypass local exposto à internet.
+3) Agendador/processo durável autenticado, retenção e alertas do runtime interno.
+4) Migração não destrutiva e opt-in dos dados locais, depois de validar contagens,
+   licenças e escopos. Nenhuma promessa de sincronização entre dispositivos antes disso.
+5) Verificação de anexos no serviço de origem e vínculo de recurso centralizado.
+
+EXTERNOS — autorização específica e ambiente controlado:
+6) OAuth por rede, callback público autorizado, token/refresh, ativos e scopes reais.
+7) Credenciais de TikTok, LinkedIn, Threads e Pinterest e elegibilidade dos aplicativos.
+8) YouTube Inbox com consentimento necessário; leitura/paginação/persistência reais.
+9) Adaptadores de Inbox ausentes, respostas e DMs apenas quando API/contrato permitir.
+10) Publicação por formato, confirmação de ID remoto e reconciliação sem duplicar;
+    jamais converter aprovação em publicação por mudança de estado local.
+11) Inferência contextual e voz com provedor real, orçamento e consentimento.
+12) Pagamentos, e-mail e uploads remotos em ambiente de homologação autorizado.
+13) Radar com atualização atual rastreável e validação de cada fonte disponível.
+14) Compatibilidade nativa da Biblioteca/Studios com o serviço disponível, sem mudar
+    a criação e edição de mídia para contornar uma indisponibilidade operacional.
+
+CRITÉRIO DE SAÍDA:
+A auditoria interna entrega correções verificáveis, classificação honesta dos módulos
+e pendências rastreáveis. Produção só poderá ser homologada após os fluxos externos
+e de infraestrutura acima receberem evidência ponta a ponta no ambiente escolhido.
+Uma tela, um botão habilitado, um fixture ou um HTTP 200 não são prova suficiente.

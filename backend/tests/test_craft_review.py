@@ -1,13 +1,17 @@
 import base64
+import math
 import shutil
+import struct
 import subprocess
 import time
+import wave
 from io import BytesIO
 from types import SimpleNamespace
 
 import pytest
 from PIL import Image, ImageStat
 
+from app.providers.studios.media_runtime import h264_encoder, resolve_tool
 from app.services.object_storage import sha256_file
 from app.services.studios.craft_review import review_draft
 
@@ -15,11 +19,12 @@ from app.services.studios.craft_review import review_draft
 @pytest.fixture
 def source(tmp_path):
     path = tmp_path / "temporal-fixture.mp4"
+    executable = resolve_tool("ffmpeg")
     subprocess.run([
-        "ffmpeg", "-v", "error", "-nostdin", "-y", "-f", "lavfi", "-i",
+        executable, "-v", "error", "-nostdin", "-y", "-f", "lavfi", "-i",
         "color=black:s=96x96:r=12:d=1,drawbox=x=0:y=0:w=iw:h=ih:color=white:t=fill:enable='between(t,0.249,0.32)'",
         "-f", "lavfi", "-i", "aevalsrc='if(between(t,0.25,0.5),0.5*sin(2*PI*440*t),0)':s=16000:d=1",
-        "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", str(path),
+        "-c:v", h264_encoder(executable), "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", str(path),
     ], capture_output=True, check=True)
     return path
 
@@ -55,6 +60,27 @@ def test_overview_covers_the_last_frame_without_claiming_native_rate_observation
     assert visual["sampledSeconds"][-1] > .9
     assert visual["totalSamples"] == 4 and visual["nextPage"] is None
     assert not visual["nativeRateRequested"] and not visual["consecutiveOnRequestedGrid"]
+
+
+def test_audio_envelope_rise_is_measured_once_without_repeated_steady_tone_onsets(tmp_path):
+    """Real PCM + FFmpeg: a non-instant envelope must still produce an onset."""
+    from app.services.studios.craft_review import _audio_report
+
+    path = tmp_path / "envelope.wav"
+    samples = []
+    for index in range(16000):
+        second = index / 16000
+        amplitude = 0 if second < .2 else min(.25, .25 * (second - .2) / .06)
+        samples.append(round(amplitude * math.sin(2 * math.pi * 440 * second) * 32767))
+    with wave.open(str(path), "wb") as output:
+        output.setnchannels(1)
+        output.setsampwidth(2)
+        output.setframerate(16000)
+        output.writeframes(struct.pack("<" + "h" * len(samples), *samples))
+    report = _audio_report(path, tmp_path, 0, 1, time.monotonic() + 30)
+    assert report["status"] == "measured"
+    assert report["onsetCount"] == 1
+    assert .18 <= report["onsets"][0]["timeSeconds"] <= .28
 
 
 def test_draft_review_caches_render_and_invalidates_after_edit(source, tmp_path):

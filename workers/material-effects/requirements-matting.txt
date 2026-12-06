@@ -1,5 +1,5 @@
-# Versions measured in the successful CPU ONNX acceptance environment.
+# CPU ONNX baseline; Pillow security update requires renewed worker acceptance (Python >=3.11).
 numpy==2.4.4
 opencv-python-headless==5.0.0.93
 onnxruntime==1.20.1
-Pillow==12.3.0
+Pillow==13.0.0

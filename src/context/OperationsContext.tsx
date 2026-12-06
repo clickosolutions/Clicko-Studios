@@ -17,6 +17,10 @@ import { useGovernance } from './GovernanceContext';
 import { connectedAccountsFromServer, type SocialConnectionSummary } from '../operations/socialConnections';
 import { buildBrandIntelligenceContext } from '../operations/brandIntelligence';
 import { DEV_WORKSPACE_ID } from '../development/contracts';
+import { preserveClientAttribution, campaignForClient, preserveLegacyCache } from '../operations/legacyScope';
+import { pickPrivateDrafts, type PrivateDraftData } from '../operations/privateDrafts';
+import { usePrivateDraftSync, type PrivateDraftSync } from '../operations/usePrivateDraftSync';
+import { selectedOperationClient } from '../operations/activeClient';
 
 type OperationsState = {
   clients: ClientIntelligenceProfile[];
@@ -34,6 +38,7 @@ type OperationsState = {
 };
 
 type OperationsContextValue = OperationsState & {
+  privateDraftSync: PrivateDraftSync;
   activeWorkspace: Workspace;
   activeClient?: ClientIntelligenceProfile;
   activeCampaign?: StrategyCampaign;
@@ -247,7 +252,9 @@ function getDefaultState(ws: Workspace): OperationsState {
   const contextSeed = createInitialContextSeed(ws);
   const clients = createInitialClients(ws, contextSeed);
   const campaigns = createInitialCampaigns(ws);
-  const activeClientId = clients[0]?.id;
+  // Initial strategic drafts are not registered client operations. Stay in the
+  // workspace until the user explicitly selects a client (no implicit bridge scope).
+  const activeClientId = undefined;
   const activeCampId = campaigns[0]?.id;
   const filteredPosts: Post[] = [];
 
@@ -271,14 +278,20 @@ const OperationsContext = React.createContext<OperationsContextValue | null>(nul
 const legacySamplePostIds = new Set(INITIAL_POSTS.map((post) => post.id));
 const legacySampleAssetIds = new Set(['asset-p-avatar', 'asset-p-template', 'asset-guide', 'asset-template']);
 const legacySampleLearningIds = new Set(['learning-hook-clarity']);
+const blockedCacheWrites = new Set<string>();
 
-function loadStateForWorkspace(ws: Workspace): OperationsState {
-  const storageKey = `clicko:operations:${ws.id}`;
+function loadStateForWorkspace(ws: Workspace, userId?: string, mayReadLegacy = false): OperationsState {
+  const storageKey = `clicko:operations:${ws.id}:${userId || 'pending'}`;
   const defaultState = getDefaultState(ws);
+  if (!userId) return defaultState;
   try {
-    const stored = window.localStorage.getItem(storageKey);
+    const stored = window.localStorage.getItem(storageKey) || (mayReadLegacy ? window.localStorage.getItem(`clicko:operations:${ws.id}`) : null);
     if (!stored) return defaultState;
     const parsed = JSON.parse(stored) as Partial<OperationsState>;
+    if (['posts','assets','campaigns'].some(key=>Array.isArray(parsed[key]) && parsed[key].some(item=>item?.workspaceId && item.workspaceId!==ws.id))) {
+      try { preserveLegacyCache(window.localStorage,storageKey,stored); }
+      catch { blockedCacheWrites.add(`${ws.id}:${userId}`); }
+    }
     const storedClients = parsed.clients || defaultState.clients;
     const primaryClient = defaultState.clients[0];
     const clientsSource = primaryClient && !storedClients.some((client) => client.id === primaryClient.id)
@@ -294,18 +307,12 @@ function loadStateForWorkspace(ws: Workspace): OperationsState {
     return {
       ...defaultState,
       clients,
-      campaigns: parsed.campaigns || defaultState.campaigns,
+      campaigns: preserveClientAttribution(parsed.campaigns || defaultState.campaigns, ws.id),
       creativeIdeas: parsed.creativeIdeas || defaultState.creativeIdeas,
       selectedCreativeIdeaIds: parsed.selectedCreativeIdeaIds || defaultState.selectedCreativeIdeaIds,
       learningSignals: (parsed.learningSignals || defaultState.learningSignals).filter((signal) => !legacySampleLearningIds.has(signal.id)),
-      assets: (parsed.assets || defaultState.assets).filter((asset) => !legacySampleAssetIds.has(asset.id)).map((asset) => ({
-        ...asset,
-        clientId: asset.clientId || (parsed.activeClientId || defaultState.activeClientId),
-      })),
-      posts: (parsed.posts || defaultState.posts).filter((post) => !legacySamplePostIds.has(post.id)).map((post, index) => ({
-        ...post,
-        clientId: post.clientId || clients[index % Math.max(1, clients.length)]?.id || defaultState.activeClientId,
-      })),
+      assets: preserveClientAttribution((parsed.assets || defaultState.assets).filter((asset) => !legacySampleAssetIds.has(asset.id)), ws.id),
+      posts: preserveClientAttribution((parsed.posts || defaultState.posts).filter((post) => !legacySamplePostIds.has(post.id)), ws.id),
       activeClientId: parsed.activeClientId || defaultState.activeClientId,
       activeCampaignId: parsed.activeCampaignId || defaultState.activeCampaignId,
       studioHandoff: parsed.studioHandoff,
@@ -313,7 +320,7 @@ function loadStateForWorkspace(ws: Workspace): OperationsState {
         .filter((entry) => entry.workspaceId === ws.id)
         .map((entry) => ({
           ...entry,
-          clientId: entry.clientId || parsed.activeClientId || defaultState.activeClientId,
+          clientId: entry.clientId,
           source: (['conversation', 'user', 'approval', 'analytics', 'manual'] as string[]).includes(entry.source) ? entry.source : 'conversation',
           label: entry.label === 'Marca e posicionamento' ? 'Identidade e posicionamento' : entry.label === 'Objetivo de conteúdo' ? 'Objetivo recorrente' : entry.label === 'Identidade visual' ? 'Preferência visual' : entry.label,
         })),
@@ -321,6 +328,7 @@ function loadStateForWorkspace(ws: Workspace): OperationsState {
       connectedAccounts: [],
     };
   } catch {
+    blockedCacheWrites.add(`${ws.id}:${userId}`);
     return defaultState;
   }
 }
@@ -347,20 +355,37 @@ export function OperationsProvider({ children }: { children: React.ReactNode }) 
     };
   }, [activeAccount, environmentMode]);
 
-  const [state, setState] = React.useState<OperationsState>(() => loadStateForWorkspace(activeWorkspace));
+  const userId = governance.currentUser?.id || '';
+  const mayReadLegacy = governance.currentUser?.role === 'master';
+  const [state, setState] = React.useState<OperationsState>(() => loadStateForWorkspace(activeWorkspace, userId, mayReadLegacy));
+  const [cacheError,setCacheError] = React.useState('');
   const loadedWorkspaceId = React.useRef(activeWorkspace.id);
+  const loadedUserId = React.useRef(userId);
   const socialRequest = React.useRef(0);
+  const hasLocalDrafts = React.useMemo(() => {
+    try { return Boolean(localStorage.getItem(`clicko:operations:${activeWorkspace.id}:${userId}`) || mayReadLegacy && localStorage.getItem(`clicko:operations:${activeWorkspace.id}`)); }
+    catch { return true; }
+  }, [activeWorkspace.id, userId, mayReadLegacy]);
+  const applyPrivateDrafts = React.useCallback((data: PrivateDraftData) => {
+    setState(current => ({ ...current, ...data, activeClientId: data.clients.some(row => row.id === current.activeClientId) ? current.activeClientId : undefined, activeCampaignId: undefined, selectedCreativeIdeaIds: [] }));
+  }, []);
+  const privateDraftData=React.useMemo(()=>pickPrivateDrafts(state),[state.clients,state.campaigns,state.creativeIdeas,state.learningSignals,state.assets,state.posts,state.aiMemory]);
+  const privateDraftSync = usePrivateDraftSync({ workspaceId:activeWorkspace.id, userId, ready:Boolean(userId && loadedWorkspaceId.current === activeWorkspace.id && loadedUserId.current === userId), data:privateDraftData, hasLocal:hasLocalDrafts, apply:applyPrivateDrafts });
 
   React.useEffect(() => {
-    if (loadedWorkspaceId.current !== activeWorkspace.id) {
+    if (!userId) return;
+    if (loadedWorkspaceId.current !== activeWorkspace.id || loadedUserId.current !== userId) {
       socialRequest.current += 1;
       loadedWorkspaceId.current = activeWorkspace.id;
-      setState(loadStateForWorkspace(activeWorkspace));
+      loadedUserId.current = userId;
+      setState(loadStateForWorkspace(activeWorkspace, userId, mayReadLegacy));
       return;
     }
-    const storageKey = `clicko:operations:${activeWorkspace.id}`;
-    window.localStorage.setItem(storageKey, JSON.stringify(state));
-  }, [state, activeWorkspace]);
+    const storageKey = `clicko:operations:${activeWorkspace.id}:${userId}`;
+    if(blockedCacheWrites.has(`${activeWorkspace.id}:${userId}`)) { setCacheError('O cache anterior foi preservado. A gravação local está bloqueada porque o armazenamento ou a cópia de segurança não pôde ser verificado. Não feche esta página com alterações importantes.'); return; }
+    try { window.localStorage.setItem(storageKey, JSON.stringify(state)); setCacheError(''); }
+    catch { setCacheError('Não foi possível salvar as alterações locais. O estado anterior no armazenamento foi preservado. Verifique o espaço do navegador antes de sair.'); }
+  }, [state, activeWorkspace, userId, mayReadLegacy]);
 
   const setSocialAccounts = React.useCallback((connections: SocialConnectionSummary[]) => {
     const workspaceId = loadedWorkspaceId.current;
@@ -433,12 +458,10 @@ export function OperationsProvider({ children }: { children: React.ReactNode }) 
 
   const setActiveClientId = React.useCallback((id?: string) => {
     setState((current) => {
-      const client = current.clients.find((item) => item.id === id);
-      const matchingCampaign = current.campaigns.find((campaign) => campaign.clientId === id || client?.activeCampaignIds.includes(campaign.id));
       return {
         ...current,
         activeClientId: id,
-        activeCampaignId: matchingCampaign?.id || current.activeCampaignId,
+        activeCampaignId: campaignForClient(current.campaigns, id),
       };
     });
   }, []);
@@ -583,12 +606,13 @@ export function OperationsProvider({ children }: { children: React.ReactNode }) 
   const socialScope = governance.currentUser?.scope;
   const connectedAccounts = state.connectedAccounts.filter(account => (account.clientId ? allowedClientIds.has(account.clientId) : unrestricted)
     && (governance.currentUser?.role === 'master' || socialScope?.allSocialAccounts || socialScope?.socialAccountIds.includes(account.id)));
-  const activeClient = clients.find((client) => client.id === state.activeClientId) || clients[0];
+  const activeClient = selectedOperationClient(clients, activeWorkspace.id, state.activeClientId);
   const activeCampaign = campaigns.find((campaign) => campaign.id === state.activeCampaignId);
   const contextSnapshot = React.useMemo(() => buildBrandIntelligenceContext(activeWorkspace, state.aiMemory, activeClient), [activeClient, activeWorkspace, state.aiMemory]);
   const contextRevision = contextSnapshot.revision;
 
   return <OperationsContext.Provider value={{
+    privateDraftSync,
     ...state, clients, campaigns, assets, posts, connectedAccounts, activeClientId: activeClient?.id, activeWorkspace, activeClient, activeCampaign, contextSnapshot, contextRevision,
     createClient, updateClient, setActiveClientId,
     createCampaign, updateCampaign, setActiveCampaignId,
@@ -596,7 +620,7 @@ export function OperationsProvider({ children }: { children: React.ReactNode }) 
     prepareStudioHandoff, clearStudioHandoff, createRepurposeHandoff, addLearningSignal,
     upsertAIMemory, updateAIMemory, deleteAIMemory,
     addConnectedAccount, updateConnectedAccount, removeConnectedAccount, refreshSocialAccounts, setSocialAccounts,
-  }}>{children}</OperationsContext.Provider>;
+  }}>{cacheError && <div role="alert" style={{padding:12,color:'#FF7F50',background:'#111',border:'1px solid #808080'}}>{cacheError}</div>}{children}</OperationsContext.Provider>;
 }
 
 export function useOperations() {

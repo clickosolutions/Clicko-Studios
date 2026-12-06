@@ -87,6 +87,7 @@
 .lib-form textarea { resize: vertical; }
 .lib-form footer { display: flex; justify-content: flex-end; }
 .lib-form p { margin: 0; font-size: 13px; }
+.lib-pagination-hint { color:var(--lib-secondary); font-size:12px; line-height:1.6; margin:12px 0 0; }
 @container clicko-library (max-width: 690px) {
   .lib-head { margin-bottom: 16px; padding-bottom: 16px; gap: 10px; }
   .lib-head h1 { flex: 1 0 100%; }

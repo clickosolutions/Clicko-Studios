@@ -1,0 +1,335 @@
+CLICKO STUDIOS — AUDITORIA DE SEGURANÇA, INFRAESTRUTURA E PREPARAÇÃO / PROMPT 03
+Data: 05/12/2026 — horário de Brasília
+Repositório: C:\Users\pedro\Downloads\Clicko\res
+Prévia de desenvolvimento: http://localhost:3000/dashboard
+Complementa AUDITORIA_INTEGRACAO_2026-12-05.txt; não substitui seus limites/evidências.
+
+1. CONCLUSÃO EXECUTIVA
+
+As correções e verificações locais desta etapa foram implementadas, com 429 testes
+aprovados nas rodadas finais: 311 da aplicação, 107 do backend e 11 de scripts/boot.
+Tipagem/build e verificações Python descritas abaixo passaram. Migração de rascunhos,
+recuperação e separação Pessoal/Corporativo foram exercitadas também na interface.
+
+Isso NÃO torna a plataforma homologada para produção. Os principais bloqueios são:
+governança/KLIC ainda parcialmente em arquivos privados síncronos; PostgreSQL/Redis/S3
+reais não homologados; backup/PITR/retencão/alertas remotos não ativados; identidade,
+recuperação por e-mail, OAuth, cobrança e workers exigem ambiente final autorizado.
+Há seis alertas moderados transitivos no Node que exigem acompanhamento e revisão.
+
+Não houve push, commit, deploy, alteração de domínio/callback em provedores, cobrança,
+publicação, mensagem social ou inferência real. Nenhuma credencial real foi exposta,
+substituída ou pedida no chat. Nenhum dado real foi excluído ou migrado destrutivamente.
+O worktree já estava amplamente alterado; mudanças anteriores foram preservadas.
+
+2. ARQUITETURA CONFERIDA E ESTRATÉGIA INCREMENTAL
+
+Frontend React 19 + TypeScript + Vite; API Express/Node; serviços FastAPI/SQLAlchemy/
+Alembic; Redis/Celery e workers especializados; adaptadores sociais e financeiros.
+
+Não foi reconstruído um módulo nem introduzida uma segunda identidade, fila genérica,
+conta de nuvem ou provedor de IA. A estratégia aproveita os adaptadores já existentes:
+- PostgreSQL para operações, social/Radar e agora rascunhos privados/rate limiting;
+- repositórios JSON existentes preservados no desenvolvimento e como transição
+  explícita de instância única para identidade/KLIC;
+- armazenamento S3 já existente, agora obrigatório para arquivos permanentes em produção;
+- histórico e comandos nativos preservados, com um filtro pontual de segurança de IA.
+
+Limite importante: NÃO foi feita uma migração falsa de toda a governança para um
+snapshot PostgreSQL sem transações reais. Suas APIs são síncronas e abrangem sessões,
+credenciais, permissões, licenças, consumo e cobrança. Uma troca assíncrona indiscriminada
+arriscaria perda de integridade financeira e isolamento. O desenho antigo server/schema.sql
+tem IDs/papéis incompatíveis e não foi aplicado como se fosse o schema atual.
+
+3. VULNERABILIDADES/PROBLEMAS E CORREÇÕES
+
+S01 — ALTA / empacotamento e inicialização
+Reprodução: iniciar o bundle sem NODE_ENV=production podia não acionar todas as
+validações esperadas. Corrigido com recusa do bundle em modo não produtivo e launcher
+que fixa production. Testes reais do processo comprovam saída com erro antes de ouvir.
+
+S02 — ALTA / fronteira pública
+Frontend e servidor compartilhavam dist, inclusive bundle Node e sourcemap. Corrigido:
+build público em dist/web, backend fora dele; filtro HTTP de arquivos privados/API
+inexistente; verificação pós-build da separação e do hash CSP do tema realmente gerado.
+Rotas sem extensão continuam funcionando; JS/API ausentes não recebem HTML de SPA.
+Não há evidência de vazamento já ocorrido; o risco foi reproduzido em fixture controlada.
+Um host estático deve publicar SOMENTE dist/web, nunca dist inteiro.
+
+S03 — ALTA / arquivos privados no desenvolvimento e build de container
+res2 é uma cópia local privada com arquivos que não devem virar ativos públicos.
+Acrescentada recusa pelo Vite e exclusão do contexto Docker; ignore anterior preservado.
+Testes verificam caminhos fictícios, sem abrir nem copiar os arquivos confidenciais.
+
+S04 — ALTA / origem de requisições, proxy e HTTPS
+Proteção uniforme nas mutações /api, rejeitando Origin null, esquema divergente,
+subdomínio same-site não autorizado e cross-site. Exceção exata só para ingresso
+Stripe assinado. Cookies Strict e verificação de assinatura continuam independentes.
+Proxy só por endereços/CIDR explícitos, nunca true/hop count. Produção recusa HTTP
+simples nas operações (health/ready são sondas); cabeçalhos de segurança mantidos.
+O operador ainda precisa configurar o proxy real e fechar a porta direta do servidor.
+
+S05 — ALTA / abuso e falha da proteção
+Rate limiting PostgreSQL atômico em produção, chave HMAC de IP/categoria, janelas,
+Retry-After, limites para autenticação/IA/mídia/API e 503 quando a proteção falha.
+Sem IP cru no banco; limpeza indexada e limitada de janelas antigas. Throttle legado
+de login também ganhou limite de capacidade/expiração. Adaptador local só em testes.
+Os testes HTTP usam o adaptador local real; atomicidade/concorrência PostgreSQL ainda
+precisa de banco real — não foi declarada homologada por SQL ou mocks.
+
+S06 — MÉDIA/ALTA / sessões Node e respostas atrasadas
+Renovação via POST protegido, cookie rotacionado, token anterior recusado, expiração
+absoluta e ociosa separadas, limite de sessões por credencial, somente hash no servidor.
+Metadados não secretos permitem renovação em segundo plano. Cache privado/no-store.
+Frontend ignora respostas de identidade antigas, inclusive upload/avatar e logout;
+transiente não apaga sessão válida. Aceitação de sessão encerra carregamento mesmo
+quando uma leitura de foco ultrapassa a leitura inicial. Teste HTTP real com relógio
+de fixture cobre renovação, revogação, CSRF e limite absoluto; não se simulou login real
+no navegador como prova de produção (a prévia permanece local e explicitamente DEV).
+
+S07 — ALTA / revogação no backend Python
+Tokens antigos podiam continuar válidos após alterar a senha. JWT agora exige emissor,
+audience e uma versão HMAC derivada do hash da senha. Troca de senha invalida os tokens
+anteriores; login novo funciona; tokens legados/propósito errado recebem 401. Sem nova
+coluna ou migração destrutiva. Isso implica novo login para tokens Python legados ao
+implantar a alteração; nenhuma senha real foi alterada nos testes.
+
+S08 — ALTA / TLS PostgreSQL
+Parâmetros SSL da connection string podem substituir Pool.ssl no driver pg. Transportes
+Node retiram opções conflitantes e forçam verificação de certificado em produção;
+Python exige sslmode=verify-full. Teste usa o parser real do pg sem banco remoto.
+Pools têm limites/timeouts e listeners sanitizados para falha ociosa; não registram
+credenciais/diagnósticos privados e não caem por evento de erro sem tratamento.
+
+S09 — ALTA / persistência transitória inadequada à hospedagem
+Produção exige single-instance-durable, volume privado e caminhos explícitos para
+governança/KLIC/conversas; múltiplos processos conhecidos são recusados e uma trava
+exclusiva protege o volume. VERCEL=1 permanece bloqueado para esse backend atual.
+Trava órfã exige inspeção do operador, não remoção automática. Isso reduz risco,
+mas NÃO é substituto de migração transacional/alta disponibilidade homologada.
+
+S10 — ALTA / dependência exclusiva do navegador
+API de rascunhos privados com propriedade usuário+workspace, clientes autorizados,
+revisões CAS, validação de payload/campos sensíveis/tamanho e até dez versões.
+Backend local real e adaptador PostgreSQL preparados. Recuperação gera nova versão;
+conflito não sobrescreve silenciosamente. Migração explícita salva cópia local antes.
+Caches novos são por usuário/workspace; cache legado Master não é apagado nem atribuído
+automaticamente a outro usuário. Configurações > Segurança expõe o estado verdadeiro.
+Ficam fora desse pacote: binários, OAuth, senha/sessões, finanças, projetos nativos e
+preferências de interface legadas. Nem todo dado do navegador já foi centralizado.
+
+S11 — ALTA / arquivos permanentes e recuperação
+Produção Python não aceita disco local como armazenamento permanente, CORS inseguro,
+modo proprietário/DEV ou endpoint S3 inseguro. Adaptador S3 existente não foi substituído.
+Ferramenta de backup cifrado AES-256-GCM, manifest autenticado, checksums, limites,
+streaming, recusa de links/travas e restauração somente em diretório novo. Comprovante
+externo só após verificação integral; fonte e backups anteriores não são sobrescritos.
+Restauração exata de fixture e recusa a corrupção/chave errada comprovadas. Não houve
+backup de produção nem configuração remota de retenção/agendamento; roteiro separado.
+
+S12 — ALTA / fronteira do planejador de IA
+Teste ampliado comprovou que o catálogo enviado à IA incluía host.history.undo/redo.
+Ajuste de três linhas no planejador remove somente essa família das propostas da IA;
+validação rejeita a saída maliciosa e o mesmo idempotency key não repete a chamada.
+Undo/redo manual continua autorizado e foi testado. Não foi alterado o motor criativo,
+o contrato dos projetos ou o layout dos Studios para passar no teste.
+
+S13 — MÉDIA / observabilidade e desligamento
+Erros HTTP genéricos e logs estruturados não incluem corpo, query, token ou prompt.
+Prontidão consulta dependências reais, não apenas processo vivo. Desligamento para
+novos requests e espera requisições/tick interno antes de fechar pools, com prazo.
+Logs e métricas derivados estão preparados; coletor, alertas e retenção remotos não
+foram configurados. Redis/worker real reiniciado ainda precisa ser homologado.
+
+S14 — DEPENDÊNCIAS
+Node: auditoria runtime inicial 10 alertas (2 altos/8 moderados); após Express/body-parser,
+qs/ws, resultado final runtime: 6 moderados, 0 altos, 0 críticos. Restam principalmente
+cadeias ExcelJS/archiver/glob/zip-stream; não foi forçado o downgrade destrutivo sugerido
+por npm audit --force. A leitura de planilhas continua protegida por limites e worker,
+mas isso não elimina automaticamente todo advisory transitivo ou substitui análise.
+
+Python: auditoria inicial registrou 119 entradas de advisory em 11 pacotes instalados
+(há aliases/registros repetidos; NÃO são 119 falhas distintas comprovadamente exploráveis).
+Atualizações: FastAPI 0.165.2, Starlette 1.10.0, PyJWT 2.15.1, pydantic-settings 2.16.4,
+python-multipart 0.0.34, Pillow 13.0.0, Brotli 1.2.1, cryptography 51.0.1,
+certifi 2026.11.20, dnspython 2.9.2, pytest 9.2.0 e pip local 26.3.
+Planilha de resolução/dry-run salva antes da instalação. Varredura final do ambiente:
+nenhuma vulnerabilidade conhecida encontrada; pip check sem conflitos.
+Isso não cobre binários Rust/FFmpeg, sistema operacional, modelos ou imagens remotas.
+O worker de matting recebeu pin de Pillow atualizado, mas sua aceitação isolada com
+modelo/hardware deve ser renovada antes de promover a imagem (Python >=3.11).
+
+4. TESTES EXECUTADOS E RESULTADOS FINAIS
+
+Suite                                         Executados Aprovados Reprovados
+Aplicação TS/React/Express fora de Studios           311       311          0
+Backend Python/contratos/compatibilidade             107       107          0
+Privacidade/env/backup                                9         9          0
+Boot real do bundle/launcher                          2         2          0
+TOTAL DAS SUITES FINAIS                             429       429          0
+
+Não somar novamente rodadas intermediárias ou testes direcionados repetidos.
+Sem skips nas suites finais. Python mantém 3 avisos: alias testclient/httpx e dois
+campos copy em schemas Pydantic; não foram ocultados nem contados como erros.
+
+Comandos/evidências:
+- CLICKO_AUDIT_CONCURRENCY=1; node scripts/verify-operations.cjs
+  production-full-node-tests.log.
+- node --test scripts/private-files.test.mjs scripts/social-environment.test.mjs scripts/data-backup.test.mjs
+  production-script-tests.log.
+- node --test scripts/production-boot.test.mjs, após build: production-boot-tests.log.
+- Pytest nos arquivos production_storage_policy, token_revocation, object_storage,
+  rate_limit, internal_finance, worker_runtime, studio_execution, api, workspace_features,
+  studio_llm_connections, craft_studios, typography_layout, asset_read_projection e
+  studio_asset_rights: production-python-regression.log (SQLite/upload temporários).
+- npm run lint, npm run build: aprovados. Build inclui verify-build.mjs e o hash CSP real.
+- Ruff completo nos cinco arquivos novos/alterados de config/auth/testes e análise
+  F/E9 no planejador legado: aprovados. Não é uma alegação de lint integral de todos
+  os milhares de arquivos legados nem de testes de todos os modelos/engines.
+- git diff --check: aprovado (avisos de conversão LF/CRLF não são falhas de whitespace).
+- npm audit runtime, pip-audit, pip check: resultados na seção S14.
+- npm run migrate:security: plano/checksum apenas, applied:false; nenhum banco remoto.
+
+Rodadas intermediárias registraram problemas que foram resolvidos, não escondidos:
+- Teste de avatar excedeu 15s com outras suites concorrentes; passou sequencialmente
+  sem aumentar seu timeout nem alterar a lógica do avatar.
+- Novo fixture Python usava domínio .test recusado pelo validador de e-mail: fixture
+  corrigido para example.com, sem email ou conta real.
+- O teste de rejeição de undo do modelo encontrou S12, corrigido no código.
+- Um teste legado exigia ausência do atributo hyperframes_enabled, embora o código
+  já o mantivesse para compatibilidade e forçasse False. A asserção agora comprova
+  os dois flags desativados mesmo quando True é solicitado; nenhum renderer reativado.
+
+Evidência da interface (navegador real):
+- Dashboard abre na sessão local, sem erros capturados no console.
+- Migração do rascunho pessoal confirmou gravação no servidor local e manteve cópia
+  no navegador; recarregar/recuperar confirmou a versão. Não foi exportado a terceiros.
+- Perfil corporativo não recebeu a versão pessoal; retorno ao perfil pessoal preservou
+  sua versão. Rascunhos corporativos existentes não foram sobrescritos/migrados à força.
+- Reiniciar o servidor local preservou a versão no backend.
+- Controles agora ficam em Configurações > Segurança, sem alterar o cabeçalho da página.
+- Revisão em desktop e larguras CSS efetivas 520 e 371px: painel e ações organizados,
+  sem overflow horizontal do documento. Override do navegador foi removido ao terminar.
+- A prévia voltou ao Dashboard, no tamanho normal; os Studios não foram iniciados.
+
+Limites de evidência: fixtures/MockTransport/limites de teste comprovam contratos e
+segurança local, NÃO conexões reais com Gemini, S3, Redis, PostgreSQL, Stripe ou redes.
+Não houve renderização de produção ou consumo pago como prova desta etapa.
+
+5. ESTADO DOS SERVIÇOS E DEPENDÊNCIAS EXTERNAS
+
+Autenticação Node/Python: proteções testadas localmente; cookies/HTTPS/domínio/e-mail
+reais e sessões de usuários de produção não homologados. 2FA não foi inventado.
+Dados operacionais: código PG existente + rascunhos novos preparados; adaptadores
+locais testados. Sem pg_dump/psql/Docker disponíveis e sem banco autorizado nesta sessão.
+Verificação somente de presença na configuração local, sem valores: URLs PostgreSQL
+social/operações, DATABASE_URL, REDIS_URL e OBJECT_STORAGE_BUCKET não configurados.
+Arquivos/Biblioteca/Studios: S3 existente com guardas novos; não houve migração de
+uploads reais, bucket criado, perda de arquivo ou edição de projetos nativos.
+Filas/automações: lógica de estado/idempotência interna preservada e testada;
+Redis durável, queda de worker, concorrência e recuperação real ainda pendentes.
+IA/voz: modelos, chaves e controles financeiros preservados; nenhuma chamada real.
+Social/Analytics/Inbox: adaptadores e escopos preservados; não homologados novamente
+nos provedores. Credencial configurada ou cartão disponível não comprova cada formato.
+Stripe/licenças/créditos: assinatura/idempotência/permissões e transações de fixture
+testadas; nenhuma cobrança live ou alteração de plano real efetuada.
+Hospedagem: configuração local preparada, nenhum deploy. O estado /api/ready pode
+ser 503 na prévia porque o serviço audiovisual está propositalmente desligado.
+
+6. ARQUIVOS DESTA ETAPA (SEM ATRIBUIR O WORKTREE INTEIRO À AUDITORIA)
+
+Entrada/segurança: server.ts; server/production.ts e production.test.ts;
+server/governance.ts; server/sessionRenewal.test.ts;
+server/security/http.ts e http.test.ts; rateLimit.ts; postgres.ts e postgres.test.ts;
+instanceLease.ts e instanceLease.test.ts; migrations/001_security_persistence.sql.
+
+Persistência/adaptadores: server/operations/privateDrafts.ts e privateDrafts.test.ts;
+server/operations/repository.ts; automationDirectory.ts;
+server/integrations/postgresRepository.ts; server/radar/history.ts.
+
+Frontend pontual: src/context/AuthContext.tsx, OperationsContext.tsx;
+src/operations/privateDrafts.ts, usePrivateDraftSync.ts;
+src/components/operations/PersistenceSettings.tsx; src/components/SettingsView.tsx.
+Alteração temporária de composição em App foi retirada, mantendo integração no Settings.
+
+Python: backend/app/config.py, security.py, routers/auth.py;
+backend/app/services/studios/craft_ai.py (apenas filtro de segurança);
+backend/tests/test_production_storage_policy.py, test_token_revocation.py;
+backend/tests/test_craft_studios.py (asserção legada de flags);
+backend/requirements.txt, requirements-dev.txt;
+workers/material-effects/requirements-matting.txt (pin de segurança, não reatestação).
+
+Build/operação: package.json, package-lock.json, vite.config.ts, .dockerignore,
+Dockerfile; scripts/start-production.mjs, verify-build.mjs, production-boot.test.mjs,
+data-backup.mjs, data-backup.test.mjs, migrate-security.mjs, migrate-social.mjs,
+private-files.test.mjs; deploy/production.env.example; este relatório e
+docs/OPERACAO_PRODUCAO_ETAPA03_2026-12-05.txt.
+
+O diff preexistente de um atalho no StudiosWorkspace permanece da etapa anterior;
+não foram refeitas suas telas de Imagem/Vídeo/Motion. Outras alterações anteriores
+presentes no Git não foram revertidas ou apresentadas como novas correções daqui.
+
+7. ENDPOINTS RELEVANTES
+
+GET /api/governance/auth/session: metadados de sessão não secretos e no-store.
+POST /api/governance/auth/session/renew: rotação protegida, sem token no JSON.
+GET/PUT /api/operations/private-drafts: perfil real, revisão e limites.
+POST /api/operations/private-drafts/restore: nova revisão de histórico autorizado.
+GET /api/health e /api/ready: processo versus disponibilidade real, respectivamente.
+Todas as mutações /api: origem e rate limiting de produção conforme categoria.
+Python /api/v1/auth/login/register/me/change-password: finalidade e revogação JWT.
+Comandos AI nativos: rejeição de navegação de histórico e replay com mesmo ID seguro.
+Nenhum endpoint novo de deploy, bypass público, cobrança ou execução arbitrária.
+
+8. MIGRAÇÕES, RECUPERAÇÃO E CRITÉRIOS PARA LIBERAR USUÁRIOS REAIS
+
+Migração SQL nova é aditiva, transacional, idempotente e versionada por checksum;
+somente preparada/examinada localmente. Não foi aplicada a PostgreSQL real. Migrações
+Alembic antigas e relacionamento entre schemas precisam de validação em cópia isolada.
+Não declarar que foram executadas apenas por o app ter criado tabelas em SQLite de teste.
+
+O roteiro OPERACAO_PRODUCAO_ETAPA03_2026-12-05.txt contém os caminhos, variáveis,
+procedimentos exatos de backup/restauração e política proposta de retenção/PITR.
+Agendamento e retenção reais não foram ativados: exigem host, armazenamento, janela
+de manutenção e autoridade definidos. Não foi agendado um processo que pare a Clicko
+ou copie uma pasta em uso fingindo consistência com PostgreSQL/Redis/S3.
+
+CHECKLIST DE SAÍDA — ainda não cumprido:
+[ ] Provisionar e autorizar homologação PostgreSQL/Redis/S3 separados de produção.
+[ ] Aplicar/reaplicar migrações; testar constraints, concorrência, isolamento e restore.
+[ ] Centralizar governança/KLIC com migração referencial segura ou formalizar risco
+    transitório de volume/instância única; não escalar horizontalmente o JSON.
+[ ] Completar migração das configurações/dados legados ainda só no navegador.
+[ ] Ativar backups, retenção, teste periódico de recuperação e alertas, com RPO/RTO medidos.
+[ ] Homologar acesso real pelo domínio HTTPS, proxy, cookies, sessões e recuperação por e-mail.
+[ ] Homologar workers/filas e imagem ONNX após dependências novas, incluindo queda/retry.
+[ ] Homologar cada integração social/formato com consentimento e credenciais necessários.
+[ ] Homologar Stripe em teste, finanças e custos antes de autorizar qualquer live.
+[ ] Revisar os seis advisories moderados Node e executar carga/concurrency no host final.
+[ ] Revisão final e autorização explícita antes de deploy/qualquer operação irreversível.
+
+Portanto: ENTREGA LOCAL VERIFICADA; PREPARAÇÃO DE PRODUÇÃO AINDA PARCIAL.
+Não há base para declarar a Clicko pronta para usuários reais sem cumprir esses portões.
+
+9. EVIDÊNCIAS E FONTES
+
+Logs/relatórios locais (sem chaves) estão em:
+C:\Users\pedro\Documents\Codex\2026-08-15\fa-a-git-pull-no-projeto\artifacts
+Arquivos production-*.log/json citados nas seções anteriores. Ferramenta pip-audit
+foi instalada em pasta de auditoria separada, não como dependência funcional da Clicko.
+
+Fontes primárias usadas para validar os riscos/versões:
+https://node-postgres.com/features/ssl
+https://node-postgres.com/features/pooling
+https://expressjs.com/en/guide/behind-proxies/
+https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html
+https://github.com/advisories/GHSA-27r3-jxmh-p828
+https://github.com/pypa/pip-audit
+https://pillow.readthedocs.io/en/stable/releasenotes/13.0.0.html
+https://cryptography.io/en/latest/changelog/
+https://fastapi.tiangolo.com/release-notes/
+https://vercel.com/docs/functions/runtimes/node-js
+https://vercel.com/docs/functions/limitations
+
+Ausência de advisory conhecido não prova ausência de vulnerabilidades. Os números
+são resultados das ferramentas na data desta auditoria, não certificação de segurança.

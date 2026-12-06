@@ -112,7 +112,9 @@ def ai_commands(db, record, request, user, key, *, native_budget=None, motion_ex
     elif selected != "universal":
         raise ValueError("craft_ai_planner_not_configured")
     capability = require_capability(contract.native_editor_state.engine)
-    available = editable_commands(capability)
+    # History navigation is an explicit host/user action, never a model proposal.
+    # Keep manual undo/redo untouched in craft.commands; filter only this AI boundary.
+    available = [item for item in editable_commands(capability) if not item["id"].startswith("host.history.")]
     native_session = selected == "universal" and connection.config["protocol"] == "anthropic_messages"
     if public_swarm and not (
         native_session and connection.provider == "anthropic" and connection.config["budgetUsd"] == 0

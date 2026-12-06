@@ -266,28 +266,33 @@ def repair_raw_composition_contracts(payload, *, graphic_motion=False):
                 }
             )
         elements = {element.get("id"): element for element in scene.get("elements", [])}
-        # The director may mark both the source and the transformed copy as
-        # heroes. A scene has one attention anchor; keep the first declared
-        # hero and demote later claims instead of rejecting an otherwise
-        # executable composition.
-        hero_seen = False
-        for element in scene.get("elements", []):
-            if element.get("visualRole") != "hero":
-                continue
-            if hero_seen:
-                element["visualRole"] = "support"
+        # Resolve explicit attention anchors before demoting duplicates. Doing
+        # this by source order used to erase the camera's authored target and
+        # prevented the later camera-aware normalization from seeing it.
+        heroes = [element for element in scene.get("elements", []) if element.get("visualRole") == "hero"]
+        camera_targets = {cue.get("targetId") for cue in scene.get("cameraCues", []) if cue.get("targetId")}
+        preferred = [element for element in heroes if element.get("id") in camera_targets]
+        if len(preferred) != 1:
+            material_targets = {need.get("targetId") for need in scene.get("materialNeeds", [])
+                                if need.get("required", True)}
+            preferred = [element for element in heroes if element.get("id") in material_targets]
+        anchored = len(preferred) == 1
+        primary = preferred[0] if anchored else heroes[0] if heroes else None
+        for element in heroes:
+            if element is not primary:
+                after = "accent" if element.get("kind") == "path" else "support"
+                element["visualRole"] = after
                 repairs.append(
                     {
                         "sceneId": scene.get("id"),
                         "elementId": element.get("id"),
-                        "reason": "multiple_hero_roles_normalized_to_single_focus",
+                        "reason": ("secondary_hero_role_demoted" if anchored
+                                   else "multiple_hero_roles_normalized_to_single_focus"),
                         "before": "hero",
-                        "after": "support",
+                        "after": after,
                         "classification": "bounded_normalization",
                     }
                 )
-            else:
-                hero_seen = True
         existing_need_targets = {
             need.get("targetId") for need in scene.get("materialNeeds", []) if need.get("targetId")
         }
@@ -2650,7 +2655,8 @@ def lower_compositions(direction, width, height):
                     element.fit_text = element.kind in {"text", "card"}
                     if element.kind in {"image", "video"}:
                         element.object_fit = "contain"
-                elif composition.family == "sequence" and any(item.kind == "path" for item in elements):
+                elif (composition.family == "sequence" and not sequence_preserves_spatial_layout
+                      and any(item.kind == "path" for item in elements)):
                     # A sequence with a connector is a relationship diagram, not a
                     # row of tiny source boxes. Resolve the readable geometry from
                     # semantic roles and derive the connector from the resulting

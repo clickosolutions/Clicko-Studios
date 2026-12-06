@@ -1,9 +1,10 @@
 import { Router, raw, type NextFunction, type Request, type Response } from 'express';
 import { AVATAR_TYPES, MAX_AVATAR_BYTES, normalizeProfileAvatar, profileAvatarUrl, type StoredProfileAvatar } from './profileAvatar';
 import path from 'node:path';
-import { createHash, createHmac, randomBytes, randomUUID, scryptSync, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, randomUUID, scryptSync, timingSafeEqual } from 'node:crypto';
 import { AtomicJsonStore } from './atomicJsonStore';
 import { serviceDiagnostics } from './serviceDiagnostics';
+import { requireWriteOrigin } from './security/http';
 import { createCreditPurchaseRouter, creditEvent, validCreditPurchases, validStripeSignature, type CreditPurchase, type AddOnTransport } from './billing/addOns';
 import { devConfiguration, isDirectLoopbackRequest, isLocalDevRequest, issueDevSession, resolveDevSession, revokeDevSession } from './devMode';
 import { DEV_WORKSPACE_ID, DEV_USER_ID, DEV_CLIENT_ID } from '../src/development/contracts';
@@ -65,6 +66,8 @@ type AuthSessionRecord = {
   workspaceId: string;
   createdAt: string;
   expiresAt: string;
+  absoluteExpiresAt?: string;
+  renewalSeconds?: number;
   device?: string;
 };
 type AccountSecurityEvent = { id: string; credentialId: string; action: string; createdAt: string; device?: string };
@@ -679,6 +682,7 @@ function resolveBrowserSession(req: Request) {
   if (!token) return null;
   const record = authSessions.find(item => item.tokenHash === sha256(token) && Date.parse(item.expiresAt) > Date.now());
   if (!record) return null;
+  if (record.absoluteExpiresAt && Date.parse(record.absoluteExpiresAt) <= Date.now()) return null;
   const credential = authCredentials.find(item => item.id === record.credentialId && item.verifiedAt);
   const membership = credential?.memberships.find(item => item.workspaceId === record.workspaceId);
   const account = membership ? accountFromMembership(membership) : null;
@@ -700,8 +704,13 @@ function createBrowserSession(credential: AuthCredential, workspaceId: string, r
   const membership = credential.memberships.find(item => item.workspaceId === workspaceId) || credential.memberships[0];
   if (!membership) throw new Error('AUTH_MEMBERSHIP_REQUIRED');
   const token = randomBytes(32).toString('base64url');
-  const maxAgeSeconds = remember ? 30 * 86_400 : 12 * 3_600;
-  const record: AuthSessionRecord = { id: id('session'), tokenHash: sha256(token), credentialId: credential.id, workspaceId: membership.workspaceId, createdAt: nowIso(), expiresAt: new Date(Date.now() + maxAgeSeconds * 1000).toISOString() };
+  for (let index = authSessions.length - 1; index >= 0; index--) if (Date.parse(authSessions[index].expiresAt) <= Date.now()) authSessions.splice(index, 1);
+  const own = authSessions.filter(item => item.credentialId === credential.id).sort((a,b) => a.createdAt.localeCompare(b.createdAt));
+  for (const row of own.slice(0, Math.max(0, own.length - 19))) authSessions.splice(authSessions.indexOf(row), 1);
+  if (authSessions.length >= 50000) throw new Error('AUTH_SESSION_CAPACITY');
+  const absoluteSeconds = remember ? 30 * 86_400 : 12 * 3_600;
+  const maxAgeSeconds = remember ? 7 * 86_400 : absoluteSeconds;
+  const record: AuthSessionRecord = { id: id('session'), tokenHash: sha256(token), credentialId: credential.id, workspaceId: membership.workspaceId, createdAt: nowIso(), expiresAt: new Date(Date.now() + maxAgeSeconds * 1000).toISOString(), absoluteExpiresAt: new Date(Date.now() + absoluteSeconds * 1000).toISOString(), renewalSeconds: maxAgeSeconds };
   authSessions.push(record);
   record.device = securityDevice(req);
   recordAccountSecurity(credential.id, 'session.created', req);
@@ -715,6 +724,8 @@ function authPayload(credential: AuthCredential, activeWorkspaceId: string) {
 }
 const loginAttempts = new Map<string, { count: number; resetAt: number }>();
 function checkLoginThrottle(key: string) {
+  for (const [id, value] of loginAttempts) if (value.resetAt <= Date.now()) loginAttempts.delete(id);
+  if (!loginAttempts.has(key) && loginAttempts.size >= 10000) return false;
   const current = loginAttempts.get(key);
   if (!current || current.resetAt <= Date.now()) { loginAttempts.set(key, { count: 1, resetAt: Date.now() + 15 * 60_000 }); return true; }
   current.count += 1;
@@ -722,12 +733,7 @@ function checkLoginThrottle(key: string) {
 }
 
 function requireSameOrigin(req: Request, res: Response, next: NextFunction) {
-  const origin = req.header('origin');
-  if (origin) {
-    try { if (new URL(origin).host !== req.header('host')) return res.status(403).json({ error: 'Origem da solicitação não autorizada.' }); }
-    catch { return res.status(403).json({ error: 'Origem da solicitação inválida.' }); }
-  }
-  next();
+  return requireWriteOrigin(req, res, next);
 }
 
 export function authenticate(req: AuthenticatedRequest, res: Response, next: NextFunction) {
@@ -785,6 +791,34 @@ export function memberHasScope(user: WorkspaceMember, kind: 'client' | 'socialAc
   if (kind === 'socialAccount') return scope.allSocialAccounts || scope.socialAccountIds.includes(resourceId);
   if (kind === 'project') return scope.allProjects || scope.projectIds.includes(resourceId);
   return scope.resourceIds.includes(resourceId);
+}
+
+/** Server-internal directory; response serialization is deliberately handled by the owning module. */
+export function operationMembers(auth: AuthContext): WorkspaceMember[] {
+  assertGovernanceAccess(auth, {});
+  return users.filter(user => user.workspaceId === auth.workspaceId && user.status === 'active'
+    && (user.id === auth.user.id || hasPermission(auth.user, 'members.read'))
+    && (() => { try { assertGovernanceAccess({workspaceId:auth.workspaceId,user},{}); return true; } catch { return false; } })());
+}
+
+export function operationClients(auth: AuthContext): Array<{ id: string; name: string }> {
+  assertGovernanceAccess(auth, { permission: 'clients.read' });
+  return registeredClients.filter(client => client.workspaceId === auth.workspaceId && memberHasScope(auth.user, 'client', client.id))
+    .map(({ id, name }) => ({ id, name }));
+}
+
+/** Internal worker identity lookup: revalidate current status, licence and workspace on every attempt. */
+export function operationRuntimeActor(workspaceId: string, userId: string) {
+  const user = users.find(row => row.id === userId && row.workspaceId === workspaceId && row.status === 'active');
+  if (!user) return undefined;
+  const auth = { workspaceId, user };
+  try { assertGovernanceAccess(auth, {}); return { ...auth, accountType: readGovernanceAccountType(auth) }; }
+  catch { return undefined; }
+}
+export function operationApprovalSnapshots(auth: AuthContext) {
+  assertGovernanceAccess(auth, { permission: 'content.approve' });
+  return approvals.filter(row => approvalVisibleTo(auth.user, row))
+    .map(({ id, clientId, stage, approvedAt }) => ({ id, clientId: clientId || null, status: stage, approvedAt }));
 }
 
 function approvalVisibleTo(user: WorkspaceMember, approval: ContentApprovalItem) {
@@ -1140,6 +1174,7 @@ export function createGovernanceRouter(options: { dataFile?: string | null; addo
   ensureGovernanceModel();
   if (dev) repository?.save(snapshot());
   const router = Router();
+  router.use('/auth', (_req, res, next) => { res.setHeader('Cache-Control', 'private, no-store'); next(); });
   // Isolated purchase paths commit synchronously at each state transition. They
   // must not keep persistMutation's old snapshot across an awaited provider call.
   router.use('/billing/add-ons', requireSameOrigin, createCreditPurchaseRouter({
@@ -1372,7 +1407,25 @@ export function createGovernanceRouter(options: { dataFile?: string | null; addo
       res.setHeader('Cache-Control', 'no-store');
       return res.json({ account: developmentBypass.account, accounts: developmentBypass.accounts, user: developmentBypass.user });
     }
-    return res.json(authPayload(current.credential, current.record.workspaceId));
+    return res.json({ ...authPayload(current.credential, current.record.workspaceId), session: {
+      expiresAt: current.record.expiresAt, absoluteExpiresAt: current.record.absoluteExpiresAt || current.record.expiresAt,
+      renewAfter: new Date(Math.max(Date.now(), Date.parse(current.record.expiresAt) - 30 * 60000)).toISOString(),
+    } });
+  });
+
+  router.post('/auth/session/renew', requireSameOrigin, (req, res) => {
+    const current = resolveBrowserSession(req);
+    if (!current) return res.status(401).json({ code: 'AUTH_REAL_SESSION_REQUIRED', error: 'Entre novamente para continuar.' });
+    const absolute = Date.parse(current.record.absoluteExpiresAt || current.record.expiresAt);
+    if (Date.parse(current.record.expiresAt) - Date.now() > 30 * 60000) return res.json({ renewed: false });
+    const seconds = Math.floor((Math.min(absolute, Date.now() + (current.record.renewalSeconds || 43200) * 1000) - Date.now()) / 1000);
+    if (seconds <= 0) return res.status(401).json({ code: 'SESSION_EXPIRED', error: 'Entre novamente para continuar.' });
+    const token = randomBytes(32).toString('base64url');
+    current.record.tokenHash = sha256(token);
+    current.record.expiresAt = new Date(Date.now() + seconds * 1000).toISOString();
+    res.setHeader('Set-Cookie', sessionCookie(token, seconds));
+    recordAccountSecurity(current.credential.id, 'session.renewed', req);
+    return res.json({ renewed: true, expiresAt: current.record.expiresAt, absoluteExpiresAt: new Date(absolute).toISOString() });
   });
 
   router.post('/auth/signup', requireSameOrigin, (req, res) => {
@@ -1608,6 +1661,15 @@ export function createGovernanceRouter(options: { dataFile?: string | null; addo
   });
 
   router.use(authenticate);
+
+  // Cover every authenticated write, including licence/usage/approval handlers
+  // which previously lacked their own origin check. Signed billing webhooks and
+  // public auth routes above keep their existing, distinct validation boundary.
+  router.use((req, res, next) => {
+    if (['GET','HEAD','OPTIONS'].includes(req.method)) return next();
+    if (req.header('sec-fetch-site') === 'cross-site') return res.status(403).json({ code: 'ORIGIN_DENIED', error: 'Origem da solicitação não autorizada.' });
+    return requireSameOrigin(req, res, next);
+  });
 
   router.get('/services/diagnostics', permissionOnly('organization.manage', { requireSubscription: false }), (_req, res) => {
     res.setHeader('Cache-Control', 'private, no-store');

@@ -140,7 +140,9 @@ test('authenticated conversation integration: streaming UTF-8, deduplication, co
   const wav=Buffer.concat([Buffer.from('RIFF0000WAVEfmt '),Buffer.alloc(48)]);await(await post('conversations/send',{conversationId:c2.id,requestId:randomUUID(),message:'Resuma o áudio',attachments:[file('audio.wav','audio/wav',wav)]})).text();assert.equal(transcriptions,1);assert.match(prompts.at(-1)!,/Transcrição de teste/);
   const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=','base64');
   const c3=await(await post('conversations/create')).json();
-  await(await post('conversations/send',{conversationId:c3.id,requestId:randomUUID(),message:'Compare os quatro anexos',attachments:[file('imagem.png','image/png',png),file('dados.csv','text/csv','Nome,Total\nCriação,42'),file('nota.txt','text/plain','Referência girassol'),file('brief.pdf','application/pdf',pdf('Documento 1234'))]})).text();
+  const multiFileReply=await(await post('conversations/send',{conversationId:c3.id,requestId:randomUUID(),message:'Compare os quatro anexos',attachments:[file('imagem.png','image/png',png),file('dados.csv','text/csv','Nome,Total\nCriação,42'),file('nota.txt','text/plain','Referência girassol'),file('brief.pdf','application/pdf',pdf('Documento 1234'))]})).text();
+  const multiFileEvents=multiFileReply.trim().split('\n').map(line=>JSON.parse(line));
+  assert.equal(multiFileEvents.at(-1).type,'done',JSON.stringify(multiFileEvents.at(-1)));
   assert.equal(binaryInputs.at(-1)!.length,1);assert.equal(binaryInputs.at(-1)![0].data,png.toString('base64'));assert.match(prompts.at(-1)!,/1234/);assert.match(prompts.at(-1)!,/dados.csv/);
   await(await post('conversations/send',{conversationId:c3.id,requestId:randomUUID(),message:'Explique a imagem anterior'})).text();
   assert.equal(binaryInputs.at(-1)![0].data,png.toString('base64'));assert.equal(store.read(scope,c3.id).messages.at(-2)!.attachments?.length,0);

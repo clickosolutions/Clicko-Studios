@@ -11,6 +11,7 @@ coverage/
 !.env.example
 .clicko-data/
 .codex-runtime/
+.vercel/
 # FastAPI's default local upload store is runtime/user data, never source.
 /backend/data/
 .venv/
@@ -27,6 +28,8 @@ workers/craft/.runs/
 # Local/private credentials. Keep examples and application data models tracked;
 # real provider credentials belong outside the repository or in .secrets/.
 .secrets/
+# Private local reference copy; never stage embedded account credentials.
+/res2/
 *service-account*.json
 *service_account*.json
 *oauth-credentials*.json
@@ -34,3 +37,6 @@ workers/craft/.runs/
 google-credentials*.json
 *.pem
 *.key
+
+.vercel
+.env*

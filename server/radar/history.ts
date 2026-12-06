@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { Pool } from 'pg';
+import { postgresTransport, monitorPostgresPool } from '../security/postgres';
 import { AtomicJsonStore } from '../atomicJsonStore';
 import type { RadarTrend } from '../radar';
 
@@ -25,7 +26,8 @@ export class RadarHistoryStore {
     if (process.env.NODE_ENV === 'production') {
       const connectionString = process.env.SOCIAL_DATABASE_URL;
       if (!connectionString) throw new Error('RADAR_DATABASE_REQUIRED');
-      this.pool = new Pool({ connectionString, ssl: process.env.SOCIAL_DATABASE_SSL === 'disable' ? undefined : { rejectUnauthorized: true }, max: 3, connectionTimeoutMillis: 10000 });
+      this.pool = new Pool({ ...postgresTransport(connectionString,true), max: 3, connectionTimeoutMillis: 10000, statement_timeout:10000 });
+      monitorPostgresPool(this.pool,'radar');
       this.ready = this.pool.query(`CREATE TABLE IF NOT EXISTS clicko_radar_history (
         scope text NOT NULL, region text NOT NULL, trend_id text NOT NULL,
         observed_at timestamptz NOT NULL, score smallint NOT NULL,
@@ -38,6 +40,7 @@ export class RadarHistoryStore {
         scope text NOT NULL, trend_id text NOT NULL, data jsonb NOT NULL,
         saved_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY (scope, trend_id)
       );`).then(() => undefined);
+      void this.ready.catch(()=>undefined);
     } else {
       const resolved = path.resolve(filename);
       for (const root of ['public', 'dist']) {

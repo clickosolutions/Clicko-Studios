@@ -1,5 +1,8 @@
 export type NavigationTab =
   | 'dashboard'
+  | 'inbox'
+  | 'radar'
+  | 'projects'
   | 'create-image'
   | 'create-video'
   | 'create-copy'
@@ -736,6 +739,7 @@ export interface AutomationFlow {
 
 export interface ConnectedAnalyticsPoint {
   date: string;
+  coverage?: { from: string; to: string };
   followers?: number | null;
   gained?: number | null;
   lost?: number | null;

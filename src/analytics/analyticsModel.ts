@@ -5,6 +5,7 @@ export type AnalyticsMetric = 'followers' | 'reach' | 'impressions' | 'engagemen
 
 export interface AnalyticsPoint {
   date: string;
+  coverage?: { from: string; to: string };
   followers: number | null;
   gained: number | null;
   lost: number | null;
@@ -175,6 +176,7 @@ export function buildConnectedDataset(accounts: ConnectedAccount[], _posts: Post
       bestTime: account.bestTime,
       points: account.analytics?.points.length ? account.analytics.points.map((point) => ({
         date: point.date,
+        coverage: point.coverage,
         followers: point.followers ?? null,
         gained: point.gained ?? null,
         lost: point.lost ?? null,

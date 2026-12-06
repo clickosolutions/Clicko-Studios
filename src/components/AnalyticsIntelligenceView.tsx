@@ -11,11 +11,12 @@ import { detectContentAnomalies } from '../analytics/analyticsIntelligence';
 import { AnalyticsTrendChart, analyticsFormatLabels, analyticsMetricLabels } from './AnalyticsPrimitives';
 import { ClickoLoader } from './ClickoLoader';
 import './AnalyticsWorkspace.css';
+const AnalyticsReports = React.lazy(() => import('./operations/AnalyticsReports').then(module => ({ default: module.AnalyticsReports })));
 
 type Report = ReturnType<typeof useAnalyticsReport>;
-type Section = 'overview' | 'content' | 'networks';
+type Section = 'overview' | 'content' | 'networks' | 'reports';
 type Ranking = 'reach' | 'engagementRate' | 'shares' | 'saves' | 'clicks' | 'views';
-const sectionNames: Record<Section, string> = { overview: 'Visão geral', content: 'Conteúdos', networks: 'Redes' };
+const sectionNames: Record<Section, string> = { overview: 'Visão geral', content: 'Conteúdos', networks: 'Redes', reports: 'Relatórios e Apresentações' };
 const formatDate = (value: string) => value ? new Date(`${value}T12:00:00`).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }).replace('.', '') : '—';
 
 function Delta({ current, previous, enabled }: { current: number | null; previous: number | null; enabled: boolean }) {
@@ -136,10 +137,12 @@ export const AnalyticsView: React.FC<{ onOpenStudio?: () => void; onNavigate?: (
     <header className="aw-header"><div><div className="aw-heading-line"><h1>Analytics</h1>{r.demoMode && <span className="aw-demo-label">Demonstração</span>}</div><p>Entenda os resultados. Encontre seu próximo passo.</p></div><div className="aw-header-actions">{r.demoMode ? <button className="aw-button" onClick={() => r.changeSource(false)}>Sair da demonstração</button> : <>{r.dataset && <button className="aw-button" disabled={r.refreshing} onClick={() => void r.refresh()}>{r.refreshing ? <ClickoLoader size="tiny" label="Atualizando Analytics" /> : <RefreshCw />}{r.refreshing ? 'Atualizando' : 'Atualizar'}</button>}<button className="aw-button" onClick={() => onNavigate?.('connected-accounts')}><Link2 />Conexões</button></>}</div></header>
     {!r.dataset ? <section className="aw-connect"><span className="aw-connect-icon"><BarChart3 /></span><span className="aw-eyebrow">Seus resultados, em perspectiva</span><h2>Uma visão clara de tudo<br />que o seu conteúdo alcança.</h2><p>Conecte suas redes para acompanhar desempenho, comparar períodos e descobrir quais conteúdos fazem a diferença.</p><div><button className="aw-button aw-primary" onClick={() => onNavigate?.('connected-accounts')}>Conectar uma conta<ArrowRight /></button></div><footer><span><Eye />Alcance e audiência</span><span><Activity />Interações</span><span><FileText />Conteúdo</span></footer></section> : <>
       <ReportFilters report={r} />
+      {!r.demoMode && <p className="aw-feedback">Seguidores são uma observação no momento da coleta. Totais acumulados do YouTube/X não representam desempenho do período. Agregados de outras redes só valem para o intervalo coletado e não são desenhados como série diária.</p>}
       <nav className="aw-tabs" aria-label="Áreas do Analytics">{(Object.keys(sectionNames) as Section[]).map(item => <button type="button" key={item} aria-current={section === item ? 'page' : undefined} onClick={() => setSection(item)}>{sectionNames[item]}</button>)}<span>{r.networks.length} {r.networks.length === 1 ? 'conta' : 'contas'}{synced && !r.demoMode ? ` · ${new Date(synced).toLocaleDateString('pt-BR')}` : ''}</span></nav>
       {focusedPublication && !focusedMetrics && <p role="status" className="aw-feedback">Ainda não há métricas específicas disponíveis para “{focusedPublication.title}”. Os dados aparecerão quando a rede social os disponibilizar para esta conta.</p>}
       {r.refreshError && <p role="alert" className="aw-feedback">{r.refreshError}<button className="aw-text-button" onClick={() => void r.refresh()}>Tentar novamente</button></p>}
       <div className="aw-section" key={section}>
+      {section === 'reports' && <React.Suspense fallback={<p role="status">Carregando relatórios…</p>}><AnalyticsReports key={activeWorkspace.id} report={r}/></React.Suspense>}
       {section === 'overview' && <>
         <Metrics report={r} metric={metric} onSelect={setMetric} />
         <section className="aw-panel aw-trend"><PanelTitle eyebrow="Evolução no período" title={analyticsMetricLabels[metric]}><div className="aw-chart-controls"><select value={metric} aria-label="Métrica do gráfico" onChange={event => setMetric(event.target.value as AnalyticsMetric)}>{[...new Set([metric, ...metrics])].map(item => <option key={item} value={item}>{analyticsMetricLabels[item]}</option>)}</select><select aria-label="Agrupar por" value={granularity} onChange={event => setGranularity(event.target.value as typeof granularity)}><option value="daily">Diário</option><option value="weekly">Semanal</option><option value="monthly">Mensal</option></select></div></PanelTitle><AnalyticsTrendChart showInsight={false} key={`${metric}-${r.start}-${r.end}-${r.network}-${r.account}-${r.demoMode}-${granularity}`} points={groupPoints(r.points, granularity)} previous={groupPoints(r.previous, granularity)} metric={metric} compare={r.compare} loading={r.refreshing} rangeLabel={dateRange} comparisonRangeLabel={rangeLabel(r.previous)} /></section>

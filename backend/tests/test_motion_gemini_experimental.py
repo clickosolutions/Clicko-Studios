@@ -102,6 +102,10 @@ def test_dev_flag_signed_claim_and_production_isolation(monkeypatch, tmp_path):
         monkeypatch.setattr(get_settings(), "clicko_motion_gemini_experimental", False)
         assert client.get(path, headers=auth).status_code == 404
         monkeypatch.setattr(get_settings(), "clicko_motion_gemini_experimental", True)
+        # This contract isolates the DEV gate, not a live production Redis.
+        # Production rate-limit availability/fail-closed behavior has its own tests.
+        from app.services.rate_limit import RateLimitResult, RedisRateLimiter
+        monkeypatch.setattr(RedisRateLimiter, "consume", lambda *_: RateLimitResult(True, 100, 99, 60))
         monkeypatch.setattr(get_settings(), "environment", "production")
         assert client.get(path, headers=auth).status_code == 404
 

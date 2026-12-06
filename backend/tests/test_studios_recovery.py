@@ -301,9 +301,10 @@ def test_readiness_checks_dependencies_and_entrypoints_share_media_routes(monkey
 
     def routes(value):
         return {
-            (route.path, tuple(sorted(route.methods or [])))
-            for route in value.routes
-            if route.path.startswith("/api/v1/studios/v1")
+            (path, tuple(sorted(method.upper() for method in operations
+                                if method.lower() in {"get", "post", "put", "patch", "delete", "head", "options"})))
+            for path, operations in value.openapi()["paths"].items()
+            if path.startswith("/api/v1/studios/v1")
         }
 
     assert routes(primary) <= routes(app)

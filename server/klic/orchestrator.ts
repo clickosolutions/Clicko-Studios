@@ -30,6 +30,9 @@ export function inferKlicIntent(message: string): KlicIntent {
 
 function destinationFor(message: string, source: NavigationTab): NavigationTab {
   const text = normalized(message);
+  if (/\b(tarefa|tarefas|kanban|entrega|entregas|projeto operacional)\b/.test(text)) return 'projects';
+  if (/\b(caixa de entrada|atendimento|mensagem direta|comentario)\b/.test(text)) return 'inbox';
+  if (/\b(radar|tendencia|concorrente|pesquisa de mercado)\b/.test(text)) return 'radar';
   if (/\b(video|reel|short|tiktok|roteiro)\b/.test(text)) return 'create-video';
   if (/\b(imagem|carrossel|arte|criativo visual)\b/.test(text)) return 'create-image';
   if (/\b(aprov)\b/.test(text)) return 'approvals';

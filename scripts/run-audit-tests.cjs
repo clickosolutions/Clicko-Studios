@@ -27,6 +27,7 @@ try {
   const status = run([require.resolve('typescript/bin/tsc'), ...sources, '--target', 'ES2022', '--module', 'commonjs', '--moduleResolution', 'node', '--jsx', 'react-jsx', '--esModuleInterop', '--skipLibCheck', '--outDir', output]);
   const concurrency = Number(process.env.CLICKO_TEST_CONCURRENCY);
   const testOptions = Number.isInteger(concurrency) && concurrency >= 1 && concurrency <= 32 ? [`--test-concurrency=${concurrency}`] : [];
+  if(process.env.CLICKO_TEST_COVERAGE==='true')testOptions.push('--experimental-test-coverage','--test-coverage-exclude=**/*.test.js','--test-coverage-exclude=**/node_modules/**');
   process.exitCode = status || run(['--test', ...testOptions, ...collect(output, '.test.js')], { ...process.env, NODE_ENV: 'test', NODE_PATH: path.join(project, 'node_modules') });
 } finally {
   // Delete only this run's verified temporary compilation directory.

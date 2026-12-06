@@ -1,0 +1,382 @@
+CLICKO — REESTRUTURAÇÃO ESTRATÉGICA E VALIDAÇÃO OPERACIONAL
+Data da conclusão técnica: 04/12/2026
+Repositório de trabalho: C:\Users\pedro\Downloads\Clicko\res
+Prévia local: http://localhost:3000/dashboard
+
+1. CONCLUSÃO E CRITÉRIO DE ACEITE
+
+A reorganização da navegação e a implementação interna das novas áreas foram
+entregues no código existente. Projetos e Tarefas, acompanhamentos do Radar,
+relatórios PDF e registros operacionais possuem implementação real, não apenas
+interfaces. Persistência local, validações e isolamento foram exercitados.
+
+Isso NÃO significa homologação integral de todos os serviços externos ou de uma
+implantação em produção. Caixa de Entrada depende das permissões efetivamente
+concedidas pela rede. A tentativa real de leitura de comentários do YouTube
+retornou HTTP 403; a checagem foi corrigida para exigir youtube.force-ssl antes
+de habilitar a ação. Mensagens diretas e envio de respostas não são anunciados
+como disponíveis. A leitura da KLIC depende da configuração e admissão financeira
+já existentes e não foi submetida a uma nova inferência nesta validação.
+
+Nenhum push, deploy, migração destrutiva, publicação social ou geração audiovisual
+foi executado. Os controles comerciais, provedores, credenciais e permissões não
+foram ampliados para contornar bloqueios.
+
+2. AUDITORIA E REAPROVEITAMENTO
+
+Foram examinados App, sidebar, Spotlight, contratos NavigationTab, controle de
+acesso, governança, OperationsContext, endpoints e repositório de integrações,
+roteador/orquestrador/adaptadores da KLIC, Radar existente e modelo de Analytics.
+
+Antes da alteração, Estratégia e criação de texto possuíam acessos independentes;
+o Radar era uma experiência inserida na KLIC; não havia serviço persistente próprio
+para projetos operacionais, tarefas e triagem de interações. Analytics já possuía
+dados, filtros, comparação e leitura da KLIC, mas não esta apresentação PDF.
+
+Reutilizados sem substituição:
+- Autenticação, conta Pessoal/Corporativa, workspaces, licenças e escopos atuais.
+- OperationsContext e seus clientes, campanhas, publicações e arquivos existentes.
+- Serviços e componentes de KLIC, estratégia, copy, Radar e Analytics.
+- Conexões OAuth, criptografia de tokens, refresh e transporte HTTP social.
+- AtomicJsonStore e pg já presentes, com implementação operacional própria.
+- Tipografia nativa, temas, ícones Lucide, paleta e componentes da Clicko.
+
+As alterações locais não commitadas anteriores foram preservadas. A árvore
+continha ajustes sociais, de produção e de ambiente que não são atribuídos
+integralmente a esta implementação. Não houve reset, checkout destrutivo ou merge.
+
+3. NAVEGAÇÃO ANTERIOR E NOVA ORGANIZAÇÃO
+
+Anterior: Dashboard; criação de texto; Imagem/Vídeo/Studios; Klic; Biblioteca;
+Calendário; Conexões; Clientes; Aprovações; Automações; Estratégia; Analytics;
+Equipe; Configurações, sujeitos às permissões e ao contexto existente.
+
+Agora — navegação principal:
+  Dashboard                 /dashboard
+  KLIC AI                   /klic
+  Studios                   rotas /studios/* preservadas
+  Biblioteca                /library
+  Calendário                /calendar
+  Caixa de Entrada          /inbox
+  Radar                     /radar
+  Analytics                 /analytics
+  Contas Conectadas         /connected-accounts
+  Configurações             /settings
+
+Gestão Corporativa:
+  Clientes                  /clients
+  Projetos e Tarefas        /projects
+  Aprovações                /approvals
+  Automações                /automations
+  Equipe                    /team
+
+Na KLIC, a navegação interna reúne Conversa, Estratégia e Campanhas e Textos e
+Copy. /strategy e /create continuam sendo rotas reais e usam os componentes
+anteriores. Um perfil com acesso apenas à estratégia/copy não perde o acesso
+porque o grupo KLIC escolhe um destino permitido. Logs e Histórico permanecem
+em Configurações. Assinatura e consumo continuam acessíveis.
+
+No Studios, somente foi acrescentado um atalho de cabeçalho para Textos e
+roteiros, com a proteção de navegação de rascunhos já existente. Não houve
+alteração de geração, edição, renderização, modelos, créditos ou projetos de mídia.
+
+4. PROJETOS E TAREFAS
+
+Código implementado e fluxo local exercitado:
+- Criação e edição de projetos com cliente autorizado ou escopo do workspace.
+- Descrição, prazo, status ativo/concluído/arquivado e recuperação por filtro.
+- Tarefas com descrição, responsável ativo, prazo, prioridade e etapa.
+- Kanban com alteração de etapa e alternativa em lista/formulário para teclado
+  e dispositivos em que arrastar não seja conveniente.
+- Comentários persistidos, contagem e apresentação do responsável/prazo.
+- Anexos como referências a recursos existentes na Biblioteca, sem criar um
+  segundo armazenamento ou mover arquivos dos Studios.
+- Vínculos contextuais com Calendário, Aprovações, Biblioteca e Automações;
+  atalhos para Cliente, Equipe e consulta à KLIC.
+- Controle de revisão: uma gravação desatualizada retorna 409, não sobrescreve
+  silenciosamente a alteração de outro usuário.
+- Restrições de perfil, módulo, licença, cliente, projeto e atribuição.
+
+Os vínculos são contexto e navegação; criar uma tarefa não agenda uma publicação,
+aprova conteúdo ou dispara uma automação. Nenhuma dessas ações críticas é simulada.
+
+Validação no navegador: projeto e tarefa explicitamente marcados TESTE CONTROLADO,
+atribuição, prioridade Alta, etapa Em revisão, prazo 05/12/2026, comentário e
+persistência após recarga. O projeto de teste foi ARQUIVADO, não apagado; pode ser
+encontrado no filtro Incluir arquivados. Nenhum projeto pré-existente foi alterado.
+O arraste físico entre colunas não foi homologado por gesto automatizado; a mesma
+mudança de estado foi validada pelo formulário e pelos testes HTTP.
+
+5. CAIXA DE ENTRADA
+
+Implementado:
+- Modelo persistente de conversas e mensagens, classificação geral/comercial/
+  suporte/feedback, status aberto/pendente/resolvido e distribuição por responsável.
+- Escopo por workspace, cliente e conta social, com paginação e ingestão idempotente.
+- Reingestão não apaga a triagem já realizada.
+- Adaptador de leitura YouTube commentThreads.list, host oficial fixo, token no
+  cabeçalho, texto simples e cursor validado. As respostas embutidas podem ser
+  parciais; isso é declarado na interface.
+- Sugestão da KLIC para revisão/copiar, sem envio automático, usando o cliente
+  existente e tratando mensagens externas como conteúdo não confiável.
+- Limite de sincronização por usuário/workspace e estados vazios/erro explícitos.
+
+Validação externa real:
+Uma sincronização manual da conta YouTube disponível foi tentada. O provedor
+retornou 403 e nenhuma conversa foi inventada ou importada como sucesso. A primeira
+checagem aceitava youtube.readonly; a documentação oficial confirma force-ssl
+para o transporte OAuth utilizado. A capacidade foi corrigida e a conta atual
+agora aparece com leitura indisponível e explicação do consentimento necessário.
+O teste de regressão garante que readonly não dispara uma chamada ao provedor.
+
+Limites honestos:
+- YouTube: código implementado; consentimento insuficiente na conta atual;
+  ponta a ponta com comentários reais ainda pendente.
+- Instagram/Facebook: dependem de adaptadores de mensagens/comentários específicos,
+  permissões de páginas/negócio e aprovação do aplicativo conforme o produto.
+- TikTok: acesso de mensagens empresariais tem elegibilidade e aprovação próprias.
+- LinkedIn: APIs de Community Management e permissões específicas; conexão OAuth
+  ou Analytics não significa acesso a uma caixa de mensagens pessoais.
+- Threads, Pinterest e X: não foi inventado um transporte por existir uma conexão;
+  cada capacidade depende da API aprovada, permissões, limites e contrato vigente.
+- DMs e envio de respostas: não implementados/homologados nesta etapa; sem botão
+  que finja enviar. Abrir a plataforma de origem e copiar texto são ações reais.
+
+Não foram alterados escopos solicitados pelo OAuth, tokens, aplicativos, faturamento
+ou credenciais. A aprovação do titular para ampliar acesso não pode ser substituída
+por um ajuste local de interface.
+
+6. RADAR DE INTELIGÊNCIA
+
+O componente e as fontes de pesquisa anteriores foram reaproveitados em módulo
+próprio. A página mantém tendências, filtros, ordenação, regiões, fontes e ações
+contextuais da KLIC. Foram observadas descobertas reais das fontes existentes.
+
+Novo: acompanhamentos persistidos por usuário/cliente para palavra-chave ou
+referência de concorrente, com termo, região e URL HTTPS validada. Selecioná-los
+filtra a pesquisa existente. Há remoção com revisão e confirmação na interface.
+
+Não é um robô de varredura de concorrentes, uma coleta privada, um agendador
+autônomo ou uma nova API de métricas competitivas. A interface deixa essa distinção
+explícita. Acompanhar um concorrente não concede acesso aos dados dele.
+
+7. RELATÓRIOS E APRESENTAÇÕES NO ANALYTICS
+
+Implementado e exportado pelo navegador:
+- Apresentação integrada aos filtros existentes de cliente, período, rede e conta.
+- Título, introdução, notas, indicadores, comparação disponível, evolução e
+  conteúdos do período; exportação PDF real no próprio navegador.
+- Nova dependência pdf-lib 1.17.1, carregada sob demanda. Nenhum serviço externo
+  recebe a apresentação para renderizá-la; fontes padrão do PDF, sem fontes remotas.
+- Ausência de métrica é indisponibilidade, não zero inventado.
+- Alcance acumulado é identificado como observações, não pessoas únicas presumidas.
+- Conteúdos de campanha exigem atribuição explícita. Totais da conta e séries
+  diárias não são falsamente atribuídos à campanha.
+- A leitura já existente da KLIC pode ser solicitada manualmente e incluída após
+  revisão. Não foi realizada uma inferência para homologação nesta etapa.
+- Leitura geral da conta NÃO é incluída como análise de uma campanha específica.
+  A análise própria de campanha fica pendente de integração com dados atribuídos.
+- Demonstração, quando escolhida no Analytics existente, é marcada no PDF como
+  demonstração. O modo normal não injeta dados de exemplo.
+
+Validação PDF: fixture OFFLINE declarada, duas páginas renderizadas e inspecionadas;
+exportação real do recorte disponível no Analytics, uma página inspecionada.
+O recorte real possui poucos dados; o documento indica lacunas, sem fabricá-las.
+Testes também cobrem paginação com texto longo, caracteres e ausência de OpenAction.
+Não é uma implementação de PPTX ou editor de apresentações por slides.
+
+8. KLIC TRANSVERSAL E RASTREABILIDADE
+
+Os contratos e adaptadores existentes agora reconhecem Projetos e Tarefas, Caixa
+de Entrada e Radar. O backend consulta registros autorizados do serviço, em vez de
+aceitar dados arbitrários do browser como prova de acesso. Contextos negados ou
+indisponíveis permanecem explícitos.
+
+O orquestrador encaminha intenções operacionais aos módulos adequados. Os agentes,
+modelos, transporte Gemini, admissão financeira e confirmações existentes foram
+preservados. Não foi criada uma nova execução irrestrita de comandos.
+
+Eventos operacionais mínimos, sem tokens ou mensagens completas, aparecem em Logs
+e Histórico dentro de Configurações. Foram conferidos cinco eventos reais de
+criação/edição/arquivamento do teste controlado. O serviço filtra o escopo visível.
+
+9. PERSISTÊNCIA, SEGURANÇA E INFRAESTRUTURA
+
+Local: arquivo operations.json no diretório privado já usado pela instância;
+AtomicJsonStore, operações atômicas, validação estrutural profunda e revisão por
+registro. Caminhos públicos/dist são rejeitados. Nada é semeado como projeto real.
+
+Produção: PostgresOperationsRepository com pg existente, tabela clicko_operations,
+JSONB por workspace, transação, SELECT FOR UPDATE, rollback, consultas parametrizadas,
+verificação de identidade do workspace e limite de tamanho. A tabela é criada
+idempotentemente pelo adaptador; schema.sql documenta o DDL para provisionamento.
+Não foi executada uma migração de produção nem homologado um Postgres real.
+
+Configuração: CLICKO_OPERATIONS_DATABASE_URL; como alternativa, SOCIAL_DATABASE_URL.
+Em produção, ausência de banco falha de forma fechada: não usa disco efêmero como
+se fosse persistência confiável. O ambiente atual usa JSON local de instância única.
+Não há migração automática dos dados antigos dos demais módulos para este serviço.
+
+APIs novas: /api/operations/projects, /projects/:id, /projects/:id/tasks,
+/tasks/:id, /inbox, /inbox/sync, /inbox/:id, /radar/monitors,
+/radar/monitors/:id e /events, nos métodos declarados pelo roteador.
+
+Proteções: autenticação e governança existentes, licença/plano/capacidade,
+isolamento por workspace/cliente/projeto/conta, checagem de origem em escrita,
+validação de enums/datas/comprimentos, 409 em conflitos e respostas de erro públicas.
+Tokens são lidos exclusivamente pelo servidor; nenhum segredo é devolvido pela
+API de operações. Links de anexos são referências validadas, não comandos externos.
+
+Acesso direto da prévia continua limitado ao ambiente local de desenvolvimento.
+Não foi removida a autenticação de produção. A instância de validação mantém IA
+paga, scheduler social e autostart dos Studios desativados.
+
+10. ARQUIVOS DA IMPLEMENTAÇÃO
+
+Novos:
+  src/navigation/modules.ts e modules.test.ts
+  src/operations/contracts.ts e api.ts
+  src/components/operations/KlicWorkspaceNavigation.tsx
+  src/components/operations/ProjectsView.tsx
+  src/components/operations/InboxView.tsx
+  src/components/operations/RadarView.tsx
+  src/components/operations/AnalyticsReports.tsx
+  src/components/operations/OperationDialog.tsx e operations.css
+  src/analytics/presentation.ts, presentationPdf.ts e presentation.test.ts
+  server/operations/repository.ts, service.ts, router.ts e schema.sql
+  server/operations/service.test.ts e router.test.ts
+  server/integrations/inbox.ts e inbox.test.ts
+  scripts/verify-operations.cjs e operations-report-fixture.ts
+  docs/REESTRUTURACAO_OPERACIONAL_2026-12-04.txt
+
+Integrações pontuais em arquivos existentes:
+  src/App.tsx, types.ts, security/accessControl.ts
+  src/components/Sidebar.tsx e SpotlightModal.tsx
+  src/context/GovernanceContext.tsx
+  src/components/KlicRadarSection.tsx
+  src/components/AnalyticsIntelligenceView.tsx e AuditLogsView.tsx
+  src/klic/contracts.ts
+  server.ts, server/governance.ts e server/integrations.ts
+  server/klic/adapters.ts, context.ts e orchestrator.ts
+  src/studios/StudiosWorkspace.tsx (somente atalho Textos e roteiros)
+  package.json e package-lock.json (pdf-lib)
+
+Outros arquivos que já estavam sujos no início não foram descartados nem considerados
+integralmente trabalho desta etapa. Diretórios privados/de referência não foram
+adicionados ao Git. Nenhum arquivo de credencial integra este relatório.
+
+11. VALIDAÇÕES E CORREÇÕES DE REGRESSÃO
+
+Automatizados: node scripts/verify-operations.cjs.
+O script descobre testes TS/TSX em src e server fora dos diretórios studios,
+compila-os em temporário isolado, executa com NODE_ENV=test e remove o temporário
+verificado. São testes unitários, de serviço e HTTP; não equivalem a centenas de
+sessões reais de redes sociais. Resultado final está registrado no log de artefatos.
+
+Cobertura relevante: rotas legadas, permissões pessoais/corporativas, escopos,
+projetos/tarefas, responsáveis, datas inválidas, conflitos, rollback, persistência
+após reabertura, ingestão idempotente, cursores, origens estrangeiras, auditoria,
+estado persistido malformado, métricas/campanhas, PDF e regressões existentes.
+Resultado final: 280 testes, 280 aprovados, 0 reprovados, 0 ignorados/cancelados.
+Log: C:\Users\pedro\Documents\Codex\2026-08-15\fa-a-git-pull-no-projeto\artifacts\strategic-operations-tests.log
+
+Verificações adicionais: npm run lint (TypeScript --noEmit), npm run build
+(Vite + bundles do servidor), git diff --check. Todos concluíram com código 0.
+O build final transformou 2.341 módulos e gerou os bundles sem erro. Log:
+C:\Users\pedro\Documents\Codex\2026-08-15\fa-a-git-pull-no-projeto\artifacts\strategic-operations-build.log
+A compilação inclui os módulos
+existentes, mas não executa geração ou testes mutantes dos Studios.
+
+Conferência manual no navegador:
+- Navegação nova e acesso à Estratégia existente pela KLIC.
+- CRUD não destrutivo de projeto/tarefa, atribuição, prioridade, prazo, comentário,
+  recarga, lista, Kanban, arquivamento e filtro de recuperação.
+- Radar com dados das fontes existentes e campo de pesquisa corrigido.
+- Caixa de Entrada com estado vazio real e tentativa externa recusada corretamente.
+- Relatórios, personalização e download PDF real pelo controle da interface.
+- Recorte de campanha sem atribuição exibiu lacunas e desabilitou a interpretação
+  geral; exportação final foi repetida e sua página foi novamente inspecionada.
+- Tema claro e escuro; tema escuro original restaurado após o teste.
+- Larguras CSS efetivamente medidas: 373, 768 e 1440 px, sem overflow horizontal
+  global; viewport temporário restaurado. Colunas podem ter rolagem interna.
+- Logs e Histórico com eventos operacionais reais.
+- Console inspecionado sem erros capturados ao final da rodada visual.
+
+Verificação ponta a ponta — história e evidências:
+História: navegação -> formulário -> /api/operations -> serviço autorizado ->
+arquivo privado -> recarga da página, mais Analytics -> documento PDF local.
+Interface: projeto/tarefa, prazo, comentário e evento renderizados após recarga.
+Cliente/API: testes HTTP reais de POST/PATCH/GET e recusa de origem estrangeira.
+Dados/resposta: consulta final informou 1 projeto, 1 tarefa, projeto de teste
+arquivado e storage json-single-server; validação de reabertura também aprovada.
+Servidor: "Clicko Studio Server running on http://127.0.0.1:3000"; arquivo stderr
+sem erro no encerramento desta rodada. IA paga e publicação automática desativadas.
+Limite externo: a cadeia de Inbox parou na autorização do provedor (HTTP 403).
+Não houve uma resposta vazia de sucesso usada para mascarar esse bloqueio.
+
+Problemas corrigidos durante a revisão:
+1) Regras de formulário afetavam o layout do Radar reutilizado: CSS foi isolado.
+2) Resultado assíncrono podia ser aplicado após troca de conta/seleção: guardas
+   de geração, montagem e conexão foram acrescentadas.
+3) Exportação assíncrona podia concluir após mudança de contexto: guarda de versão.
+4) Validação persistente era superficial: validações de entidades e relações ampliadas.
+5) Leitura YouTube anunciada com readonly: exigência force-ssl e teste pré-transporte.
+6) Análise geral podia parecer análise de campanha: exclusão no relatório de campanha.
+7) Seleção antiga de campanha podia sobreviver a troca de cliente: derivação pelo
+   conjunto de campanhas do escopo atual.
+8) Espaçamento inicial do PDF e foco inicial de modais ajustados após revisão visual.
+
+12. PENDÊNCIAS E HOMOLOGAÇÃO EXTERNA
+
+Código implementado não é sinônimo de autorização, serviço disponível ou E2E:
+
+Área                         Código/configuração        E2E observado
+Navegação/consolidação        integrado                  local aprovado
+Projetos e Tarefas            persistência local ativa   local aprovado; gesto drag pendente
+Radar e acompanhamentos      fontes reutilizadas        leitura local aprovada; CRUD em HTTP
+PDF Analytics                pdf-lib local              exportação/inspeção aprovadas
+YouTube Inbox OAuth          adaptador pronto           bloqueado por consentimento; 403
+DMs/respostas externas       indisponível explícito     não homologado
+Outras redes no Inbox        dependências declaradas    não implementado/homologado
+KLIC contextual              adaptadores integrados     testes locais; sem inferência nova
+Postgres em produção         adaptador e DDL             sem banco real homologado
+Campanha: leitura própria IA  não atribuída artificialmente  integração futura
+
+Para concluir YouTube real: o titular deve revisar o escopo youtube.force-ssl e
+aprovar o consentimento no provedor; validar novamente uma página de comentários,
+paginação e persistência. A aplicação não solicita tal ampliação silenciosamente.
+Outras redes requerem implementação específica e homologação com contas autorizadas.
+
+Para produção: provisionar/verificar Postgres, testar concorrência entre instâncias,
+backup/restore, sessão autenticada e TLS real; revisar limites e retenção. Isso é
+trabalho de infraestrutura/homologação, não prova oferecida pelo build local.
+
+13. REFERÊNCIAS OFICIAIS CONSULTADAS
+
+YouTube commentThreads.list (escopo OAuth e paginação):
+https://developers.google.com/youtube/data/reference/rest/v3/commentThreads/list
+YouTube comments.insert (envio não implementado nesta etapa):
+https://developers.google.com/youtube/data/reference/rest/v3/comments/insert
+Meta, referência de mensagens:
+https://developers.facebook.com/docs/graph-api/reference/v27.0/message
+Instagram Messaging, alterações do produto:
+https://developers.facebook.com/documentation/business-messaging/instagram-messaging/changelog
+TikTok Business Messaging:
+https://business-api.tiktok.com/portal/docs/send-a-message-to-a-conversation/v1.3
+LinkedIn Community Management, comentários:
+https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/comments-api?view=li-lms-2026-11
+X Direct Messages:
+https://docs.x.com/x-api/direct-messages/lookup/introduction
+Pinterest API:
+https://developers.pinterest.com/docs/api/v5/introduction/
+pdf-lib:
+https://pdf-lib.js.org/docs/api/classes/pdfdocument
+https://pdf-lib.js.org/docs/api/classes/pdffont
+
+14. ESTADO FINAL
+
+Etapa interna entregue, integrada e verificável, com os limites externos expostos.
+Não se declara a Caixa de Entrada de todas as redes operacional nem produção
+homologada. Não houve alteração de modelo, credencial, cobrança, publicação,
+renderização de vídeo ou estrutura de mídia para obter um resultado artificial.
+Prévia mantida em localhost:3000/dashboard, sem push ou deploy nesta etapa.

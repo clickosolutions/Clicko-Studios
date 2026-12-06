@@ -23,6 +23,9 @@ import { useTheme } from './context/ThemeContext';
 import { useVisualViewport } from './hooks/useVisualViewport';
 import { setKlicActiveModule } from './klic/pageContext';
 import { defaultStudioTool, isStudioModule, studioNavigationAllowed, studioToolForPath, type StudioTool } from './studios/studioNavigation';
+import { navigationPaths } from './navigation/modules';
+import { providedQualityScore } from './utils/optionalScore';
+import { KlicWorkspaceNavigation } from './components/operations/KlicWorkspaceNavigation';
 import type { ApprovalStage } from './types';
 
 import {
@@ -47,25 +50,11 @@ const SubscriptionView = React.lazy(() => import('./components/SubscriptionView'
 const FloatingAIAssistant = React.lazy(() => import('./components/FloatingAIAssistant').then(module => ({ default: module.FloatingAIAssistant })));
 const KlicOperationalBridge = React.lazy(() => import('./klic/KlicOperationalBridge').then(module => ({ default: module.KlicOperationalBridge })));
 const StudiosWorkspace = React.lazy(() => import('./studios/StudiosWorkspace').then(module => ({ default: module.StudiosWorkspace })));
+const InboxView = React.lazy(() => import('./components/operations/InboxView').then(module => ({ default: module.InboxView })));
+const RadarView = React.lazy(() => import('./components/operations/RadarView').then(module => ({ default: module.RadarView })));
+const ProjectsView = React.lazy(() => import('./components/operations/ProjectsView').then(module => ({ default: module.ProjectsView })));
 
-const TAB_PATHS: Record<NavigationTab, string> = {
-  dashboard: '/dashboard',
-  'create-image': '/studios/image/generate',
-  'create-video': '/studios/video/create',
-  'create-copy': '/create',
-  'ai-chat': '/klic',
-  'connected-accounts': '/connected-accounts',
-  workspace: '/clients',
-  strategy: '/strategy',
-  library: '/library',
-  calendar: '/calendar',
-  analytics: '/analytics',
-  automations: '/automations',
-  approvals: '/approvals',
-  team: '/team',
-  subscription: '/subscription',
-  settings: '/settings',
-};
+const TAB_PATHS = navigationPaths;
 
 const PATH_TABS = Object.fromEntries(
   Object.entries(TAB_PATHS).map(([tab, path]) => [path, tab as NavigationTab]),
@@ -144,10 +133,10 @@ export default function App() {
   }, [governanceLoading, currentUser, canAccess, navigateStudio]);
 
   React.useEffect(() => {
-    if (!showSplash) return;
-    const timer = window.setTimeout(() => setShowSplash(false), 780);
-    return () => window.clearTimeout(timer);
-  }, [showSplash]);
+    if (!showSplash || auth.loading || governanceLoading) return;
+    const frame = window.requestAnimationFrame(() => setShowSplash(false));
+    return () => window.cancelAnimationFrame(frame);
+  }, [showSplash, auth.loading, governanceLoading]);
 
   React.useEffect(() => {
     if (auth.authenticated && ['/login', '/signup', '/forgot-password', '/reset-password', '/verify-email'].includes(window.location.pathname.replace(/\/+$/, '') || '/')) {
@@ -174,7 +163,7 @@ export default function App() {
       status: currentUser?.role === 'collaborator' && ['scheduled', 'published'].includes(p.status || 'scheduled') ? 'pending_approval' : (p.status || 'scheduled'),
       author: p.author || currentUser?.name || 'Usuário',
       createdAt: new Date().toISOString(),
-      aiScore: p.aiScore || 90,
+      aiScore: providedQualityScore(p.aiScore),
       clientId: p.clientId,
       campaignId: p.campaignId,
       strategyId: p.strategyId,
@@ -281,6 +270,7 @@ export default function App() {
 
           {hasAccessToCurrentTab && currentTab === 'workspace' && <WorkspaceView onNavigate={navigate} />}
 
+          {hasAccessToCurrentTab && ['ai-chat', 'strategy', 'create-copy'].includes(currentTab) && <KlicWorkspaceNavigation current={currentTab} onNavigate={navigate} />}
           {hasAccessToCurrentTab && currentTab === 'strategy' && <StrategyView onOpenStudio={() => navigate('create-image')} />}
 
           {hasAccessToCurrentTab && currentTab === 'library' && <LibraryView onOpenStudio={() => navigate('create-image')} />}
@@ -292,6 +282,9 @@ export default function App() {
           {hasAccessToCurrentTab && currentTab === 'ai-chat' && <AIChatView onNavigate={navigate} />}
 
           {hasAccessToCurrentTab && currentTab === 'connected-accounts' && <ConnectedAccountsView />}
+          {hasAccessToCurrentTab && currentTab === 'inbox' && <InboxView onNavigate={navigate} />}
+          {hasAccessToCurrentTab && currentTab === 'radar' && <RadarView onNavigate={navigate} />}
+          {hasAccessToCurrentTab && currentTab === 'projects' && <ProjectsView onNavigate={navigate} />}
 
           {hasAccessToCurrentTab && currentTab === 'calendar' && (
             <EditorialCalendarView

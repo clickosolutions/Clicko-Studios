@@ -730,3 +730,4 @@ html[data-theme="light"] .clicko-settings-theme-switcher button[aria-checked="tr
     grid-template-columns: 1fr;
   }
 }
+.clicko-settings-local-note { margin:0 0 16px; font-size:12px; line-height:1.6; color:var(--clicko-text-secondary,#9b9b9b); }

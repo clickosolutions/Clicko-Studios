@@ -10,6 +10,10 @@ import './SpotlightModal.css';
 type CommandItem = SearchResultItem & { keywords: string; onSelect?: () => void; record?: { id: string; workspaceId: string; clientId?: string }; recordKind?: 'client' | 'content' };
 
 const navigationItems: Array<Omit<CommandItem, 'id'>> = [
+  { title: 'KLIC AI · Estratégia e Campanhas', subtitle: 'Planejar objetivos, público e campanhas', type: 'action', tabToNavigate: 'strategy', keywords: 'estratégia campanhas funil público plano' },
+  { title: 'Caixa de Entrada', subtitle: 'Interações reais e triagem de atendimentos', type: 'action', tabToNavigate: 'inbox', keywords: 'mensagens comentários atendimento oportunidades' },
+  { title: 'Radar', subtitle: 'Tendências, fontes e referências de mercado', type: 'action', tabToNavigate: 'radar', keywords: 'tendências pesquisa concorrentes palavras-chave' },
+  { title: 'Projetos e Tarefas', subtitle: 'Entregas, responsáveis e prazos por cliente', type: 'action', tabToNavigate: 'projects', keywords: 'projeto tarefa kanban prazo entrega responsável' },
   { title: 'Studios · Imagem', subtitle: 'Gerar e editar imagens no ambiente unificado', type: 'action', tabToNavigate: 'create-image', keywords: 'studios imagem foto criar editar composição carrossel' },
   { title: 'Studios · Vídeo', subtitle: 'Vídeo, timeline, motion design e anúncios', type: 'action', tabToNavigate: 'create-video', keywords: 'studios vídeo video editor motion anúncio audiovisual' },
   { title: 'Criar conteúdo', subtitle: 'Abrir o estúdio de criação textual', type: 'action', tabToNavigate: 'create-copy', keywords: 'novo post copy carrossel roteiro' },

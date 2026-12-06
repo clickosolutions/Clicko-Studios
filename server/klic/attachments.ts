@@ -1,8 +1,5 @@
 import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
-import { PDFParse } from 'pdf-parse';
-import ExcelJS from 'exceljs';
-import mammoth from 'mammoth';
 import { unzipSync } from 'fflate';
 import { ATTACHMENT_LIMITS, validateFile, type ChatFile } from '../../src/klic/conversation';
 
@@ -46,8 +43,9 @@ export async function prepareFiles(input: unknown): Promise<ChatFile[]> {
     let text: string | undefined;
     if (['xlsx','docx'].includes(extension)) checkZip(bytes);
     if (extension === 'txt') text = utf8(bytes);
-    if (extension === 'docx') text = (await mammoth.extractRawText({ buffer: bytes })).value;
+    if (extension === 'docx') { const {default:mammoth}=await import('mammoth'); text = (await mammoth.extractRawText({ buffer: bytes })).value; }
     if (extension === 'pdf') {
+      const {PDFParse}=await import('pdf-parse');
       const parser = new PDFParse({ data: new Uint8Array(bytes) });
       try {
         const info = await parser.getInfo();
@@ -58,6 +56,7 @@ export async function prepareFiles(input: unknown): Promise<ChatFile[]> {
       } finally { await parser.destroy(); }
     }
     if (extension === 'xlsx' || extension === 'csv') {
+      const {default:ExcelJS}=await import('exceljs');
       const book = new ExcelJS.Workbook();
       if (extension === 'xlsx') await book.xlsx.load(bytes as any);
       else {

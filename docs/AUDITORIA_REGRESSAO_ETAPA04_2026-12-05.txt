@@ -1,0 +1,405 @@
+CLΙCKO STUDIOS — PROMPT 04 / AUDITORIA DE INTEGRIDADE E REGRESSÃO
+Data: 05/12/2026 — America/Sao_Paulo
+Repositório auditado: C:\Users\pedro\Downloads\Clicko\res
+Prévia principal preservada: http://localhost:3000/dashboard
+
+1. RESULTADO EXECUTIVO
+
+O pedido de restaurar o menu foi concluído antes da auditoria. A prévia estava
+no perfil Pessoal; a seleção autorizada foi restabelecida para Corporativo.
+Não foi necessário editar o menu ou conceder permissões novas.
+
+O Prompt 04 foi executado com correções e evidências locais, mas NÃO está
+integralmente aprovado. A Clicko NÃO está homologada para produção.
+
+Último resultado por identificador de teste, sem somar retestes duplicados:
+- Node/TypeScript: 428 aprovados, 0 reprovados.
+- Scripts de privacidade/configuração: 9 aprovados, 0 reprovados.
+- Python: 1.610 casos distintos; 1.433 aprovados, 162 reprovados, 15 ignorados
+  pelos critérios já existentes das suítes. Nenhum erro de preparação permanece
+  no último resultado consolidado; isso NÃO significa ausência de falhas.
+- Total automatizado consolidado: 2.047 casos; 1.870 aprovados, 162 reprovados,
+  15 não executados. Os resultados misturam testes unitários, contratos com
+  transportes simulados e integrações locais reais, conforme a seção 3.
+
+As 162 reprovações são CASOS DE TESTE, não 162 vulnerabilidades ou causas únicas.
+Não foram apagados/desabilitados testes para produzir aprovação.
+
+2. MENU — CONCLUÍDO E PRESERVADO
+
+Na prévia principal foram confirmados: Dashboard, KLIC AI, Studios, Biblioteca,
+Calendário, Caixa de Entrada, Radar, Analytics, Contas Conectadas, Clientes,
+Projetos e Tarefas, Aprovações, Automações, Equipe e Configurações.
+Destinos de Textos e Copy, Estratégia e Campanhas e Assinatura também continuam
+no registro de navegação existente; não foram criadas novas opções de menu.
+
+Sidebar.tsx, navigation/modules.ts, types.ts, security/accessControl.ts e
+SpotlightModal.tsx mantiveram os cinco SHA-256 registrados no início desta etapa.
+O teste de regressão em modules.test.ts agora protege os destinos corporativos,
+seus rótulos e permissões. A distinção Pessoal/Corporativo foi preservada.
+Os testes de perfil ocorreram em outra origem; a prévia principal terminou
+no Dashboard Corporativo. Não mudar novamente estas opções sem pedido explícito.
+
+3. MÉTODO, AMBIENTES E LIMITES DA EVIDÊNCIA
+
+Foram inspecionados relatórios anteriores, alterações locais, fontes, rotas e
+testes. O worktree já continha trabalho extenso anterior: não foi limpo,
+sobrescrito, commitado, enviado ao GitHub ou implantado.
+
+Ambientes de navegador isolados: 127.0.0.1:3114 e depois 3115; FastAPI 8314/8315.
+Arquivos de governança, operações, conversas, banco SQLite e uploads próprios
+ficaram em .codex-runtime/qa04-hpwGj2 e .codex-runtime/qa04-5lBdrN.
+Não foram utilizados os registros reais do localhost:3000 para mutações de teste.
+O acesso de desenvolvimento nesses ambientes de QA NÃO comprova login real de
+produção. Testes HTTP de autenticação usam sessões/credenciais de fixture.
+
+Evidência REAL LOCAL:
+- Express/FastAPI e persistência em disco/SQLite, não servidores de resposta falsa.
+- Criação de projeto e tarefa pela interface, responsável, atualização de etapa
+  e comentário, seguida de recarga.
+- Biblioteca: criação de pasta, recarga, reinício dos serviços, busca, upload,
+  edição de título/legenda, movimentação de arquivo e download.
+- SHA-256 do upload e do download idêntico:
+  1518DCF18BA7479A0321FB8B2659F70A351FCA481271383FEF3D1BBF9B8027F3.
+- Arquivo de texto disfarçado de PNG rejeitado por divergência do conteúdo.
+- Arquivos corporativos ausentes no ambiente Pessoal e recuperados ao retornar
+  ao Corporativo da origem de QA.
+- Codificação, decodificação, inspeção de quadros e análise de áudio com FFmpeg
+  e ffprobe reais. O encoder disponível foi libopenh264; não se presumiu libx264.
+- Concorrência, conflito de revisão, gravação bloqueada e reabertura de stores.
+- O Radar realizou leitura pública e exibiu sinais das fontes disponíveis.
+  Não foram verificadas todas as fontes/regiões/contas externas de ponta a ponta.
+
+Evidência DE CONTRATO/UNITÁRIA, não homologação de provedor:
+- Muitos testes usam respostas declaradas de Gemini, outros provedores, Stripe,
+  e-mail, Redis ou renderizadores substituídos por fixtures.
+- Os testes de erro/quota/idempotência validam o tratamento local das respostas;
+  não comprovam disponibilidade, preço, quota comercial ou saída de modelo real.
+- Um teste do bloqueio DEV em produção isola o rate limiter com resultado de
+  fixture; o Redis real não estava disponível para essa homologação.
+
+NÃO EXECUTADO COMO OPERAÇÃO EXTERNA REAL:
+inferência paga, geração externa nova, voz real de provedor, OAuth/consentimento,
+publicação, envio de mensagem/convite, cobrança, compra, deploy ou mudança externa.
+O plugin de auditoria bloqueou conexões de testes a redes externas e a serviços
+locais existentes, permitindo somente portas efêmeras de loopback. Não transforma
+bloqueios em respostas de sucesso. Esse bloqueio é do processo pytest, não uma
+garantia de isolamento de todos os subprocessos nativos/sistema operacional.
+
+4. EXECUÇÕES E COBERTURA
+
+Inventário inicial: 91 arquivos de teste Node e 1.608 itens pytest coletados.
+Foram acrescentados testes de integridade, seleção explícita de cliente,
+preservação do menu, envelope de áudio e âncora de câmera.
+
+Execuções Python (NÃO somar as linhas como casos únicos):
+- Bateria inicial completa: 1.608; 1.284 aprovados, 210 falhas de asserção,
+  99 erros de preparação, 15 skips; 24min22s.
+- Fixtures portáveis: 87; 60 aprovados e 27 reprovados.
+- Áudio/quadros/FFmpeg após correção: 22/22 aprovados.
+- Reteste das 273 pendências: 83 aprovados e 190 reprovados.
+- Contratos de isolamento DEV/readiness: 2/2 aprovados.
+- Referências recuperadas: 78; 72 aprovados e 6 reprovados.
+- Compilador, endurecimento de pipeline e fontes: 88/88 aprovados.
+
+A consolidação usa classname::test_name e substitui o resultado anterior pelo
+reteste mais recente. O JSON registra a execução usada para cada caso.
+Houve também execução exploratória interrompida após 25 falhas; não foi usada
+para inflar os totais nem substituir a bateria completa.
+
+Cobertura Node instrumentada dos arquivos carregados pelos testes:
+86,87% linhas; 78,06% branches; 85,34% funções.
+Não é cobertura de toda a aplicação, do DOM, do código nativo ou do Python.
+Não foi obtida uma porcentagem global de cobertura Python.
+
+TypeScript: npm run lint aprovado.
+Build: frontend, servidor, worker e verificação de fronteira pública aprovados.
+Backend e worker privados permanecem fora de dist/web; hash CSP verificado.
+Python: compileall aprovado; Ruff F/I/B dos arquivos envolvidos aprovado.
+O lint Python completo possui débitos de formatação pré-existentes; não foi
+declarado aprovado silenciosamente nem feita reformatação ampla.
+
+5. PROBLEMAS COMPROVADOS E CORREÇÕES
+
+F01 / Biblioteca e contexto / ALTA para fluxo inicial / CORRIGIDO
+Reprodução: ambiente limpo Corporativo > Biblioteca > Criar pasta.
+Encontrado: CLIENT_NOT_FOUND, porque o primeiro perfil estratégico/de exemplo
+era escolhido automaticamente como cliente, sem registro correspondente no servidor.
+Esperado: operar no workspace enquanto não houver escolha explícita de cliente.
+Correção: retirar a seleção/fallback implícitos; validar a escolha pelo workspace.
+Dados e seleções explícitas existentes não foram apagados nem migrados à força.
+Verificação: pasta criada, recuperada após recarga/reinício, upload e download
+reais; testes de seleção ausente, inválida e de outro workspace aprovados.
+
+F02 / Revisão temporal / MÉDIA / CORRIGIDO
+Reprodução: sinal conhecido aos 250 ms em MP4/AAC, seek inicial e análise PCM.
+Encontrado: onset em aproximadamente 180 ms e duração medida de 0,936 s para
+um arquivo de 1 s. Comparação com decodificação sem seek e timestamps confirmou
+a perda dos 64 ms iniciais; não foi atribuído a falha de API.
+Correção: alinhamento por timestamps via aresample first_pts=0, sem offset fixo
+inventado. Baseline curto e rearme por queda de nível evitam perder envelopes
+graduais ou contar repetidamente um tom sustentado.
+Verificação: pulso AAC, rampa PCM, silêncio, quadros consecutivos, visão geral
+e invalidação de cache; conjunto 22/22 aprovado.
+
+F03 / Compilador de composição / MÉDIA / CORRIGIDO
+Reprodução: dois elementos hero e câmera explicitamente vinculada a um deles.
+Encontrado: normalização inicial pela ordem dos elementos apagava a escolha
+antes da normalização posterior considerar a câmera; path acabava como support.
+Correção: priorizar âncora explícita de câmera/material, manter a escolha e
+rebaixar conectores para accent; preservar o comportamento sem âncora explícita.
+Verificação: teste original e novo cenário com alvo que não é o primeiro hero.
+
+F04 / Sequência vetorial / MÉDIA / CORRIGIDO
+Reprodução: sequência com shape + path e coordenadas autorais preservadas.
+Encontrado: erro editing_component_sequence_path_requires_media.
+Correção: respeitar o indicador existente sequence_preserves_spatial_layout,
+aplicando o layout baseado em mídia somente quando não houver preservação.
+Verificação: posição, tamanho e início escalonado do caminho; regressão 88/88.
+
+F05 / Infraestrutura de testes / MÉDIA / CORRIGIDO
+Encontrado: fixtures exigiam encoder opcional libx264, ausente no FFmpeg LGPL
+disponível, impedindo os testes antes das asserções reais.
+Correção: usar a seleção de H.264 já existente em produção para gerar fixtures.
+As assertivas de bytes, duração, inspeção e permissões foram mantidas. Não foi
+substituído o renderizador por um retorno fictício de sucesso.
+
+F06 / Testes desatualizados / BAIXA a MÉDIA / CORRIGIDO
+- Limite local de camadas: teste esperava 24; implementação existente permite
+  32. O teste agora usa MAX_LOCAL_LAYERS e verifica ambos os lados do limite.
+- Material inspection: stub atualizado de classe aposentada para FFmpegUtility.
+- Readiness: inspeção de rotas usa OpenAPI em vez de campo interno incompatível
+  com os routers da versão instalada do FastAPI.
+- Teste visual-only fornece documento válido e assegura ausência de chamada
+  de voz, sem retirar a proteção de voz explicitamente selecionada.
+- Fixture WOFF2 usa Inter licenciada já distribuída no projeto, convertida
+  somente no teste; não exige pacote npm Manrope inexistente.
+- Servidor E2E de avatar serve dist/web pelo middleware existente, não dist.
+
+F07 / Prévia de desenvolvimento / BAIXA / PARCIAL
+Encontrado: duas prévias com HMR desativado disputavam a porta 24678.
+Correção: desativar também o listener WebSocket no Vite; configuração com tipos
+corretos e testes com HMR desativado/normal. A produção não usa esse cliente Vite.
+Ressalva: o cliente de desenvolvimento ainda pode registrar tentativa de
+WebSocket quando importado por módulos. Não foi aplicado hack de módulos/CSS
+para ocultar a mensagem. Não equivale a erro de renderização em produção.
+
+F08 / Referências de validação / MÉDIA / PARCIALMENTE RECUPERADO
+21 políticas/protocolos/corpora/casebooks ausentes recuperados do objeto Git
+b91f717. Os 21 blobs conferem exatamente com a origem (hash-object).
+Nenhum arquivo existente foi substituído. São ENTRADAS históricas de teste.
+Não foram restaurados recibos antigos de execução, aprovações humanas, vídeos
+qualificados, evidências de produção ou workflows que acionem serviços externos.
+Não foi declarada nova qualificação de modelo por recuperar esses arquivos.
+
+6. FALHAS E RISCOS AINDA ABERTOS
+
+A classificação automática inicial dos 162 casos remanescentes indica:
+- 66: arquivo/executável ausente;
+- 33: contrato de motor aposentado explicitamente identificado;
+- 16: admissão financeira ou provedor desabilitado;
+- 47: outras divergências de contrato/comportamento, exigindo análise adicional.
+É uma classificação orientadora, não comprovação de causa única para cada caso.
+O JSON e os XMLs conservam todos os identificadores e respostas de fixture.
+
+P1 — HOMOLOGAÇÃO DO RENDERIZADOR NATIVO / NÃO HOMOLOGADO
+O Craft usa o adaptador nativo ou wrapper Docker. Não foi encontrado Docker
+disponível nem adaptador instalado correspondente para comprovar o pipeline
+nativo completo. craft_runtime_error, exigência de migração nativa e testes de
+carousel/exportação continuam falhando. Não se reativou Alight/Remotion como
+fallback para esconder o problema. FFmpeg funcionando isoladamente NÃO prova
+renderização completa do projeto no motor nativo atual.
+
+P1 — CADEIA DE CONFIANÇA / NÃO HOMOLOGADA
+Locks/manifests de workers possuem divergências de digest frente às evidências
+congeladas; faltam bundles nativos e inventários de modelos em alguns cenários.
+As verificações continuam bloqueando. Não foram alterados hashes esperados
+para aprovar automaticamente dependências atualizadas, nem restauradas
+aprovações históricas como se fossem uma revisão atual.
+Necessário: rebuild controlado, SBOM, verificação de licenças/artefatos e novos
+recibos de qualificação no ambiente correspondente.
+
+P1 — PERSISTÊNCIA E OPERAÇÃO DISTRIBUÍDA / COM RESSALVAS
+Foram validados disco/SQLite e stores locais. Não havia PostgreSQL, Redis ou
+armazenamento S3 de homologação configurados para esta bateria.
+Não foi comprovado failover entre instâncias, restauração remota/PITR,
+durabilidade de fila real ou isolamento em banco compartilhado de produção.
+Os limites de implantação única/volumes e os bloqueios de produção anteriores
+continuam necessários. Não executar migrações destrutivas para contornar isto.
+
+P2 — CONFIGURAÇÕES PESSOAIS / INCOMPLETO PARA MULTIDISPOSITIVO
+Nome, telefone, contato e parte das preferências do SettingsView ainda são
+gravados no localStorage. A recarga local preservou o telefone de fixture, mas
+isso NÃO demonstra sincronização com servidor/outro dispositivo. A alteração
+de e-mail nessa área não deve ser confundida com mudança de identidade de login.
+Avatar tem fluxo de backend separado. Falta centralizar as demais preferências
+com contrato, autorização e migração segura; não foi inventado esse backend.
+
+P2 — PROVEDORES E REDES / NÃO HOMOLOGADOS EXTERNAMENTE
+Credenciais ausentes, gates financeiros sem orçamento e modelos/transportes
+legados impedem cenários positivos. Não foram habilitados orçamento real,
+faturamento, modelos diferentes ou inferências adicionais para aprovar testes.
+OAuth/refresh/publicação, mensagens, métricas reais, voz e Stripe dependem de
+ambiente autorizado e respectivos serviços. Um stub ou endpoint 200 não basta.
+
+P2 — DEPENDÊNCIAS NODE
+npm audit atual: 6 alertas moderados; 0 altos/0 críticos. Cadeia transitiva de
+ExcelJS/archiver/glob/zip-stream permanece sob revisão. Sem npm audit --force
+ou downgrade destrutivo. pip-audit, usando a ferramenta isolada de auditoria,
+não encontrou vulnerabilidades conhecidas no ambiente Python; pip check passou.
+Isso não certifica SO, FFmpeg, Rust, modelos ou imagens de workers.
+
+P2 — CONTRATOS LEGADOS E RELATÓRIOS AUSENTES
+Testes que esperam endpoints/motores removidos, inventários e auditorias antigas
+não foram reescritos em massa para aceitar qualquer erro. Evidências ausentes
+como program-manifest, machine-pre-review, animatic e replan exigem recuperação
+de referência apropriada ou nova execução rastreável, nunca fabricação.
+
+7. ESTADO POR MÓDULO
+
+Dashboard: APROVADO COM RESSALVAS localmente. Menu, navegação e responsividade
+verificados; métricas externas e indicadores de demonstração não são homologação.
+KLIC AI: NÃO HOMOLOGADO com provedor/voz reais nesta etapa. Contratos locais e
+tratamento de contexto/erros cobertos; nenhuma conversa real foi enviada ao modelo.
+Studios Imagem/Vídeo/Motion: REPROVADO na regressão global / motor nativo NÃO
+HOMOLOGADO. Existem contratos aprovados e correções reais, mas não MP4 nativo
+final ou ciclo de geração externo completo comprovado nesta auditoria.
+Biblioteca: APROVADO COM RESSALVAS no armazenamento local; pasta/upload/metadados/
+download/reinício/isolo de perfis reais. S3 e exportação nativa dependem do restante.
+Calendário: APROVADO COM RESSALVAS em contratos e navegação locais; publicação
+agendada real e retomada por scheduler externo não foram homologadas.
+Caixa de Entrada: NÃO HOMOLOGADO externamente. Estado vazio/controles coerentes;
+triagem/contratos locais não comprovam recebimento/resposta por API social real.
+Radar: APROVADO COM RESSALVAS. Leitura pública observada, filtros/contratos locais;
+não foi afirmada cobertura completa de todas as fontes ou precisão de toda tendência.
+Analytics: NÃO HOMOLOGADO com métricas reais. Estado sem contas e distinção de
+dados ausentes/zero cobertos; nenhum número de provedor foi inventado.
+Contas Conectadas: NÃO HOMOLOGADO OAuth real. Ausência de credenciais explicitada
+para as oito redes; nenhum consentimento/conexão fictícia foi criado.
+Clientes: APROVADO COM RESSALVAS. Carteira local/demonstração explicitamente
+identificada e contratos do servidor; licença e operação externa não presumidas.
+Projetos e Tarefas: APROVADO COM RESSALVAS localmente. Criação, responsável,
+etapas, comentário, recarga, conflitos e isolamento testados. PostgreSQL pendente.
+Aprovações: APROVADO COM RESSALVAS nos contratos internos. Aprovação não tratada
+como publicação efetiva; revisão humana e publicação externa não executadas.
+Automações: APROVADO COM RESSALVAS para executor interno nos testes locais.
+Ativação externa, worker/Redis real, failover e operação contínua não homologados.
+Equipe: APROVADO COM RESSALVAS em papéis/isolamento/contratos. Sem envio real de
+convite, sem comprovação de e-mail transacional ou múltiplas contas de produção.
+Relatórios: NÃO HOMOLOGADO com dados externos completos; exportadores/contratos
+locais não certificam relatórios alimentados por métricas reais de todas as redes.
+Configurações: APROVADO COM RESSALVAS localmente; REPROVADO para sincronização
+completa de preferências entre dispositivos, conforme P2 acima.
+Autenticação/permissões: APROVADO COM RESSALVAS em testes locais de sessões,
+origem, revogação, escopos e bloqueio de bypass em produção. Sem homologação de
+HTTPS/domínio/proxy/banco compartilhado de um ambiente real de produção.
+Planos/assinaturas/billing: NÃO HOMOLOGADO comercialmente. Webhooks/idempotência
+e validações locais não equivalem a checkout, cobrança ou assinatura real.
+
+8. SEGURANÇA, INTEGRIDADE, DESEMPENHO E RESPONSIVIDADE
+
+Novos testes reais de store operacional:
+- 120 criações concorrentes sem perda/duplicidade; reabertura confirma os dados.
+- 64 revisões competindo pela mesma tarefa: 1 aceita e 63 conflitos preservados.
+- Lock de disco de fixture: gravação rejeitada sem confirmar sucesso ou alterar
+  a cópia em memória; lock de terceiro não roubado; recuperação após liberação.
+- Relacionamento órfão e cliente incompatível rejeitados sem substituir o snapshot.
+- 40 workspaces isolados, inclusive tentativa de usar ID de projeto de outro scope.
+São concorrências em um processo e disco local, NÃO um teste distribuído PostgreSQL.
+As latências amostrais e RSS do teste estão no log de stress; não são SLA de produção.
+
+Os testes existentes cobrem autenticação, CSRF/origem, renovação/revogação de
+sessões, identificação de recursos, limites, downloads privados, uploads inválidos,
+reservas/consumo e idempotência. Isso não é um pentest certificado nem prova de
+ausência de vulnerabilidades. Os perfis reais de produção não foram usados.
+
+Navegador: 1280 px desktop, 768 px tablet, 375 px celular. Dashboard sem overflow
+horizontal observado; modal de pasta no celular permaneceu entre x=19 e x=356,2
+numa largura de 375. Layout e ações foram reorganizados pelo CSS existente.
+Temas claro/escuro alternados nas Configurações e retornados ao escuro no QA.
+Não foram comprovados todos os modais/editores em todos os dispositivos/navegadores,
+contraste WCAG completo, leitor de tela real ou desempenho de renderização nativa.
+Não houve redesign nesta etapa nem alteração das opções de navegação.
+
+9. ARQUIVOS DESTA ETAPA
+
+Código funcional alterado pontualmente:
+- src/context/OperationsContext.tsx
+- src/operations/activeClient.ts (novo)
+- backend/app/services/studios/craft_review.py
+- backend/app/services/studios/editorial_components.py
+- vite.config.ts
+
+Testes e infraestrutura de auditoria:
+- server/operations/integrityStress.test.ts (novo)
+- src/operations/activeClient.test.ts (novo)
+- src/navigation/modules.test.ts (sem mudar modules.ts)
+- src/studios/local/localModel.test.ts
+- scripts/run-audit-tests.cjs, scripts/private-files.test.mjs
+- scripts/profile-avatar-test-server.ts
+- scripts/audit_network_guard.py, scripts/qa04-preview.mjs,
+  scripts/qa04-results.ps1 (novos)
+- backend/tests/test_contextual_editing.py, test_craft_review.py,
+  test_visual_direction_audit.py, test_contextual_pipeline_hardening.py,
+  test_motion_gemini_experimental.py, test_studios_recovery.py, test_visual_study.py
+- Fixtures H.264 em backend/tests/test_editing_resources.py, test_media_proxy.py,
+  test_project_montage.py, test_project_voiceover.py, test_project_presenter_overlay.py,
+  test_semantic_demonstration.py, test_sora_editing_job.py, test_video_technical_quality.py
+- 21 referências JSON em benchmarks: lista e blobs no manifesto de recuperação.
+- Este relatório e evidências etapa04-* na pasta de artifacts da conversa.
+
+Não atribuir a esta etapa todo o diff preexistente desses arquivos ou do worktree.
+Não foram alteradas credenciais, modelos comerciais, faturamento ou esquema de
+produção. Nenhuma migração destrutiva, deploy ou push foi executado.
+
+10. EVIDÊNCIAS E REPRODUÇÃO
+
+Pasta de evidências:
+C:\Users\pedro\Documents\Codex\2026-08-15\fa-a-git-pull-no-projeto\artifacts
+
+Arquivos principais:
+- etapa04-node-final.log, etapa04-scripts-final.log
+- etapa04-python-regressao-total.log/.xml
+- etapa04-fixtures-portaveis.log/.xml, etapa04-ffmpeg-final.log/.xml
+- etapa04-reteste-pendencias.log/.xml, etapa04-contratos-atualizados.log/.xml
+- etapa04-referencias-reteste.log/.xml, etapa04-compilador-regressao.log/.xml
+- etapa04-python-resultados-consolidados.json (TODOS os casos e último resultado)
+- etapa04-referencias-recuperadas.json (21 comparações de blob)
+- etapa04-menu-preservado.json, etapa04-menu-verificacao-final.json
+- etapa04-lint-final.log, etapa04-build-final.log, etapa04-python-lint.log
+- etapa04-python-compile.log, etapa04-npm-audit.json, etapa04-pip-audit.json
+- etapa04-pip-check.log, etapa04-integridade-stress.log
+
+Comandos reprodutíveis (usar dados temporários e não carregar segredos reais):
+- CLICKO_TEST_CONCURRENCY=1 e CLICKO_TEST_COVERAGE=true;
+  node scripts/run-audit-tests.cjs
+- node --test scripts/private-files.test.mjs scripts/social-environment.test.mjs
+- npm run lint; npm run build
+- No diretório backend, PYTHONPATH=<repo>/scripts e FFmpeg disponível no PATH:
+  python -m pytest -p audit_network_guard -o addopts= --tb=short -q
+  --junitxml=<pasta-isolada>/resultados.xml
+- scripts/qa04-results.ps1 -Artifacts <pasta-de-evidencias>
+Não executar manualmente uma suíte com serviços/credenciais reais e egress
+liberado presumindo que seus stubs cubram todas as operações.
+
+11. CHECKLIST PARA CONCLUIR A HOMOLOGAÇÃO
+
+[x] Menu completo restaurado antes de continuar; cinco hashes preservados.
+[x] Dados de teste isolados, sem mutações em contas sociais/financeiras reais.
+[x] Correções de contexto, áudio e composição com regressão aprovada.
+[x] Node/scripts, TypeScript e build aprovados.
+[x] Evidências negativas, skips e limitações mantidos no relatório.
+[ ] Triar os 162 casos restantes sem reativar motores aposentados ou apagar testes.
+[ ] Disponibilizar e verificar o motor Craft nativo e migrar os contratos necessários.
+[ ] Reproduzir/requalificar supply chain e evidências ausentes com novos recibos.
+[ ] Centralizar as preferências ainda exclusivas do navegador, preservando caches.
+[ ] Homologar PostgreSQL, Redis, storage privado, backup/restauração e workers reais.
+[ ] Homologar sessão HTTPS, proxy/domínio e isolamento em ambiente de produção.
+[ ] Testar OAuth, refresh, publicação e métricas individualmente com contas autorizadas.
+[ ] Autorizar e medir uma inferência/voz real, sem trocar modelo ou orçamento sozinho.
+[ ] Homologar billing em ambiente de teste e demais serviços externos necessários.
+[ ] Repetir regressão e E2E completos após essas integrações.
+
+Conclusão: o menu solicitado está resolvido. Há evolução local comprovada e uma
+auditoria ampla reproduzível, mas seria incorreto declarar o Prompt 04 totalmente
+aprovado ou a plataforma pronta para usuários reais enquanto estes itens persistem.

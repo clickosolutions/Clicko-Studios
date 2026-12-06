@@ -31,7 +31,7 @@ def register(data: RegisterIn, db: Session = Depends(get_db)) -> TokenOut:
         )
     )
     db.commit()
-    return TokenOut(access_token=create_access_token(user.id), user=UserOut.model_validate(user))
+    return TokenOut(access_token=create_access_token(user.id, user.password_hash), user=UserOut.model_validate(user))
 
 
 @router.post("/login", response_model=TokenOut)
@@ -39,7 +39,7 @@ def login(data: LoginIn, db: Session = Depends(get_db)) -> TokenOut:
     user = db.scalar(select(User).where(User.email == data.email.lower().strip()))
     if not user or not verify_password(data.password, user.password_hash) or not user.is_active:
         raise HTTPException(status_code=401, detail="Invalid email or password")
-    return TokenOut(access_token=create_access_token(user.id), user=UserOut.model_validate(user))
+    return TokenOut(access_token=create_access_token(user.id, user.password_hash), user=UserOut.model_validate(user))
 
 
 @router.get("/me", response_model=UserOut)

@@ -23,7 +23,7 @@ const fields: Record<KlicDomain, string[]> = {
   analytics: ['metric', 'current', 'previous', 'currentDays', 'previousDays', 'start', 'end', 'previousStart', 'previousEnd', 'dataStatus'],
   connections: [], approvals: [], team: [], history: [],
   automations: ['title', 'isActive', 'updatedAt'],
-  radar: [],
+  radar: [], projects: [], inbox: [],
 };
 
 /** Only task-local, allowlisted scalar data crosses the local-store boundary. */
@@ -70,5 +70,8 @@ export function domainsFor(message: string, source: KlicRequest['source']): Klic
   if (source === 'automations' || /automa/.test(text)) domains.add('automations');
   if (/histórico operacional/.test(text)) domains.add('history');
   if (/radar|tendência|tendencia/.test(text)) domains.add('radar');
+  if (source === 'radar') domains.add('radar');
+  if (source === 'projects' || /projetos?|tarefas?|entregas?/.test(text)) domains.add('projects');
+  if (source === 'inbox' || /caixa de entrada|atendimento|comentários?/.test(text)) domains.add('inbox');
   return [...domains];
 }

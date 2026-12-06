@@ -1,0 +1,40 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import express from 'express';
+import { createGovernanceRouter } from './governance';
+
+test('real cookie session renews with rotation, absolute expiry, CSRF protection and no token response', async t => {
+  const originalClock = Date.now, environment = process.env.NODE_ENV, bypass = process.env.CLICKO_DEV_AUTH_BYPASS;
+  const verification = process.env.AUTH_EMAIL_VERIFICATION_REQUIRED;
+  process.env.NODE_ENV = 'development'; process.env.CLICKO_DEV_AUTH_BYPASS = 'false'; process.env.AUTH_EMAIL_VERIFICATION_REQUIRED = 'false';
+  const app = express(); app.use(express.json()); app.use('/api', createGovernanceRouter({ dataFile: null }));
+  const server = app.listen(0, '127.0.0.1'); await new Promise<void>(resolve => server.once('listening', resolve));
+  t.after(async () => {
+    Date.now = originalClock; process.env.NODE_ENV = environment; process.env.CLICKO_DEV_AUTH_BYPASS = bypass; process.env.AUTH_EMAIL_VERIFICATION_REQUIRED = verification;
+    await new Promise<void>(resolve => server.close(() => resolve()));
+  });
+  const base = `http://127.0.0.1:${(server.address() as {port:number}).port}/api`;
+  const signed = await fetch(base + '/auth/signup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'Offline Renewal Test', email: 'renewal@example.test', password: 'ControlledPassword9', confirmation: 'ControlledPassword9', termsAccepted: true, privacyAccepted: true, remember: true }) });
+  assert.equal(signed.status, 201);
+  let cookie = signed.headers.get('set-cookie')!.split(';')[0];
+  const originalCookie = cookie;
+  const call = (path: string, method = 'GET', extra: Record<string,string> = {}) => fetch(base + path, { method, headers: { cookie, ...extra } });
+  const initial = await (await call('/auth/session')).json();
+  assert.match((await call('/auth/session')).headers.get('cache-control')!, /no-store/);
+  assert.equal((await call('/auth/session/renew', 'POST', { origin: 'null' })).status, 403);
+  assert.equal((await (await call('/auth/session/renew', 'POST')).json()).renewed, false);
+  const almostExpired = originalClock() + (7 * 86400 - 1200) * 1000;
+  Date.now = () => almostExpired;
+  const renewed = await call('/auth/session/renew', 'POST');
+  assert.equal(renewed.status, 200);
+  const body = await renewed.json(); assert.equal(body.renewed, true);
+  assert.equal(body.absoluteExpiresAt, initial.session.absoluteExpiresAt);
+  assert.doesNotMatch(JSON.stringify(body), /token|password|credential/i);
+  cookie = renewed.headers.get('set-cookie')!.split(';')[0];
+  assert.notEqual(cookie, originalCookie);
+  assert.match(renewed.headers.get('set-cookie')!, /HttpOnly; SameSite=Strict/);
+  assert.equal((await fetch(base + '/auth/session', { headers: { cookie: originalCookie } })).status, 401);
+  assert.equal((await call('/auth/session')).status, 200);
+  Date.now = () => Date.parse(body.absoluteExpiresAt) + 1;
+  assert.equal((await call('/auth/session')).status, 401);
+});

@@ -20,14 +20,14 @@ export function mergePointSlices(slices: AnalyticsPoint[][]): AnalyticsPoint[] {
     days.forEach((points, key) => {
       const sorted = [...points].sort((a,b) => Date.parse(a.date) - Date.parse(b.date));
       const totals = aggregatePoints(sorted);
-      dates.set(key, [...(dates.get(key) || []), { ...sorted.at(-1)!, ...totals }]);
+      dates.set(key, [...(dates.get(key) || []), { ...sorted.at(-1)!, ...totals, coverage: points.find(row=>row.coverage)?.coverage }]);
     });
   });
   return [...dates.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([date, rows]) => {
     const metric = (key: keyof AnalyticsPoint) => sumNullable(rows.map((row) => typeof row[key] === 'number' ? row[key] as number : null));
     const retention = rows.flatMap(row => typeof row.retention === 'number' ? [row.retention] : []);
     return {
-      date: `${date}T12:00:00`, followers: metric('followers'), gained: metric('gained'), lost: metric('lost'),
+      date: `${date}T12:00:00`, coverage: rows.find(row=>row.coverage)?.coverage, followers: metric('followers'), gained: metric('gained'), lost: metric('lost'),
       reach: metric('reach'), impressions: metric('impressions'), engagements: metric('engagements'), likes: metric('likes'),
       comments: metric('comments'), shares: metric('shares'), saves: metric('saves'), replies: metric('replies'), clicks: metric('clicks'),
       views: metric('views'), conversions: metric('conversions'), spend: metric('spend'), revenue: metric('revenue'),
@@ -42,6 +42,10 @@ export function customPeriodPoints(networks: NetworkAnalytics[], start: string, 
   return mergePointSlices(networks.map((network) => network.points.filter((point) => {
     const time = new Date(point.date).getTime();
     return time >= from && time <= to;
+  }).map(point=>{
+    if(!point.coverage || point.coverage.from===start && point.coverage.to===end)return point;
+    // An aggregate returned for a different interval cannot be sliced into days.
+    return {...point,reach:null,impressions:null,engagements:null,likes:null,comments:null,shares:null,saves:null,replies:null,clicks:null,views:null,conversions:null,spend:null,revenue:null,retention:null};
   })));
 }
 
@@ -51,13 +55,12 @@ export function previousCustomPeriodPoints(networks: NetworkAnalytics[], start: 
   const duration = Math.max(DAY, to - from + 1);
   const previousEnd = from - 1;
   const previousStart = previousEnd - duration + 1;
-  return mergePointSlices(networks.map((network) => network.points.filter((point) => {
-    const time = new Date(point.date).getTime();
-    return time >= previousStart && time <= previousEnd;
-  })));
+  const day=(at:number)=>{const d=new Date(at);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;};
+  return customPeriodPoints(networks,day(previousStart),day(previousEnd));
 }
 
 export function groupPoints(points: AnalyticsPoint[], granularity: 'daily' | 'weekly' | 'monthly') {
+  points=points.filter(point=>!point.coverage);
   if (granularity === 'daily') return points;
   const buckets = new Map<string, AnalyticsPoint[]>();
   points.forEach(point => {

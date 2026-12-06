@@ -1,7 +1,7 @@
 import type { NavigationTab, WorkspaceMember } from '../types';
 import type { KlicPageDetails } from './pageContext';
 
-export type KlicDomain = 'brand' | 'clients' | 'strategy' | 'calendar' | 'library' | 'analytics' | 'connections' | 'approvals' | 'team' | 'history' | 'automations' | 'radar';
+export type KlicDomain = 'brand' | 'clients' | 'strategy' | 'calendar' | 'library' | 'analytics' | 'connections' | 'approvals' | 'team' | 'history' | 'automations' | 'radar' | 'projects' | 'inbox';
 export type KlicScope = { workspaceId: string; userId: string; clientId: string | null };
 export type KlicActor = KlicScope & { user: WorkspaceMember; accountType: 'personal' | 'company' };
 export type KlicRecord = { workspaceId: string; clientId?: string | null; id?: string; [key: string]: unknown };
@@ -73,8 +73,8 @@ export type KlicOrchestration = {
 export type KlicSource = { domain: KlicDomain; provenance: 'service' | 'browser-local' | 'mixed'; status: 'available' | 'empty' | 'unavailable' | 'denied'; records: KlicRecord[]; reason?: string };
 export type KlicRecommendation = { id: string; text: string; evidence: string[]; kind: 'observation' | 'recommendation'; destination?: NavigationTab };
 export type KlicAnalysis = { traceId: string; recommendations: KlicRecommendation[]; sources: Array<Omit<KlicSource, 'records'>>; insight: string };
-export const KLIC_DOMAINS: KlicDomain[] = ['brand', 'clients', 'strategy', 'calendar', 'library', 'analytics', 'connections', 'approvals', 'team', 'history', 'automations', 'radar'];
-export const KLIC_MODULES: NavigationTab[] = ['dashboard', 'ai-chat', 'workspace', 'strategy', 'calendar', 'library', 'analytics', 'connected-accounts', 'approvals', 'team', 'automations', 'settings', 'subscription', 'create-copy'];
+export const KLIC_DOMAINS: KlicDomain[] = ['brand', 'clients', 'strategy', 'calendar', 'library', 'analytics', 'connections', 'approvals', 'team', 'history', 'automations', 'radar', 'projects', 'inbox'];
+export const KLIC_MODULES: NavigationTab[] = ['dashboard', 'ai-chat', 'workspace', 'strategy', 'calendar', 'library', 'analytics', 'connected-accounts', 'approvals', 'team', 'automations', 'settings', 'subscription', 'create-copy', 'projects', 'inbox', 'radar'];
 export type KlicStudioBriefing = {
   module: 'create-image';
   mode: 'create' | 'edit';
@@ -84,6 +84,6 @@ export type KlicStudioBriefing = {
 };
 export const domainModule: Record<KlicDomain, NavigationTab> = {
   brand: 'workspace', clients: 'workspace', strategy: 'strategy', calendar: 'calendar', library: 'library', analytics: 'analytics', connections: 'connected-accounts',
-  approvals: 'approvals', team: 'team', history: 'ai-chat', automations: 'automations', radar: 'ai-chat',
+  approvals: 'approvals', team: 'team', history: 'ai-chat', automations: 'automations', radar: 'radar', projects: 'projects', inbox: 'inbox',
 };
 export const scopeKey = (scope: KlicScope) => JSON.stringify([scope.workspaceId, scope.userId, scope.clientId]);

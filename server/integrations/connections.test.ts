@@ -212,6 +212,23 @@ test('local external-integration restrictions remain enforced without calling a 
   await assert.rejects(providerJson((async () => assert.fail('must not call')) as typeof fetch, 'https://provider.example'), /DEV_EXTERNAL_INTEGRATION_DISABLED/);
 });
 
+test('social validation can disable the automatic publisher timer independently of OAuth', t => {
+  const previousMode = process.env.NODE_ENV;
+  const previousSetting = process.env.SOCIAL_SCHEDULER_ENABLED;
+  try {
+    process.env.NODE_ENV = 'development';
+    process.env.SOCIAL_SCHEDULER_ENABLED = 'false';
+    t.mock.method(globalThis, 'setInterval', () => { throw new Error('UNEXPECTED_AUTOMATIC_PUBLISHER'); });
+    assert.doesNotThrow(() => createIntegrationsRouter({
+      repository: new SocialIntegrationRepository(null),
+      fetch: (async () => assert.fail('configuration must not contact a provider')) as typeof fetch,
+    }));
+  } finally {
+    if (previousMode === undefined) delete process.env.NODE_ENV; else process.env.NODE_ENV = previousMode;
+    if (previousSetting === undefined) delete process.env.SOCIAL_SCHEDULER_ENABLED; else process.env.SOCIAL_SCHEDULER_ENABLED = previousSetting;
+  }
+});
+
 test('member scope is enforced before profile, resource, refresh, sync and disconnect operations', async t => {
   let calls = 0;
   const { base, request, add } = await fixture(t, (async () => { calls++; assert.fail('forbidden profile must not reach provider'); }) as typeof fetch);

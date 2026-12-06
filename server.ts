@@ -7,7 +7,7 @@ import dotenv from 'dotenv';
 import { assertGovernanceAccess, createGovernanceRouter, authenticate, readKlicGovernance } from './server/governance';
 import { canAccessNavigation } from './src/security/accessControl';
 import { closeSocialIntegrationRepository, createIntegrationsRouter, socialIntegrationReadiness } from './server/integrations';
-import { requestContext, securityHeaders, validateProductionEnvironment } from './server/production';
+import { requestContext, requestTelemetry, securityHeaders, validateProductionEnvironment } from './server/production';
 import { getRadarSnapshot } from './server/radar';
 import { createKlicVoiceRouter } from './server/voice/router';
 import { createKlicRuntime } from './server/klic/router';
@@ -16,6 +16,9 @@ import { klicProviderConfig, klicTranscriptionModel } from './server/klic/provid
 import { logProviderFailure } from './server/klic/providerErrors';
 import { streamWithKlicRetry, withKlicRetry } from './server/klic/providerRetry';
 import { createStudiosProxy } from './server/studios/proxy';
+import { createOperationsRouter } from './server/operations/router';
+import { startAutomationWorker } from './server/operations/automationDirectory';
+import { closeOperationsRepository, operationsRepository } from './server/operations/repository';
 import { startLocalStudios, stopLocalStudios } from './server/studios/runtime';
 import { studiosReadiness } from './server/studios/readiness';
 import { retiredEditing } from './server/studios/legacyEditing';
@@ -24,6 +27,10 @@ import { governGemini } from './server/finance/gemini';
 import { devConfiguration, devNetworkBoundary } from './server/devMode';
 import { createDevelopmentRouter, devBridgeStatus } from './server/developmentRouter';
 import { localKlicEnabled, localKlicStatus, streamLocalKlic } from './server/klic/localChat';
+import { apiWriteBoundary, assertRuntimeEnvironment, frontendFiles, safeHttpError, themeBootstrapHash, trustedProxySetting } from './server/security/http';
+import { PostgresRateStore, requestRateLimiter } from './server/security/rateLimit';
+import { createPrivateDraftRouter, privateDraftRepository } from './server/operations/privateDrafts';
+import { acquireInstanceLease } from './server/security/instanceLease';
 
 dotenv.config();
 
@@ -31,9 +38,14 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 let ownedStudiosProcess: Awaited<ReturnType<typeof startLocalStudios>>;
 let developmentVite: Awaited<ReturnType<typeof createViteServer>> | undefined;
+let releaseInstanceLease:(()=>void)|undefined;
+let ownedRateStore:PostgresRateStore|undefined;
+let ownedPrivateDrafts:ReturnType<typeof privateDraftRepository>|undefined;
 
 async function startServer() {
+  assertRuntimeEnvironment(__dirname);
   validateProductionEnvironment();
+  if(process.env.NODE_ENV==='production')releaseInstanceLease=acquireInstanceLease(process.env.CLICKO_PERSISTENT_DATA_DIR!);
   const app = express();
   const PORT = Number(process.env.PORT) || 3000;
   const isProduction = process.env.NODE_ENV === 'production' || path.basename(__dirname).toLowerCase() === 'dist';
@@ -41,12 +53,24 @@ async function startServer() {
   const studiosProcess = isProduction ? undefined : await startLocalStudios();
   ownedStudiosProcess = studiosProcess;
 
-  if (isProduction) app.set('trust proxy', 1);
+  if (isProduction) {
+    app.set('trust proxy', trustedProxySetting(process.env.CLICKO_TRUST_PROXY));
+    app.locals.themeBootstrapHash = themeBootstrapHash(path.resolve('dist/web/theme-bootstrap.js'));
+  }
   app.disable('x-powered-by');
   app.use(requestContext);
+  app.use(requestTelemetry);
   app.use(financialContext);
   app.use(securityHeaders);
   app.use(devNetworkBoundary);
+  let rateStore: PostgresRateStore | undefined;
+  if (isProduction) {
+    rateStore = new PostgresRateStore(process.env.CLICKO_OPERATIONS_DATABASE_URL || process.env.SOCIAL_DATABASE_URL!);
+    ownedRateStore=rateStore;
+    app.use('/api', requestRateLimiter(rateStore, process.env.CLICKO_RATE_LIMIT_SECRET || ''));
+  }
+  app.use('/api', (_req, res, next) => { res.setHeader('Cache-Control', 'private, no-store'); next(); });
+  app.use('/api', apiWriteBoundary);
   // Stream uploads and native project responses before the JSON middleware.
   app.use(['/api/v1/studios/v1', '/api/v1/assets'], createStudiosProxy());
   app.use(express.json({
@@ -143,7 +167,11 @@ async function startServer() {
   } });
   app.use(klic.observe);
   app.use('/api/governance', createGovernanceRouter());
+  const privateDrafts = privateDraftRepository();
+  ownedPrivateDrafts=privateDrafts;
+  app.use('/api/operations/private-drafts', createPrivateDraftRouter(privateDrafts));
   app.use('/api/integrations', createIntegrationsRouter());
+  app.use('/api/operations', createOperationsRouter());
   app.use('/api/development', createDevelopmentRouter());
   app.use('/api/klic/voice', createKlicVoiceRouter());
   app.use('/api/klic', klic.router);
@@ -157,6 +185,7 @@ async function startServer() {
   app.get('/api/ready', async (_req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     try {
+      await rateStore?.check();await privateDrafts.check?.();await operationsRepository().check?.();
       const [social, studios] = await Promise.all([socialIntegrationReadiness(), studiosReadiness()]);
       const development = await devBridgeStatus();
       const ready = studios.status === 'ready' && (!development || development.bridge);
@@ -268,7 +297,7 @@ ${accountsText || 'Nenhuma conta informada.'}
     try {
       return res.json(await getRadarSnapshot(req.body || {}));
     } catch (error: any) {
-      console.error('KLIC Radar failed:', error?.message);
+      console.warn('KLIC_RADAR_FAILURE', { code: 'RADAR_UNAVAILABLE', requestId: res.locals.requestId });
       return res.status(503).json({
         trends: [],
         sourceStatus: [],
@@ -683,7 +712,7 @@ Monte automaticamente o planejamento completo com cronograma, lista de conteúdo
   app.post('/api/ai/video-edit', retiredEditing('create-video'));
 
   // Missing JS/WASM is a missing runtime, never an HTML SPA document.
-  app.use('/craft', express.static(path.join(process.cwd(), isProduction ? 'dist/craft' : 'public/craft'), { fallthrough: true }));
+  app.use('/craft', express.static(path.join(process.cwd(), isProduction ? 'dist/web/craft' : 'public/craft'), { fallthrough: true }));
   app.use('/craft', (_req, res) => res.status(404).json({ code: 'CRAFT_BROWSER_RUNTIME_NOT_BUILT' }));
 
   // Vite middleware for development vs static serve for production
@@ -697,28 +726,38 @@ Monte automaticamente o planejamento completo com cronograma, lista de conteúdo
     app.use(vite.middlewares);
   } else {
     const distPath = path.join(process.cwd(), 'dist');
-    app.use(express.static(distPath));
-    app.get('*', (_req, res) => {
-      res.sendFile(path.join(distPath, 'index.html'));
-    });
+    app.use(frontendFiles(path.join(distPath,'web')));
   }
+  app.use(safeHttpError);
 
-  if (isProduction) await socialIntegrationReadiness();
+  if (isProduction) {
+    await rateStore?.check();
+    await privateDrafts.check?.();
+    await operationsRepository().check?.();
+    await socialIntegrationReadiness();
+  }
   const server = app.listen(PORT, process.env.CLICKO_PREVIEW_HOST || '0.0.0.0', () => {
     console.log(`Clicko Studio Server running on http://${process.env.CLICKO_PREVIEW_HOST || '0.0.0.0'}:${PORT}`);
   });
 
   let closing = false;
+  const stopAutomationWorker = startAutomationWorker();
   const shutdown = async (signal: string, exitCode = 0) => {
     if (closing) return;
     closing = true;
     console.info('CLICKO_SERVER_SHUTDOWN', { signal });
     const deadline = setTimeout(() => process.exit(1), 15_000).unref();
-    server.close();
+    const drained=new Promise<void>(resolve=>server.close(()=>resolve()));
     server.closeIdleConnections();
+    await stopAutomationWorker();
+    await drained;
     await vite?.close();
     await stopLocalStudios(studiosProcess);
     await closeSocialIntegrationRepository().catch(() => undefined);
+    await closeOperationsRepository().catch(() => undefined);
+    await rateStore?.close().catch(() => undefined);
+    await privateDrafts.close?.().catch(() => undefined);
+    releaseInstanceLease?.();
     clearTimeout(deadline);
     process.exit(exitCode);
   };
@@ -732,7 +771,12 @@ Monte automaticamente o planejamento completo com cronograma, lista de conteúdo
 startServer().catch(async (error) => {
   console.error('CLICKO_STARTUP_FAILED', { code: error instanceof Error && /^[A-Z0-9_:]{1,160}$/.test(error.message) ? error.message : 'STARTUP_DEPENDENCY_ERROR' });
   await developmentVite?.close().catch(() => undefined);
+  await ownedRateStore?.close().catch(()=>undefined);
+  await ownedPrivateDrafts?.close?.().catch(()=>undefined);
+  await closeSocialIntegrationRepository().catch(()=>undefined);
+  await closeOperationsRepository().catch(()=>undefined);
   await stopLocalStudios(ownedStudiosProcess);
+  releaseInstanceLease?.();
   process.exit(1);
 });
 

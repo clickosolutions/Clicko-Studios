@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { valueAt, newLayer, duplicateLayer, containsPoint, localScenes, localRecoveryMatchesProject, mergeAgentTasks } from './localModel';
+import { valueAt, newLayer, duplicateLayer, containsPoint, localScenes, localRecoveryMatchesProject, mergeAgentTasks, MAX_LOCAL_LAYERS } from './localModel';
 import type { AgentTask } from './localApi';
 
 test('a stale task-history read cannot replace a completed plan with a running task or erase its receipt', () => {
@@ -37,7 +37,8 @@ test('duplicate is independent and preserves original animations, with bounded l
     copy.properties.keyframes![0].value=12;
     assert.equal(layer.properties.keyframes[0].value,0);
     assert.throws(()=>duplicateLayer({...layer,locked:true},[layer]),/Desbloqueie/);
-    assert.throws(()=>duplicateLayer(layer,Array(24).fill(layer)),/24/);
+    assert.doesNotThrow(()=>duplicateLayer(layer,Array(MAX_LOCAL_LAYERS-1).fill(layer)));
+    assert.throws(()=>duplicateLayer(layer,Array(MAX_LOCAL_LAYERS).fill(layer)),new RegExp(String(MAX_LOCAL_LAYERS)));
 });
 test('preview selection inverts rotation and scale rather than selecting the old bounding box', () => {
     const layer=newLayer('shape',640,360,360);

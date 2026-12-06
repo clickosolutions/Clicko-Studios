@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Pool, type PoolClient } from 'pg';
+import { postgresTransport, monitorPostgresPool } from '../security/postgres';
 import type { SocialIntegrationRepositoryPort, SocialOwner } from './repository';
 import type { SocialProviderId, StoredOAuthSelection, StoredOAuthState, StoredSocialAuditEvent, StoredSocialConnection, StoredSocialPublication, StoredSocialAnalyticsSnapshot, StoredScheduledPublication } from './types';
 
@@ -13,8 +14,10 @@ export class PostgresSocialIntegrationRepository implements SocialIntegrationRep
 
   constructor(connectionString: string, ssl: boolean) {
     if (!connectionString) throw new Error('SOCIAL_DATABASE_URL_REQUIRED');
-    this.pool = new Pool({ connectionString, ssl: ssl ? { rejectUnauthorized: true } : undefined, max: 12, idleTimeoutMillis: 30_000, connectionTimeoutMillis: 10_000 });
+    this.pool = new Pool({ ...postgresTransport(connectionString,process.env.NODE_ENV==='production' || ssl), max: 12, idleTimeoutMillis: 30_000, connectionTimeoutMillis: 10_000, statement_timeout:10000 });
+    monitorPostgresPool(this.pool,'social');
     this.ready = this.ensureSchema();
+    void this.ready.catch(()=>undefined);
   }
 
   private async ensureSchema() {

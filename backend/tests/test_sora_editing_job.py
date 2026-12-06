@@ -13,6 +13,7 @@ from app.config import get_settings
 from app.database import SessionLocal
 from app.domain.studios.generative_video import GenerativeVideoOperationV1
 from app.models import LibraryAsset, StudioGenerationJob
+from app.providers.studios.media_runtime import h264_encoder, resolve_tool
 from app.providers.studios.openai_video import OpenAISoraVideoProvider
 from app.services.studios.jobs import execute_job_once
 
@@ -58,7 +59,7 @@ def test_sora_job_creates_one_inspection_pending_four_second_asset(client, proje
                 "-i",
                 "color=#2457ff:s=320x180:r=25:d=4",
                 "-c:v",
-                "libx264",
+                h264_encoder(resolve_tool("ffmpeg")),
                 "-pix_fmt",
                 "yuv420p",
                 "-threads",

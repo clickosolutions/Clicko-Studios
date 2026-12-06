@@ -63,6 +63,7 @@ const GovernanceContext = React.createContext<GovernanceContextValue | null>(nul
 
 const ANONYMOUS_ACCOUNT: UserAccount = { id: 'anonymous', workspaceId: 'anonymous', userId: 'anonymous', name: 'Clicko', type: 'personal' };
 const navigationCapability: Partial<Record<NavigationTab, keyof NonNullable<UserAccount['capabilities']>>> = {
+  inbox: 'connected_accounts', radar: 'radar', projects: 'clients',
   dashboard: 'dashboard', 'create-image': 'image_generation', 'create-video': 'video_generation', 'create-copy': 'copy_creation', 'ai-chat': 'klic',
   'connected-accounts': 'connected_accounts', workspace: 'clients', strategy: 'radar', library: 'library', calendar: 'calendar', analytics: 'analytics', automations: 'automations', approvals: 'approvals', team: 'team',
 };

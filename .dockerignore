@@ -3,6 +3,8 @@
 !**/.env.example
 **/.clicko-data
 **/.secrets
+res2
+**/res2
 **/.codex-runtime
 **/.venv
 **/node_modules

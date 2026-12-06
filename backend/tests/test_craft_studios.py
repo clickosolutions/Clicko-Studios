@@ -21,6 +21,7 @@ def test_old_environment_cannot_reactivate_retired_renderers():
     settings = Settings(
         _env_file=None,
         hyperframes_enabled=True,
+        hyperframes_local_qualification_enabled=True,
         motion_canvas_enabled=True,
         remotion_enabled=True,
         remotion_native_enabled=True,
@@ -35,7 +36,9 @@ def test_old_environment_cannot_reactivate_retired_renderers():
             settings.studio_alight_motion_enabled,
         )
     )
-    assert not hasattr(settings, "hyperframes_enabled")
+    # Legacy names remain loadable for compatibility, but may never reactivate a renderer.
+    assert settings.hyperframes_enabled is False
+    assert settings.hyperframes_local_qualification_enabled is False
     assert settings.studio_editorial_motion_provider == "craft.effectcraft"
     assert VIDEO_RENDER_PROVIDERS == {}
 

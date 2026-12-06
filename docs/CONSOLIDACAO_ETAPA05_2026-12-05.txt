@@ -1,0 +1,321 @@
+CLICKO STUDIOS — CONSOLIDAÇÃO / PROMPT 05
+Data de referência: 05/12/2026, America/Sao_Paulo
+Repositório: C:\Users\pedro\Downloads\Clicko\res
+
+1. CONCLUSÃO EXECUTIVA
+
+Implementadas otimizações pontuais de Projetos/Tarefas e Biblioteca, paginação
+acessível, correções de feedback e eliminação de uma nota de qualidade presumida.
+Identidade, arquitetura, integrações, permissões e dados existentes preservados.
+Nenhuma opção do menu foi adicionada, removida, renomeada ou reordenada nesta
+etapa. Cinco arquivos congelados conferem com seus hashes do início da etapa.
+
+Esta etapa NÃO homologa a plataforma para produção. A regressão Python ainda
+possui 161 falhas e 15 skips. Renderizador nativo, infraestrutura distribuída,
+provedores, redes sociais e billing continuam exigindo homologação específica.
+Não houve inferência nova, publicação, cobrança, deploy, push, alteração de
+credencial, domínio, modelo, regra comercial ou migração de dados de usuários.
+
+2. BASE E MÉTODO
+
+Foi lido integralmente o Prompt 05 e revisado o relatório da etapa 04, confrontando
+os pontos com o código atual. A árvore já continha muitas alterações locais e
+arquivos não versionados de etapas anteriores. Não foram descartados ou incluídos
+automaticamente em commit; a lista abaixo descreve apenas o incremento desta etapa.
+
+Fluxos verificados no navegador em ambiente isolado: interface React -> APIs
+Express -> repositório operacional e bridge FastAPI -> armazenamento local ->
+recarga e apresentação. As operações usaram fixtures declaradas, não dados de
+clientes. Fixtures não são respostas de IA nem homologação de serviços externos.
+
+Ambiente QA: frontend 127.0.0.1:3116, FastAPI 127.0.0.1:8316, stores privados em
+.codex-runtime/qa04-stage05-UIssW3. Sem provedores, scheduler, worker de automação
+externa ou pagamentos ativados. Foram preparados 800 projetos, 10.000 tarefas e
+85 uploads (9 PNG reais e 76 arquivos de texto), todos identificados como QA05.
+Os dados de QA foram preservados para inspeção; não substituem dados do usuário.
+Os processos de QA e as abas temporárias foram encerrados após a conferência.
+O servidor habitual localhost:3000 não foi reiniciado para esta auditoria.
+
+3. PROBLEMAS COMPROVADOS E CORREÇÕES
+
+P05-01 — Resumo de projetos com varredura repetida de todas as tarefas.
+Antes: filtro de tarefas para cada projeto, além de buscas repetidas de nomes.
+Agora: índice local por workspace/projeto/tarefa e mapas de nomes; contagem em
+uma passagem. Tarefas órfãs, de outro workspace ou cliente incompatível não entram
+no índice. A autorização continua obrigatória no backend; o índice não a substitui.
+Não existe cache global entre usuários. Referências da Biblioteca só são montadas
+quando o detalhe da tarefa está aberto. Contexto da KLIC segue o cliente do
+projeto selecionado, não um cliente ativo sem relação com a seleção.
+
+P05-02 — Listas extensas sem limite de elementos montados.
+Agora: 25 projetos, 50 tarefas e 40 itens de Biblioteca por página, sem descartar
+os demais resultados. Filtros reiniciam a página; páginas obsoletas são limitadas
+ao intervalo válido. Totais do Kanban representam todos os resultados filtrados,
+com explicação explícita quando há mais de uma página. Desktop/celular mantêm
+acesso aos controles. No reteste foi corrigido o pager de projetos que ficava
+dentro da faixa horizontal móvel: agora ele fica abaixo e fora dessa faixa.
+
+P05-03 — Biblioteca normalizava e ordenava a coleção em renderizações repetidas.
+Agora: índice memoizado por galeria autorizada, pesquisa sem distinção de acentos,
+ordenação preservada, query adiada sem atrasar a digitação controlada e estado
+aria-busy. Pastas e arquivos compartilham o limite de 40 cartões. Seleção por ID
+continua consultando toda a coleção; pastas fora da página podem ser escolhidas
+no detalhe do arquivo. Preview lazy/IntersectionObserver, download, uploads,
+arrastar, editor nativo e formatos existentes foram reaproveitados, não recriados.
+
+P05-04 — Busca superior perdia o nome acessível ao ocultar o texto no celular.
+Corrigido com aria-label no botão existente. Nenhuma opção de navegação mudou.
+Paginação possui nomes, limites, foco visível, status de intervalo e botões
+operáveis por teclado; área mínima de toque 40 px. Modais existentes preservados.
+
+P05-05 — Configurações sugeriam sincronização maior que a implementada.
+Nota e sucesso agora distinguem avatar salvo na conta de campos ainda exclusivos
+do navegador; e-mail de preferência não é mudança de login. Erros de quota e
+bloqueio de armazenamento orientam recuperação sem declarar sucesso. Mensagem
+concreta de falha é preservada e feedback é anunciado como status/alerta.
+Não foi inventado um endpoint de preferências: sincronização multidispositivo
+dessas preferências continua pendente.
+
+P05-06 — Conteúdo sem aiScore recebia 90; zero também era substituído.
+Agora só é aceito um valor efetivamente fornecido, finito e entre 0 e 100.
+Ausência permanece ausência; zero válido permanece zero. Não é uma nova métrica
+de IA ou promessa de que valores fornecidos foram auditados por um provedor.
+
+P05-07 — Splash forçava espera fixa de 780 ms.
+Removida a espera artificial: saída após estado de sessão/governança resolvido,
+no próximo frame, com cancelamento na limpeza. Sem bypass novo ou alteração de
+autenticação. Não foi medido LCP/tempo total para atribuir ganho de 780 ms ao site.
+
+4. MEDIÇÕES COMPARÁVEIS — ESCOPO LIMITADO
+
+Microbenchmark Projetos: mesma fixture de 800 projetos/10.000 tarefas, algoritmo
+anterior preservado no script, igualdade de resultado verificada. Node 24.15,
+5 aquecimentos e 25 amostras por algoritmo no mesmo processo.
+Resumo anterior: mediana 46,50 ms; p95 89,19 ms.
+Índice novo + resumo: mediana 1,80 ms; p95 2,32 ms.
+A primeira versão do índice normalizava textos desnecessariamente e media
+33,31 ms; essa antecipação foi removida. Log inicial foi mantido.
+
+Microbenchmark Biblioteca: 10.000 itens sintéticos, quatro consultas por amostra,
+igualdade de filtragem/ordenação verificada, 5 aquecimentos e 25 amostras.
+Anterior: mediana 177,56 ms; p95 179,51 ms.
+Busca com índice reutilizado: mediana 1,63 ms; p95 1,89 ms.
+Construção inicial do índice medida separadamente: 68,41 ms. Esse custo retorna
+quando a coleção muda; não foi omitido para simular ganho no carregamento inicial.
+
+São cálculos em memória, NÃO latência de rede, FPS, SLA, tempo de navegação ou
+teste de milhares de usuários simultâneos. RSS observado foi 91,8 MiB no processo
+de projetos e 106,5 MiB no de Biblioteca; não há comparação suficiente para
+afirmar redução de memória. Variações de carga da máquina afetam os tempos.
+
+Build antes/depois, bytes gzip do HTML inicial:
+- JS principal: 133.618 -> 133.741 (+123).
+- CSS principal: 50.822 -> 50.862 (+40).
+- Total JS de todos os chunks: 2.183.876 -> 2.188.817 bytes sem compressão.
+- Chunks JS: 69 -> 70. Sem biblioteca nova ou troca de tecnologia.
+Não houve redução do bundle inicial; houve pequeno acréscimo pelas melhorias.
+Code splitting existente foi preservado; não foi alegado ganho de carregamento
+sem Web Vitals comparáveis. Exportadores e ferramentas pesadas continuam lazy.
+
+Paginação é CLIENT-SIDE: as APIs ainda entregam coleções completas dentro dos
+limites existentes. Menos DOM não equivale a menos bytes de API ou consultas SQL.
+Paginação de servidor/índices SQL e carga distribuída precisam de infraestrutura
+e contrato específicos, não foram inventados ou declarados concluídos.
+
+5. TESTES EXECUTADOS E COMPARAÇÃO
+
+Última bateria completa Node: 441 aprovados, 0 falhas, 0 skips.
+Scripts de fronteira privada/configuração social: 9 aprovados, 0 falhas.
+Acrescentados 13 casos em seis arquivos (paginação, índice de projetos, Biblioteca,
+nota opcional, feedback de preferências, acessibilidade SSR da paginação).
+TypeScript/npm run lint: aprovado. Este comando é tsc --noEmit, não ESLint.
+Build Vite + servidor + attachment worker: aprovado. Fronteira dist/web e hash
+CSP conferidos. git diff --check aprovado (avisos de CRLF não são falhas).
+Python compileall: aprovado; pip check: sem requisitos quebrados.
+
+Python completo atual: 1.610 casos, 1.434 aprovados, 161 falhas, 15 skips, sem
+erros de preparação, 46 warnings; duração 18min05s. Execução com bloqueio de rede
+da auditoria e providers desativados. Não foram chamados serviços reais para
+forçar aprovação. Esse bloqueio não é isolamento absoluto de subprocessos/OS.
+
+Total automatizado único entre as três baterias: 2.060 casos; 1.884 aprovados,
+161 falhas e 15 skips. Retestes não foram somados como novos casos.
+Etapa 04 consolidada: 1.433/162/15 em Python e 428+9 aprovados em Node/scripts.
+Comparação por classname::nome: nenhum novo caso Python reprovado. Apenas
+test_cli_writes_a_non_promotable_calibration_report passou onde falhara antes;
+sem mudança Python nesta etapa, isso NÃO foi atribuído a uma correção de produto.
+
+Uma execução Node simultânea com Python/build encerrou devMode.test sem chegar
+a executar os dois testes do arquivo. Causa não confirmada. O log negativo
+foi preservado. Reteste integral com concorrência 2 e nova execução integral com
+concorrência padrão passaram: 441+9. Nenhum teste foi removido/desabilitado.
+
+As 161 falhas restantes continuam em contratos de motores aposentados, runtime
+nativo ausente, verificações de supply chain/evidências e outros contratos a triar.
+Todos os IDs e resultados estão no JSON/XML atual; não foram substituídos por
+resultados antigos favoráveis. Stubs existentes validam contratos, não provedores.
+
+6. NAVEGADOR, RESPONSIVIDADE E ACESSIBILIDADE
+
+Observações funcionais, separadas do número automatizado acima:
+- Projetos: páginas 1–25/26–50 de 800; seleção acompanha a nova página.
+- Tarefas: 1–50/51–100/101–142; filtro Tarefa 129 recupera um único resultado.
+- Edição de descrição salva pela API, recuperada após recarga; Escape fecha e
+  devolve foco ao cartão de origem. Busy durante salvamento foi observado.
+- Biblioteca: 1–40/41–80/81–85; busca encontra imagem fora da página atual.
+- PNG 96x96 carregou realmente; legenda salva; pasta criada; arquivo movido para
+  a pasta pelo formulário e recuperado lá após recarga/reinício do QA.
+- Busca inexistente mostra Nenhum resultado, não biblioteca vazia enganosa.
+- Perfil pessoal não exibe os uploads corporativos; retorno ao Corporativo
+  recupera a coleção. Esse teste usa perfis QA, não contas reais de produção.
+- Em 375x812, controles de página operáveis por Enter, foco visível, área 40 px,
+  sem overflow horizontal da página observado (scrollWidth 360, viewport 375).
+- Em 768x1024, composição de Projetos/Biblioteca e tema claro revisados; largura
+  de documento 753 em viewport 768. Desktop usa viewport padrão do navegador.
+- Configurações: nota local visível e salvamento de preferência com sucesso
+  honesto. Temas claro/escuro alternados e QA retornado ao escuro.
+- Dashboard -> KLIC e menu -> Studios abrem destinos existentes. Nenhuma voz,
+  inferência ou geração foi acionada para confundir tela aberta com integração.
+
+Continua observável o aviso WebSocket do cliente Vite no QA com HMR desativado,
+já registrado na etapa 04. Não foi escondido com hack; não é o runtime de produção.
+Não foram homologados leitor de tela real, contraste WCAG completo, todos os
+modais/editores/dispositivos ou desempenho de renderização nativa a 60 FPS.
+
+7. SEGURANÇA, PERSISTÊNCIA E LIMITAÇÕES
+
+Não houve novo backend, cache compartilhado, dependência ou mudança de sessão.
+Caches/índices são locais à view e recriados ao mudar usuário/workspace. Testes
+mantêm origem, CSRF, revogação, permissões, concorrência, idempotência e isolamento.
+Isso não é pentest certificado nem certificação de ausência de vulnerabilidades.
+Dados sensíveis/credenciais não foram impressos e o diretório privado res2 não
+foi usado. Artefatos de QA não contêm credenciais de contas reais.
+
+npm audit atual: 6 alertas moderados, 0 altos e 0 críticos, cadeia transitiva
+ExcelJS/archiver/glob/zip-stream. Sem audit --force ou alteração de dependências.
+pip check atual aprovado; pip-audit da etapa 04 sem avisos conhecidos foi mantido
+como evidência ANTERIOR, não nova varredura de Python/OS/modelos nesta etapa.
+
+Stores operacionais locais e SQLite foram exercitados. Não havia PostgreSQL,
+Redis/filas e S3 de homologação para comprovar multi-instância, recuperação remota,
+failover ou SLA. Não foram ativados serviços externos, pagos ou dados reais.
+Workers, autenticação HTTPS/domínio, backup remoto e tokens sociais continuam
+dependentes da preparação/homologação descritas na etapa 03/04.
+
+8. CLASSIFICAÇÃO INDIVIDUAL DOS MÓDULOS
+
+Nenhum módulo recebe homologação de PRODUÇÃO apenas por esta etapa.
+
+Dashboard — funcional com ressalvas locais. Navegação/atalhos e ausência de
+atividade real coerentes; dados iniciais demonstrativos seguem identificados.
+KLIC AI — contratos locais funcionais; DEPENDE de serviços/credenciais e
+homologação de inferência/voz. Contexto do projeto foi alinhado, agentes preservados.
+Studios Imagem — PENDÊNCIAS na regressão/runtime nativo e provedores. UI abre;
+isso não comprova geração/exportação completa. Motor/estrutura não alterados.
+Studios Vídeo — PENDÊNCIAS na regressão/runtime nativo e geração externa.
+Motion Design — PENDÊNCIAS de pipeline nativo/evidências; FFmpeg isolado não é
+MP4 nativo final homologado. Não se reativou renderer aposentado para simular êxito.
+Publicidade — implementação preservada; funcionalidades dependentes de Studios
+e IA compartilham esses bloqueios, sem homologação final de campanha externa.
+Biblioteca — funcional com ressalvas; fluxo LOCAL homologado para pasta/upload,
+preview/metadados/mover/recarga/paginação e isolamento QA; S3/exportação nativa pendentes.
+Calendário — funcional com ressalvas em contratos locais; publicação agendada
+real e retomada do scheduler dependem de rede/worker autorizado.
+Caixa de Entrada — DEPENDE das APIs sociais para recebimento/resposta reais;
+contratos de triagem locais não demonstram mensagem externa recebida/enviada.
+Radar — funcional com ressalvas de fontes/cobertura; nenhuma pesquisa externa
+nova nesta etapa. Nenhuma tendência foi fabricada para preencher a tela.
+Analytics — DEPENDE de contas e métricas reais; ausência não virou zero inventado.
+Contas Conectadas — DEPENDE de credenciais/consentimento e testes por cada uma
+das oito redes. OAuth/refresh/publicação reais não foram executados nesta etapa.
+Clientes — funcional com ressalvas nos contratos locais e escopos; dados iniciais
+demonstrativos não foram declarados carteira operacional real.
+Projetos e Tarefas — fluxo LOCAL homologado para edição/persistência/consulta/
+paginação e testes de isolamento; com ressalvas de banco/carga distribuída.
+Aprovações — funcional com ressalvas nos contratos internos; aprovação não é
+publicação efetivada. Sem validação humana/entrega externa nesta etapa.
+Automações — executor interno testado localmente; fila/worker externo, failover,
+retomada contínua e efeitos externos ainda DEPENDEM de homologação autorizada.
+Equipe — funcional com ressalvas em papéis/contratos; convite/e-mail reais pendentes.
+Relatórios — exportadores/contratos locais; DEPENDE de métricas externas completas
+para homologar consistência de relatórios reais. Não recebeu opção nova no menu.
+Configurações — funcional com ressalvas locais; feedback corrigido, mas
+sincronização completa de preferências entre dispositivos permanece PENDENTE.
+Autenticação/permissões — testes locais aprovados com ressalva: HTTPS/proxy,
+domínio, perfis e armazenamento compartilhado de produção não homologados.
+Planos/assinaturas/créditos — contratos locais de gates/webhooks/idempotência
+aprovados; billing comercial/checkout real DEPENDE de homologação externa.
+
+9. ARQUIVOS DO INCREMENTO
+
+Modificados pontualmente nesta etapa (não atribuir todo o diff histórico):
+- src/App.tsx
+- src/components/Header.tsx
+- src/components/SettingsView.tsx e SettingsView.css
+- src/components/LibraryView.css
+- src/components/operations/ProjectsView.tsx e operations.css
+- src/studios/library/StudioCreations.tsx
+
+Novos componentes/seletores puros:
+- src/components/ListPagination.tsx e ListPagination.css
+- src/utils/pagination.ts, optionalScore.ts
+- src/operations/projectIndex.ts, settingsFeedback.ts
+- src/studios/library/libraryIndex.ts
+Seis arquivos .test correspondentes: ListPagination, pagination, optionalScore,
+projectIndex, settingsFeedback, libraryIndex.
+
+Scripts novos: qa05-volume.ts, qa05-seed.ts, qa05-results.ps1,
+benchmark-projects.ts, benchmark-library.ts, build-metrics.mjs.
+Este relatório. Nenhum arquivo de backend/API de produto foi modificado na etapa.
+Sidebar.tsx, navigation/modules.ts, types.ts, security/accessControl.ts e
+SpotlightModal.tsx conferem byte a byte com o baseline da etapa.
+
+10. EVIDÊNCIAS E REPRODUÇÃO
+
+Artifacts da conversa:
+C:\Users\pedro\Documents\Codex\2026-08-15\fa-a-git-pull-no-projeto\artifacts
+- etapa05-projetos-benchmark-inicial.json e -final.json
+- etapa05-biblioteca-benchmark.json
+- etapa05-build-antes.json e -depois.json, etapa05-build.log
+- etapa05-typescript-final.log
+- etapa05-node-final.log (execução negativa preservada)
+- etapa05-node-regressao.log, etapa05-node-reteste-completo.log
+- etapa05-python-completo.log/.xml, etapa05-python-resultados.json
+- etapa05-npm-audit.json, etapa05-pip-check.log, etapa05-python-compile.log
+- etapa05-menu-baseline.json e etapa05-menu-final.json
+- etapa05-volume-seed.json, etapa05-library-seed.json e logs privados do QA
+
+Reprodução sem serviços reais: npm run lint; npm test; npm run build;
+node --import tsx scripts/benchmark-projects.ts;
+node --import tsx scripts/benchmark-library.ts; node scripts/build-metrics.mjs.
+Python: no diretório backend, PYTHONPATH=<repo>/scripts, FFmpeg no PATH,
+providers/outbound desativados; python -m pytest -p audit_network_guard
+-o addopts= -o faulthandler_timeout=90 --tb=short -q --junitxml=<QA>/resultados.xml.
+Não carregar credenciais reais para executar testes presumindo que seus stubs
+cubram todo efeito externo. Os scripts de seed só atendem o QA nomeado e local.
+
+11. CHECKLIST COMERCIAL E OPERACIONAL
+
+[x] Menu/identidade/funcionalidades e alterações locais preservados.
+[x] Gargalos de cálculo medidos e reduzidos; limites de DOM com acesso a todas as páginas.
+[x] Testes novos, TypeScript, build, Node/scripts aprovados e Python completo registrado.
+[x] Feedback honesto de preferências, dados ausentes e dependências não habilitadas.
+[x] Responsividade/teclado/temas dos fluxos alterados e isolamento QA conferidos.
+[ ] Triar e corrigir as 161 falhas e justificar/resolver os 15 skips restantes.
+[ ] Disponibilizar Craft/runtime nativo e gerar/reproduzir projetos finais completos.
+[ ] Requalificar supply chain, locks/bundles/licenças e novas evidências rastreáveis.
+[ ] Homologar PostgreSQL, Redis/workers, storage privado, backups e restauração real.
+[ ] Contratar/medir paginação de servidor e carga multiusuário com infra real.
+[ ] Centralizar preferências ainda browser-only com migração segura e recuperação.
+[ ] Homologar produção HTTPS/proxy/sessões/permissões e isolamento entre tenants.
+[ ] Configurar/autorizar individualmente OAuth, refresh, publicação, métricas e inbox.
+[ ] Autorizar e medir inferência/voz/geração reais com orçamento e modelos preservados.
+[ ] Homologar billing em ambiente de teste, e-mail transacional e convites.
+[ ] Revisar os 6 alertas moderados sem substituição incompatível/destrutiva.
+[ ] Validar acessibilidade com leitor de tela/contraste e matriz ampliada de dispositivos.
+[ ] Medir Web Vitals, latência real e capacidade concorrente antes de prometer SLA.
+[ ] Repetir E2E/regressão após as integrações e aprovar liberação explicitamente.
+
+Conclusão: há evolução local verificável de performance e usabilidade, sem
+redesign, migração ou troca de serviços. As pendências acima continuam explícitas;
+terminar esta etapa de otimização não torna a Clicko pronta para usuários reais.

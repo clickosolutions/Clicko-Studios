@@ -5,11 +5,25 @@ import type { AuditLogEntry } from '../types';
 import { localizeAuditToken, localizeResource } from '../utils/localization';
 import { csvCell } from '../utils/csv';
 import { ClickoLoader } from './ClickoLoader';
+import { operationRequest } from '../operations/api';
+import { hasPermission } from '../security/accessControl';
 
 const formatDateTime = (value: string) => Number.isFinite(Date.parse(value)) ? new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(value)) : 'Data indisponível';
 
 export const AuditLogsView: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
-  const { auditLogs, loading, workspace } = useGovernance();
+  const { auditLogs: governanceLogs, loading, workspace, currentUser } = useGovernance();
+  const [operationalLogs,setOperationalLogs]=React.useState<AuditLogEntry[]>([]);
+  const [operationalError,setOperationalError]=React.useState('');
+  const auditAllowed=hasPermission(currentUser,'audit.read');
+  React.useEffect(()=>{
+    setOperationalLogs([]);setOperationalError('');if(!workspace?.id||!auditAllowed)return;
+    const workspaceId=workspace.id;const controller=new AbortController();
+    void operationRequest<{events:AuditLogEntry[]}>(workspaceId,'/events',{signal:controller.signal})
+      .then(data=>{if(!controller.signal.aborted)setOperationalLogs(data.events.filter(row=>row.workspaceId===workspaceId));})
+      .catch(()=>{if(!controller.signal.aborted)setOperationalError('Os registros operacionais adicionais não puderam ser carregados. Os registros de governança continuam disponíveis.');});
+    return()=>controller.abort();
+  },[workspace?.id,auditAllowed,currentUser?.id]);
+  const auditLogs=React.useMemo(()=>[...governanceLogs,...operationalLogs.filter(row=>row.workspaceId===workspace?.id)].sort((a,b)=>b.createdAt.localeCompare(a.createdAt)),[governanceLogs,operationalLogs,workspace?.id]);
   const [query, setQuery] = React.useState('');
   const [moduleFilter, setModuleFilter] = React.useState('all');
   const [actorFilter, setActorFilter] = React.useState('all');
@@ -36,6 +50,7 @@ export const AuditLogsView: React.FC<{ embedded?: boolean }> = ({ embedded = fal
   };
 
   return <div className={`clicko-audit-log w-full space-y-5 ${embedded ? 'p-0' : 'mx-auto max-w-[1400px] p-5 md:p-7'}`}>
+    {operationalError&&<p role="status" className="text-xs text-[#808080]">{operationalError}</p>}
     <header className="flex flex-wrap items-end justify-between gap-4 border-b border-white/[0.06] pb-5">
       <div><div className="mb-2 flex items-center gap-2 text-[8px] uppercase tracking-[0.18em] text-[#FF7F50]"><ShieldCheck className="h-3.5 w-3.5" />Segurança e rastreabilidade</div>{embedded ? <h3 className="text-[14px] font-semibold text-white">Atividades do ambiente</h3> : <h1 className="text-[22px] font-semibold text-white">Registros de auditoria</h1>}<p className="mt-1 text-[9px] leading-5 text-[#808080]">Eventos reais fornecidos pela governança de {workspace?.name || 'este ambiente'}.</p></div>
       <button type="button" onClick={exportCsv} disabled={!visible.length} className="flex h-9 items-center gap-2 rounded-lg border border-white/[0.07] px-3 text-[8px] text-[rgba(255,255,255,0.72)] hover:border-[#FF7F50]/25 hover:text-[#FF7F50] disabled:cursor-not-allowed disabled:opacity-35"><Download className="h-3.5 w-3.5" />Exportar CSV</button>

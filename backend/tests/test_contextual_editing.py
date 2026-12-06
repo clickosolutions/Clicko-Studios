@@ -1,5 +1,4 @@
 import shutil
-import struct
 import subprocess
 from datetime import UTC, datetime
 
@@ -8,6 +7,7 @@ import pytest
 from app.domain.studios.contextual_editing import ContextualPlanRequestV1
 from app.domain.studios.contracts import CreativeDocumentV1, VideoRenderRequestV1
 from app.providers.studios.contextual_render import inspect_document
+from app.providers.studios.media_runtime import h264_encoder, resolve_tool
 
 
 def document(width=320, height=320):
@@ -61,9 +61,13 @@ def request(doc):
 
 
 def ffmpeg(*args):
+    executable = resolve_tool("ffmpeg")
+    # These fixtures need H.264, not a particular optional GPL encoder. Use the
+    # same probed encoder as production, with real encoding/decoding assertions.
+    args = tuple(h264_encoder(executable) if arg == "libx264" else arg for arg in args)
     subprocess.run(
         [
-            "ffmpeg",
+            executable,
             "-hide_banner",
             "-loglevel",
             "error",

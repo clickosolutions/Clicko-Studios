@@ -11,6 +11,7 @@ import { socialProviderRegistry } from './integrations/providers/registry';
 import { SocialIntegrationRepository, type SocialIntegrationRepositoryPort, type SocialOwner } from './integrations/repository';
 import { PostgresSocialIntegrationRepository } from './integrations/postgresRepository';
 import { socialProviderIds, type FetchLike, type PublicSocialConnection, type SocialProvider, type SocialProviderId, type SocialPublishRequest, type StoredOAuthSelectionAccount, type StoredSocialConnection, type StoredScheduledPublication } from './integrations/types';
+import { inboxCapability, readYouTubeInbox } from './integrations/inbox';
 
 type AuthenticatedRequest = Request & { auth?: AuthContext };
 type RouterOptions = { dataFile?: string | null; fetch?: FetchLike; now?: () => number; repository?: SocialIntegrationRepositoryPort; schedulerIntervalMs?: number };
@@ -18,6 +19,19 @@ type RouterOptions = { dataFile?: string | null; fetch?: FetchLike; now?: () => 
 let readableRepository: SocialIntegrationRepositoryPort | undefined;
 let scheduledRunner: (() => Promise<void>) | undefined;
 let scheduledTimer: NodeJS.Timeout | undefined;
+let inboxReader: ((auth: AuthContext, connectionId: string, cursor?: string) => Promise<Awaited<ReturnType<typeof readYouTubeInbox>> & { connection: StoredSocialConnection }>) | undefined;
+
+export async function socialInboxCapabilities(auth: AuthContext) {
+  assertGovernanceAccess(auth, { permission: 'connections.read', module: 'connected-accounts' });
+  const owner: SocialOwner = { ownerType: readGovernanceAccountType(auth) === 'personal' ? 'personal' : 'workspace', ownerId: auth.workspaceId };
+  const rows = readableRepository ? await readableRepository.list(owner) : [];
+  return rows.filter(row => { try { assertGovernanceAccess(auth, { clientId: row.clientId, socialAccountId: row.id }); return true; } catch { return false; } })
+    .map(row => inboxCapability(row, socialExternalIntegrationsEnabled()));
+}
+export async function readSocialInbox(auth: AuthContext, connectionId: string, cursor?: string) {
+  if (!inboxReader) throw new SocialIntegrationError('SOCIAL_INBOX_UNAVAILABLE', 503, 'Integrações ainda não inicializadas.');
+  return inboxReader(auth, connectionId, cursor);
+}
 
 export async function runDueScheduledPublications() { await scheduledRunner?.(); }
 
@@ -32,6 +46,7 @@ export async function closeSocialIntegrationRepository() {
   scheduledRunner = undefined;
   await readableRepository?.close?.();
   readableRepository = undefined;
+  inboxReader = undefined;
 }
 
 const sha256 = (value: string) => createHash('sha256').update(value).digest('base64url');
@@ -241,6 +256,18 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
     return cipher;
   };
   const getProvider = (req: Request) => providers.get(providerId(req))!;
+  inboxReader = async (auth, connectionId, cursor) => {
+    assertGovernanceAccess(auth, { permission: 'connections.read', module: 'connected-accounts', socialAccountId: connectionId });
+    const owner: SocialOwner = { ownerType: readGovernanceAccountType(auth) === 'personal' ? 'personal' : 'workspace', ownerId: auth.workspaceId };
+    const stored = (await repository.list(owner)).find(item => item.id === connectionId);
+    if (!stored) throw new SocialIntegrationError('SOCIAL_CONNECTION_REQUIRED', 404, 'Conta não encontrada.');
+    assertGovernanceAccess(auth, { clientId: stored.clientId });
+    if (!inboxCapability(stored, socialExternalIntegrationsEnabled()).read) throw new SocialIntegrationError('SOCIAL_INBOX_UNAVAILABLE', 409, 'A caixa de entrada desta rede ainda não está habilitada.');
+    const provider = providers.get(stored.provider)!;
+    const connection = await refreshConnection(owner, provider, stored);
+    const result = await readYouTubeInbox(providerContext(provider, fetcher), { accessToken: requireCipher().decrypt(connection.accessTokenEncrypted), scopes: connection.scopes }, connection, cursor);
+    return { ...result, connection };
+  };
   const respondError = (res: Response, error: unknown, requestId = randomUUID()) => {
     const failure = publicIntegrationError(error);
     console.warn('SOCIAL_INTEGRATION_EVENT', { requestId, code: failure.code, status: failure.status });
@@ -395,7 +422,7 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
       console.warn('SOCIAL_SCHEDULE_LOOP', { code: publicIntegrationError(error).code });
     } finally { schedulerBusy = false; }
   };
-  const intervalMs = options.schedulerIntervalMs ?? (process.env.NODE_ENV === 'test' ? 0 : 15_000);
+  const intervalMs = options.schedulerIntervalMs ?? (process.env.NODE_ENV === 'test' || process.env.SOCIAL_SCHEDULER_ENABLED === 'false' ? 0 : 15_000);
   if (intervalMs > 0) {
     if (scheduledTimer) clearInterval(scheduledTimer);
     scheduledTimer = setInterval(() => { void scheduledRunner?.(); }, intervalMs);

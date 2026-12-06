@@ -1,0 +1,193 @@
+CLICKO — OPERAÇÃO, MIGRAÇÃO E RECUPERAÇÃO SEGURA / ETAPA 03
+05/12/2026 — horário de Brasília
+
+ESTADO: preparação local; NÃO é um atestado de produção homologada.
+Nenhum comando deste roteiro foi aplicado a banco, conta de nuvem ou faturamento reais.
+
+1. TOPOLOGIA COMPATÍVEL COM O CÓDIGO ATUAL
+
+React/Vite continua o frontend. Express continua a API de governança e integrações.
+FastAPI, banco transacional, Redis/Celery e workers audiovisuais mantêm seus papéis.
+Não foi trocado modelo de IA, fornecedor, editor, projeto nativo ou motor de render.
+Foi aplicado um filtro de segurança no catálogo de propostas da IA: navegar no
+histórico (undo/redo) continua disponível manualmente, mas não pode ser comandado
+pelo modelo. Nenhuma geometria, animação, composição ou lógica criativa foi refeita.
+
+Express/governança e memória/conversas KLIC ainda têm repositórios JSON síncronos.
+O modo transitório exige uma única instância Node e volume privado persistente,
+com os três caminhos explícitos dentro de CLICKO_PERSISTENT_DATA_DIR.
+Uma trava exclusiva impede outro processo no mesmo volume. Nunca apague uma trava
+sem confirmar que o processo/host proprietário terminou e não há gravadores ativos.
+Após queda abrupta, examine host/PID e os arquivos .previous em manutenção; a trava
+não é removida automaticamente, evitando corrida entre hosts e reutilização de PID.
+
+Esse modo NÃO fornece alta disponibilidade nem escalabilidade horizontal da identidade.
+Não atende sozinho ao objetivo final de governança inteiramente em PostgreSQL.
+Não execute o antigo server/schema.sql: é um desenho com IDs e papéis diferentes dos
+repositórios atuais. Uma migração futura precisa mapear os IDs opacos, credenciais,
+associações, permissões, sessões e razão financeira, validar contagens/checksums e
+prever retorno ao estado anterior antes de abandonar os arquivos existentes.
+
+Vercel: o backend atual é bloqueado em VERCEL=1 por depender desses arquivos.
+Isso é uma restrição desta aplicação, não uma afirmação de que a plataforma não
+executa Node/Python/containers. Hospedar o frontend na Vercel é viável com uma
+fronteira de API/HTTPS/cookies homologada; não apontar o dist inteiro como público.
+O build agora separa dist/web (única saída pública) de dist/server.js e do worker.
+O comando build verifica essa fronteira e o hash CSP do script de tema realmente gerado.
+Qualquer projeto de hospedagem com outputDirectory antigo deve ser revisado antes
+de deploy; não foi alterada configuração externa de Vercel nesta etapa.
+Não transportar uma sessão em localStorage para contornar cookies entre origens.
+Workers que precisam sobreviver a requisições/deploys, modelos/FFmpeg e arquivos
+permanentes precisam de serviços duráveis/filas/armazenamento compatíveis e testados.
+
+2. VARIÁVEIS E PREPARAÇÃO (SEM SEGREDOS NO GIT)
+
+Use deploy/production.env.example apenas como inventário, NÃO como configuração válida.
+Manter desenvolvimento, homologação e produção com bancos, buckets, chaves, callbacks
+e usuários separados. Não copiar .codex-runtime ou .env local para o deploy.
+Credenciais, chave de cifra OAuth e chave de backup devem ficar em gestor de segredos;
+rotação requer preservação das chaves necessárias para decifrar o histórico.
+
+SOCIAL_DATABASE_URL/CLICKO_OPERATIONS_DATABASE_URL: PostgreSQL com certificado confiável.
+O código Node força verificação TLS e retira opções da URL que a sobrescreveriam.
+Banco com CA privada exige instalar essa CA no host de maneira controlada, nunca
+desativar a verificação. Limites de pools Node: social 12, operações 3, Radar 3,
+rascunhos 3, rate limiting 2; dimensionar junto com os pools Python/workers.
+Python DATABASE_URL exige sslmode=verify-full; segredo de sessão com >=32 caracteres.
+JWT da API Python agora exige emissor/finalidade e versão criptográfica da senha;
+trocar a senha invalida os tokens anteriores sem migrar colunas do banco. Tokens
+legados sem esses campos exigirão novo login na API Python; senhas não foram alteradas.
+Não expor a API Python diretamente se a topologia pretendida é somente ponte interna.
+
+Reverse proxy: HTTPS válido, encaminhamento higienizado, IP/CIDR exato em
+CLICKO_TRUST_PROXY e porta Node não pública. APIs de produção rejeitam HTTP simples
+(health/ready são exceções para sondas privadas). CORS Python exige origens HTTPS
+explícitas; nunca wildcard com credenciais. Cookies Node são HttpOnly/Secure/Strict.
+OAuth usa cookie de vínculo Lax específico do callback; não mudar para Strict sem
+testar o retorno do provedor. Callbacks devem coincidir exatamente com PUBLIC_APP_URL.
+
+3. MIGRAÇÕES ADITIVAS / AMBIENTE AUTORIZADO
+
+Node: npm run migrate:security apenas mostra versão/checksum, sem conexão ao banco.
+Depois de backup e autorização no banco de homologação:
+  npm run migrate:security -- --apply
+Aplica uma transação com advisory lock e registro de checksum; reaplicar a mesma
+versão é idempotente. Não usa DROP/DELETE de dados do usuário. São criadas as tabelas
+clicko_private_drafts e clicko_rate_limits/índice de expiração. DDL equivalente também
+é inicializado pelos adaptadores já utilizados no app; homologar permissões de DDL
+e, antes de escala, separar usuário migrador do usuário de execução.
+
+Migração social: npm run migrate:social continua existente; só executar com banco e
+backup autorizados. Revisar suas migrações e não reaplicar esquemas de outro serviço.
+Python: consultar alembic heads/history e gerar/revisar SQL antes de alembic upgrade head
+em cópia de homologação. As mudanças desta etapa não adicionam colunas Python.
+Não executar upgrade no banco real sem backup restaurado e verificação das revisões.
+Nenhuma migração PostgreSQL foi executada nesta etapa por ausência de banco de teste.
+
+Dependências Python atualizadas após auditoria: FastAPI/Starlette, PyJWT,
+pydantic-settings, python-multipart, Pillow, Brotli, cryptography, certifi e dnspython;
+pytest e pip locais também atualizados. Os requisitos foram fixados nas versões
+testadas. A pinagem Pillow do worker ONNX foi atualizada, mas a aceitação desse
+worker/modelo isolado precisa ser repetida em Python >=3.11 antes de construir ou
+promover sua imagem. Não foi modificado um worker remoto ou uma atestação existente.
+
+Rascunhos: Configurações > Segurança > Dados deste perfil. Migrar preserva uma cópia
+local antes do primeiro envio. A API verifica usuário/workspace, clientes autorizados,
+limite de 2 MB, campos proibidos, revisão CAS e até dez versões. Recuperação cria nova
+versão e guarda o estado anterior; conflito não é resolvido por sobrescrita automática.
+Cache legado por workspace continua intacto e só é elegível para leitura pelo Master;
+novos caches são separados por usuário/workspace. Arquivos binários, identidades,
+permissões, finanças, OAuth e projetos nativos NÃO são migrados por esse mecanismo.
+Preferências legadas de interface ainda têm armazenamento local: não são prova de
+identidade nem uma sincronização de todas as configurações entre dispositivos.
+As cópias de compatibilidade no navegador permanecem legíveis para o próprio perfil
+de navegador; usar dispositivo confiável. Limpeza só deve ocorrer após exportação e
+confirmação explícita, não foi apagado cache antigo para esconder dados.
+
+4. BACKUPS E RESTAURAÇÃO
+
+Ferramenta local: scripts/data-backup.mjs; AES-256-GCM, manifest cifrado, SHA-256 por
+arquivo, streaming e limites. A chave é independente, 32 bytes aleatórios codificados
+em base64url, fornecidos por CLICKO_BACKUP_ENCRYPTION_KEY, nunca pelo chat/Git/log.
+
+Somente em janela de manutenção, com TODOS os gravadores parados e trava de instância
+liberada, definir CLICKO_BACKUP_MAINTENANCE=true e executar:
+  node scripts/data-backup.mjs create --source <pasta-privada-exata> --destination <pasta-separada>
+Recusa diretórios amplos/públicos, links simbólicos, arquivos .lock/.tmp e fonte alterada.
+Não cria um backup consistente de PostgreSQL, Redis e S3 apenas copiando essa pasta.
+Não apontar a origem para a raiz do projeto, disco, perfil do usuário ou navegador.
+
+Restaurar SEMPRE em diretório NOVO, privado e separado da aplicação em uso:
+  node scripts/data-backup.mjs restore --backup <backup-exato> --target <novo-diretório>
+O comprovante <novo-diretório>.restore-verified.json só é criado após autenticação,
+contagens, tamanhos e checksums. Falha deixa uma cópia NÃO VERIFICADA para inspeção;
+nunca faz restauração sobre dados ativos. Validar login/isolamento/contagens em uma
+instância de homologação sem saída externa antes de trocar o volume de produção.
+
+Política preparada para ativação por operador (ainda NÃO agendada nem homologada):
+- PostgreSQL: backup diário e PITR/WAL conforme provedor, retenção inicial de 30 dias;
+  exportação lógica periódica para cofre independente e restauração mensal isolada.
+- JSON transitório: cópia cifrada em manutenção ou snapshot consistente do volume,
+  diário conforme janela acordada; reter 7 diários/4 semanais/3 mensais sem purga inicial.
+- Objetos S3: bucket privado, versionamento, retenção/lifecycle acordados e cópia fora
+  da conta principal. Inventário de chaves/checksums deve acompanhar a cópia do banco.
+- Redis: persistência AOF/snapshots com política de fsync e restauração homologada;
+  fila não deve ser o único registro de estado de uma operação.
+- Validar RPO/RTO medidos (metas devem ser acordadas; nenhuma medida foi inventada).
+- Após CADA backup, restaurar amostra/cópia controlada, verificar integridade e alertar
+  em falha, atraso >24h, espaço insuficiente ou perda da chave. Não eliminar backups
+  antigos antes de uma recuperação comprovada e autorização de retenção.
+
+Não foi criado agendamento que interrompa a aplicação ou altere serviço externo sem
+autoridade/topologia definida. O teste desta etapa restaurou fixtures, não dados reais
+de produção. Cron/timer/PITR/versionamento, retenção e alertas remotos ainda pendentes.
+
+5. FILAS, CUSTOS, INTEGRAÇÕES E OBSERVABILIDADE
+
+Automações internas existentes mantêm estado e efeitos na mesma transação/repositório,
+revalidam autor e escopo, limitam tentativas e não ativam publicação/mensagens externas.
+Celery mantém late ack, reject-on-worker-lost, prefetch 1 e estado persistente de jobs.
+Esses controles em código não comprovam Redis durável, restart de worker real ou
+conclusão de render: validar em homologação incluindo interrupção, retry e duplicidade.
+Nunca marcar completed no enqueue; exigir resultado persistido e artefato verificável.
+
+IA/voz: modelos e credenciais preservados; falhas são classificadas sem resposta
+sensível, orçamento/limites continuam fechados por padrão. Não houve inferência paga.
+OAuth: tokens cifrados e proprietário/escopo continuam validados; testar cada rede,
+escopo e formato com consentimento real controlado. UI disponível != publicação feita.
+Stripe: assinatura, tolerância temporal e idempotência de webhooks permanecem; nenhuma
+cobrança real habilitada. Usar modo de teste autorizado antes de habilitar live.
+
+Logs Node http.completed são JSON com requestId, método, categoria fixa, status e
+duração; não registram URL/query, IP, corpo, prompts, cookies ou credenciais. Erros
+de conexões ociosas do PostgreSQL agora têm listener sanitizado e não derrubam o
+processo por evento sem tratamento. A parada aguarda requisições e tick interno
+antes de fechar pools, com prazo de 15 segundos; queda forçada depende da recuperação
+durável do job, não de uma promessa em memória.
+HTTP públicos são sanitizados. Configurar coletor com retenção/acesso limitados.
+Alertas mínimos preparados para o operador: /api/ready 503, taxa 5xx, latência p95,
+429/503 do controle de segurança, job failed/stale, idade/tamanho das filas, banco/
+conexões, memória/disco e backups atrasados. Nenhum canal de alerta remoto foi criado.
+GET /api/health só informa processo; GET /api/ready depende de serviços reais e pode
+ser 503 nesta prévia com Studios desligado. Não substituir 503 por 200 para um deploy.
+
+6. PORTÃO DE LIBERAÇÃO
+
+[ ] PostgreSQL de homologação provisionado e migrações/constraints/rollback validados.
+[ ] Governança/razão/permissões migradas e homologadas, ou risco formalmente aceito de
+    instância única com volume persistente, backup/recuperação e indisponibilidade.
+[ ] Redis e workers reais: interrupção/retry/idempotência comprovados.
+[ ] S3 privado real: upload/URL assinada/expiração/isolamento/restore comprovados.
+[ ] Domínio/HTTPS/proxy/CORS/cookies/callbacks testados no endereço final.
+[ ] Login real, renovação, logout, recuperação por e-mail e perfis/equipe homologados.
+[ ] OAuth e billing teste com credenciais/consentimentos autorizados, sem live acidental.
+[ ] Alertas, retenção e restauração ponta a ponta ativos e testados.
+[ ] Dependências moderadas restantes avaliadas, carga/concurrency e limites medidos.
+[ ] Testes e revisão de segurança finais aprovados antes de qualquer autorização de deploy.
+
+Fontes técnicas primárias consultadas:
+https://node-postgres.com/features/ssl
+https://expressjs.com/en/guide/behind-proxies/
+https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html
+https://vercel.com/docs/functions/runtimes/node-js
+https://vercel.com/docs/functions/limitations

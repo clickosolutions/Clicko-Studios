@@ -27,6 +27,8 @@ import { postStatusLabel } from '../utils/localization';
 import { hasPermission } from '../security/accessControl';
 import { CLIENT_OPERATION_REQUIRED, clientOperationLabels, hasClientOperation, type ClientOperationRecord } from '../clients/clientOperations';
 import { useClientOperations } from '../clients/useClientOperations';
+import { resourcesForClient, needsClientReview, isUpcomingPlan } from '../clients/portfolioModel';
+import { EnvironmentDataNotice } from './EnvironmentDataNotice';
 import { brandIntelligenceCompleteness } from '../operations/brandIntelligence';
 import { klicPageScope, useKlicPageDetails } from '../klic/pageContext';
 import './WorkspaceView.css';
@@ -126,26 +128,25 @@ export function WorkspaceView({ onNavigate }: { onNavigate: (tab: NavigationTab)
 
   const approvalByContent = React.useMemo(() => new Map(approvals.map((approval) => [approval.contentId, approval])), [approvals]);
 
-  const portfolio = React.useMemo(() => clients.map((client, clientIndex) => {
-    const scopedPosts = posts.filter((post) => post.clientId === client.id || (!post.clientId && clientIndex === 0));
+  const portfolio = React.useMemo(() => clients.map((client) => {
+    const scopedPosts = resourcesForClient(posts, activeWorkspace.id, client.id);
     const production = scopedPosts.filter((post) => productionStatuses.has(post.status)).length;
-    const pending = scopedPosts.filter((post) => approvalStatuses.has(post.status) || approvalByContent.has(post.id)).length;
-    const upcoming = scopedPosts.filter((post) => post.status === 'scheduled' || Boolean(post.scheduledAt)).length;
+    const pending = scopedPosts.filter((post) => needsClientReview(post, approvalByContent.get(post.id))).length;
+    const upcoming = scopedPosts.filter((post) => isUpcomingPlan(post)).length;
     const activityDates = [client.lastActivityAt, client.updatedAt, ...scopedPosts.map((post) => post.createdAt)].filter(Boolean) as string[];
     const lastActivity = activityDates.sort((a, b) => +new Date(b) - +new Date(a))[0];
     return { client, production, pending, upcoming, lastActivity };
-  }), [approvalByContent, clients, posts]);
+  }), [approvalByContent, clients, posts, activeWorkspace.id]);
 
   const filteredPortfolio = portfolio.filter(({ client }) => {
     const matchesQuery = `${client.name} ${client.segment} ${client.responsibleName || ''}`.toLowerCase().includes(query.trim().toLowerCase());
     return matchesQuery && (filter === 'all' || (client.status || 'active') === filter);
   });
 
-  const activeClientIndex = activeClient ? clients.findIndex((client) => client.id === activeClient.id) : -1;
-  const clientPosts = activeClient ? posts.filter((post) => post.clientId === activeClient.id || (!post.clientId && activeClientIndex === 0)) : [];
-  const clientAssets = activeClient ? assets.filter((asset) => asset.clientId === activeClient.id || (!asset.clientId && activeClientIndex === 0)) : [];
+  const clientPosts = activeClient ? resourcesForClient(posts, activeWorkspace.id, activeClient.id) : [];
+  const clientAssets = activeClient ? resourcesForClient(assets, activeWorkspace.id, activeClient.id) : [];
   const clientApprovals = clientPosts.map((post) => ({ post, approval: approvalByContent.get(post.id) })).filter(({ post, approval }) => approval || approvalStatuses.has(post.status));
-  const scheduledPosts = clientPosts.filter((post) => post.scheduledAt || post.status === 'scheduled').sort((a, b) => +(new Date(a.scheduledAt || a.createdAt)) - +(new Date(b.scheduledAt || b.createdAt)));
+  const scheduledPosts = clientPosts.filter((post) => isUpcomingPlan(post)).sort((a, b) => +(new Date(a.scheduledAt!)) - +(new Date(b.scheduledAt!)));
   const recentPosts = [...clientPosts].sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt));
   const clientCampaigns = activeClient ? campaigns.filter((campaign) => campaign.clientId === activeClient.id || activeClient.activeCampaignIds.includes(campaign.id)) : [];
 
@@ -222,6 +223,8 @@ export function WorkspaceView({ onNavigate }: { onNavigate: (tab: NavigationTab)
   };
 
   return <div className="cx-clients-shell">
+    <EnvironmentDataNotice workspaceId={activeWorkspace.id} />
+    <p role="note" className="text-xs text-[#808080]">Perfis e planejamento desta carteira são locais. Cadastro no servidor não ativa licença nem confirma publicação nas redes.</p>
     {screen === 'portfolio' || !activeClient ? <>
       <header className="cx-clients-page-header">
         <div><span className="cx-eyebrow"><Building2 />Carteira de clientes</span><h1>Clientes</h1><p>Cadastre clientes sem custo. Uma operação própria exige assinatura ou adicional gerenciado.</p></div>
@@ -239,10 +242,10 @@ export function WorkspaceView({ onNavigate }: { onNavigate: (tab: NavigationTab)
         {filteredPortfolio.map(({ client, production, pending, upcoming, lastActivity }) => {
           const status = clientStatus[client.status || 'active'];
           return <button className="cx-client-row" key={client.id} onClick={() => openClient(client)}>
-            <span className="cx-client-identity"><ClientAvatar client={client} /><span><strong>{client.name}</strong><small>{client.segment}</small><em className={status.className}>{status.label}</em><em className="cx-operation-tag">{clientOperationLabels[operationByClient.get(client.id)?.operationState || 'registered']}</em></span></span>
+            <span className="cx-client-identity"><ClientAvatar client={client} /><span><strong>{client.name}</strong><small>{client.segment}</small><em className={status.className}>{status.label}</em><em className="cx-operation-tag">{operationByClient.has(client.id) ? clientOperationLabels[operationByClient.get(client.id)!.operationState] : 'Cadastro local · não sincronizado'}</em></span></span>
             <span data-label="Em produção"><strong>{production}</strong><small>conteúdos</small></span>
             <span data-label="Aguardando aprovação"><strong>{pending}</strong><small>pendentes</small></span>
-            <span data-label="Próximas publicações"><strong>{upcoming}</strong><small>programadas</small></span>
+            <span data-label="Próximas publicações"><strong>{upcoming}</strong><small>planejadas</small></span>
             <span data-label="Última atividade"><strong className="is-date">{formatDate(lastActivity, { day: '2-digit', month: 'short' })}</strong><small>atualização</small></span>
             <span data-label="Responsável" className="cx-client-owner"><UserRound /><span><strong>{client.responsibleName || 'Equipe Clicko'}</strong><small>responsável</small></span></span>
             <ChevronRight />

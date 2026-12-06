@@ -5,14 +5,16 @@ import { useOperations } from '../../context/OperationsContext';
 import { klicPageScope, useKlicPageDetails } from '../../klic/pageContext';
 import type { LibraryAsset } from '../../types';
 import { creationContentUrl, creationEditorUrl, studioLibraryApi, uploadContentUrl, type LibraryDetails, type LibraryUpload, type StudioCreation, type StudioFolder } from './studioLibrary';
+import { buildLibraryIndex, searchLibrary, normalizeLibrarySearch as normalize, libraryItemKey as itemKey } from './libraryIndex';
+import { pageWindow } from '../../utils/pagination';
+import { ListPagination } from '../../components/ListPagination';
+import '../../components/ListPagination.css';
 
 type Scope = { workspaceId: string; clientId?: string };
 type LegacyItem = LibraryDetails & { id: string; createdAt: string; kind: 'image' | 'video' | 'file'; source: 'legacy'; url?: string };
 type Item = StudioCreation | LibraryUpload | LegacyItem;
 const accept = 'image/png,image/jpeg,image/webp,video/mp4,application/pdf,text/plain,audio/wav,audio/mpeg,audio/flac';
 const isCreation = (item: Item): item is StudioCreation => item.source === 'export' || item.source === 'generated';
-const itemKey = (item: Item) => `${item.source}:${item.id}`;
-const normalize = (text: string) => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase('pt-BR');
 const rootDropTarget = 'library:root';
 
 export function LibraryGallery({ onOpenStudio }: { onOpenStudio?: () => void }) {
@@ -35,6 +37,8 @@ function Gallery({ workspaceId, clientId, image, video, legacy, updateAsset, onO
   const [folders, setFolders] = React.useState<StudioFolder[]>([]);
   const [folder, setFolder] = React.useState<string | null>(null);
   const [query, setQuery] = React.useState('');
+  const [page, setPage] = React.useState(1);
+  const deferredQuery = React.useDeferredValue(query);
   const [selected, setSelected] = React.useState<string | undefined>();
   const [newFolder, setNewFolder] = React.useState(false);
   const [name, setName] = React.useState('');
@@ -82,20 +86,30 @@ function Gallery({ workspaceId, clientId, image, video, legacy, updateAsset, onO
 
   useKlicPageDetails('library', klicPageScope(workspaceId, clientId), { view: 'biblioteca',
     filters: { busca: query, pasta: folder || '' } });
-  const activeFolder = folders.find(item => item.id === folder);
-  const needle = normalize(query.trim());
-  const remoteIds = new Set(remote.map(item => item.id));
-  const folderIds = new Set(folders.map(item => item.id));
-  const items: Item[] = [...remote, ...legacy.filter(asset => !remoteIds.has(asset.id)).map((asset): LegacyItem => ({
-    id: asset.id, title: asset.title, caption: asset.description || '', source: 'legacy', createdAt: asset.createdAt,
-    kind: asset.type === 'image' || asset.type === 'video' ? asset.type : 'file',
-    url: asset.url, folderId: asset.libraryFolderId || null,
-  }))];
-  const visible = items.filter(item => (activeFolder ? item.folderId === folder : needle || !item.folderId || !folderIds.has(item.folderId))
-    && (!needle || normalize(`${item.title} ${item.caption || ''}`).includes(needle)))
-    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt) || itemKey(a).localeCompare(itemKey(b)));
-  const visibleFolders = activeFolder ? [] : folders.filter(item => !needle || normalize(item.name).includes(needle));
-  const active = items.find(item => itemKey(item) === selected);
+  const activeFolder = React.useMemo(() => folders.find(item => item.id === folder), [folders, folder]);
+  const needle = normalize(deferredQuery.trim());
+  const folderIds = React.useMemo(() => new Set(folders.map(item => item.id)), [folders]);
+  const items = React.useMemo<Item[]>(() => {
+    const remoteIds = new Set(remote.map(item => item.id));
+    return [...remote, ...legacy.filter(asset => !remoteIds.has(asset.id)).map((asset): LegacyItem => ({
+      id: asset.id, title: asset.title, caption: asset.description || '', source: 'legacy', createdAt: asset.createdAt,
+      kind: asset.type === 'image' || asset.type === 'video' ? asset.type : 'file',
+      url: asset.url, folderId: asset.libraryFolderId || null,
+    }))];
+  }, [remote, legacy]);
+  const index = React.useMemo(() => buildLibraryIndex(items), [items]);
+  const visible = React.useMemo(() => searchLibrary(index, folderIds, activeFolder?.id || null, deferredQuery),
+    [index, folderIds, activeFolder?.id, deferredQuery]);
+  const visibleFolders = React.useMemo(() => activeFolder ? [] : folders.filter(item => !needle || normalize(item.name).includes(needle)),
+    [activeFolder, folders, needle]);
+  type GalleryEntry = { kind: 'folder'; folder: StudioFolder } | { kind: 'file'; item: Item };
+  const entries = React.useMemo<GalleryEntry[]>(() => [...visibleFolders.map(folder => ({ kind: 'folder' as const, folder })),
+    ...visible.map(item => ({ kind: 'file' as const, item }))], [visibleFolders, visible]);
+  const windowed = pageWindow(entries, page, 40);
+  const shownFolders = windowed.items.flatMap(entry => entry.kind === 'folder' ? [entry.folder] : []);
+  const shownItems = windowed.items.flatMap(entry => entry.kind === 'file' ? [entry.item] : []);
+  const active = selected ? index.byKey.get(selected) : undefined;
+  function navigateFolder(id: string | null) { setFolder(id); setQuery(''); setPage(1); }
 
   async function mutate(label: string, operation: (signal: AbortSignal) => Promise<void>) {
     if (mutation.current) return;
@@ -122,7 +136,7 @@ function Gallery({ workspaceId, clientId, image, video, legacy, updateAsset, onO
         } catch (cause) { failures.push(`${file.name}: ${cause instanceof Error ? cause.message : 'falha no envio'}`); }
       }
       if (signal.aborted) return;
-      if (count) { setQuery(''); setNotice(count === 1 ? 'Arquivo adicionado.' : `${count} arquivos adicionados.`); }
+      if (count) { setQuery(''); setPage(1); setNotice(count === 1 ? 'Arquivo adicionado.' : `${count} arquivos adicionados.`); }
       if (failures.length) setError(failures.join(' · '));
     });
   }
@@ -214,7 +228,7 @@ function Gallery({ workspaceId, clientId, image, video, legacy, updateAsset, onO
     <header className="lib-head">
       <h1 id="library-title">Biblioteca</h1>
       <label className="lib-search"><Search size={17} aria-hidden="true"/><input type="search" aria-label="Pesquisar na biblioteca"
-        placeholder="Pesquisar arquivos e pastas…" value={query} onChange={event => setQuery(event.target.value)}/></label>
+        placeholder="Pesquisar arquivos e pastas…" value={query} onChange={event => { setQuery(event.target.value); setPage(1); }}/></label>
       <div className="lib-actions">
         <button className="lib-button" disabled={Boolean(pending)} onClick={() => { setError(''); setNewFolder(true); }}><FolderPlus size={17}/>Criar pasta</button>
         <button className="lib-button lib-primary" disabled={Boolean(pending)} onClick={() => fileInput.current?.click()}><Upload size={17}/>{pending === 'upload' ? 'Enviando…' : 'Fazer upload'}</button>
@@ -226,20 +240,20 @@ function Gallery({ workspaceId, clientId, image, video, legacy, updateAsset, onO
     </header>
     {activeFolder && <div className="lib-location"><button className="lib-button lib-root-target" data-library-destination={rootDropTarget} data-drop-active={dropTarget === rootDropTarget}
       onDragOver={event => allowDrop(event, null)} onDragLeave={event => leaveDrop(event, null)} onDrop={event => drop(event, null)}
-      onClick={() => { setFolder(null); setQuery(''); }} title="Voltar para a Biblioteca ou soltar aqui para retirar da pasta"><ArrowLeft size={16}/>Biblioteca</button><span aria-hidden="true">/</span><strong>{activeFolder.name}</strong></div>}
+      onClick={() => navigateFolder(null)} title="Voltar para a Biblioteca ou soltar aqui para retirar da pasta"><ArrowLeft size={16}/>Biblioteca</button><span aria-hidden="true">/</span><strong>{activeFolder.name}</strong></div>}
     {error && !active && !newFolder && <p className="lib-message" role="alert">{error} {loading ? '' : <button className="lib-button" onClick={() => setReload(value => value + 1)}>Atualizar</button>}</p>}
     {notice && <p className="lib-notice" role="status"><Check size={16} aria-hidden="true"/>{notice}</p>}
     {loading && <p className="lib-message" role="status">Carregando a Biblioteca…</p>}
     <div className="lib-grid-area" data-file-drop={dropTarget === (activeFolder?.id || rootDropTarget) && !dragging}
       onDragOver={event => allowDrop(event, activeFolder?.id || null)} onDragLeave={event => leaveDrop(event, activeFolder?.id || null)}
       onDrop={event => drop(event, activeFolder?.id || null)}>
-    <ul className="lib-grid" aria-label="Pastas e arquivos">
-      {visibleFolders.map(directory => <li key={directory.id} className="lib-card" data-library-destination={directory.id} data-drop-active={dropTarget === directory.id}
+    <ul className="lib-grid" aria-label="Pastas e arquivos" aria-busy={query !== deferredQuery || loading}>
+      {shownFolders.map(directory => <li key={directory.id} className="lib-card" data-library-destination={directory.id} data-drop-active={dropTarget === directory.id}
         onDragOver={event => allowDrop(event, directory.id)} onDragLeave={event => leaveDrop(event, directory.id)} onDrop={event => drop(event, directory.id)}>
-        <button type="button" className="lib-card-open" onClick={() => { setFolder(directory.id); setQuery(''); }} aria-label={`Abrir pasta ${directory.name}`}>
+        <button type="button" className="lib-card-open" onClick={() => navigateFolder(directory.id)} aria-label={`Abrir pasta ${directory.name}`}>
         <span className="lib-square lib-folder"><Folder size={38} strokeWidth={1.35}/></span><span className="lib-card-copy"><strong title={directory.name}>{directory.name}</strong></span>
       </button></li>)}
-      {visible.map(item => <li key={itemKey(item)} className="lib-card lib-file-card" data-dragging={dragging === itemKey(item)} data-movable={!pending && !loading}
+      {shownItems.map(item => <li key={itemKey(item)} className="lib-card lib-file-card" data-dragging={dragging === itemKey(item)} data-movable={!pending && !loading}
         onPointerDown={event => startDrag(event, item)} onPointerMove={event => moveDrag(event, item)}
         onPointerUp={event => endDrag(event, item, true)} onPointerCancel={event => endDrag(event, item, false)}
         onLostPointerCapture={event => endDrag(event, item, false)}>
@@ -252,6 +266,8 @@ function Gallery({ workspaceId, clientId, image, video, legacy, updateAsset, onO
         </button>
       </li>)}
     </ul>
+    <ListPagination label="itens" {...windowed} onPage={setPage} disabled={Boolean(pending) || loading || query !== deferredQuery}/>
+    {windowed.pages > 1 && folders.length > 40 && <p className="lib-pagination-hint">Abra um arquivo para escolher qualquer pasta, inclusive de outra página.</p>}
     {!loading && !visible.length && !visibleFolders.length && <div className="lib-empty"><Folder size={30} strokeWidth={1.4}/><strong>{needle ? 'Nenhum resultado' : activeFolder ? 'Esta pasta está vazia' : 'Sua biblioteca está vazia'}</strong><p>{needle ? 'Tente outro nome, título ou legenda.' : 'Arraste arquivos para cá ou use Fazer upload.'}</p></div>}
     </div>
     {newFolder && <LibraryDialog title="Criar pasta" close={() => { if (!pending) { setNewFolder(false); setName(''); setError(''); } }}>
@@ -259,7 +275,7 @@ function Gallery({ workspaceId, clientId, image, video, legacy, updateAsset, onO
         const next = await library.create(name.trim(), signal);
         if (signal.aborted) return;
         setFolders(rows => [...rows, next].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')));
-        setNewFolder(false); setName(''); setFolder(next.id); setQuery(''); setNotice('Pasta criada.');
+        setNewFolder(false); setName(''); navigateFolder(next.id); setNotice('Pasta criada.');
       }); }}>
         <label>Nome da pasta<input autoFocus required maxLength={80} value={name} onChange={event => setName(event.target.value)}/></label>
         {error && <p role="alert">{error}</p>}

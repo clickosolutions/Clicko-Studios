@@ -17,6 +17,7 @@ from app.domain.studios.contracts import (
 from app.models import LibraryAsset, StudioMediaIngest
 from app.providers.studios.media_probe import MEDIA_PROBE_PROVIDERS
 from app.providers.studios.media_proxy import MEDIA_PROXY_PROVIDERS, FFmpegMediaProxyProvider
+from app.providers.studios.media_runtime import h264_encoder, resolve_tool
 from app.routers import assets as assets_router
 from app.services.object_storage import get_object_storage
 
@@ -104,7 +105,7 @@ def test_ffmpeg_media_proxy_real_smoke(tmp_path):
             "-i",
             "sine=frequency=880:duration=1.001",
             "-c:v",
-            "libx264",
+            h264_encoder(resolve_tool("ffmpeg")),
             "-pix_fmt",
             "yuv420p",
             "-c:a",
