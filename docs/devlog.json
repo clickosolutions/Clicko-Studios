@@ -1,7 +1,163 @@
 {
-  "version": "0.21.0",
-  "lastSha": "3737995d63fcc18ad406963a7a907ad66a0b4d12",
+  "version": "0.22.0",
+  "lastSha": "0120cf89f926f7897329b650b962c9fc3df925fd",
   "entries": [
+    {
+      "sha": "0120cf89f926f7897329b650b962c9fc3df925fd",
+      "version": "0.22.0",
+      "previousVersion": "0.21.0",
+      "date": "2026-12-07T15:03:16-03:00",
+      "author": "Codex",
+      "login": "DuduSilvaai",
+      "type": "feat",
+      "scope": "mcp",
+      "breaking": false,
+      "subject": "integra direção sonora no Estúdio de Vídeo",
+      "body": "",
+      "fileCount": 35,
+      "files": [
+        {
+          "status": "M",
+          "path": "\"Clicko - Desenvolvimento/01 Produto/Est\\303\\272dio de V\\303\\255deo.md\""
+        },
+        {
+          "status": "M",
+          "path": "Clicko - Desenvolvimento/02 Planejamento/Roadmap.md"
+        },
+        {
+          "status": "M",
+          "path": "\"Clicko - Desenvolvimento/03 Hist\\303\\263rico/Devlog.md\""
+        },
+        {
+          "status": "M",
+          "path": "backend/app/config.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/app/domain/studios/editing_resources.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/app/domain/studios/scene_cards.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/app/domain/studios/video_assembly.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/app/domain/studios/video_direction.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/app/providers/studios/direction_media.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/app/routers/studio_direction.py"
+        },
+        {
+          "status": "A",
+          "path": "backend/app/services/studios/audio_direction_cards.json"
+        },
+        {
+          "status": "M",
+          "path": "backend/app/services/studios/editing_resources.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/app/services/studios/external_policy.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/app/services/studios/llm_connections.py"
+        },
+        {
+          "status": "A",
+          "path": "backend/app/services/studios/music_catalog.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/app/services/studios/openrouter_media.py"
+        },
+        {
+          "status": "A",
+          "path": "backend/app/services/studios/production_budget.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/app/services/studios/scene_reference_intake.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/app/services/studios/scene_reference_search.py"
+        },
+        {
+          "status": "A",
+          "path": "backend/app/services/studios/scene_sound.py"
+        },
+        {
+          "status": "A",
+          "path": "backend/app/services/studios/sound_generation.py"
+        },
+        {
+          "status": "A",
+          "path": "backend/app/services/studios/sound_materials.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/app/services/studios/timeline_editor.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/app/services/studios/video_direction.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/app/services/studios/video_repertoire.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/tests/test_assembly_finishing.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/tests/test_music_ducking.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/tests/test_openrouter_media.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/tests/test_video_direction.py"
+        },
+        {
+          "status": "A",
+          "path": "benchmarks/studios/editing/sound-repertoire-pt-br.v1.json"
+        },
+        {
+          "status": "A",
+          "path": "docs/plans/2026-12-05-clicko-direcao-sonora-cinematografica.md"
+        },
+        {
+          "status": "M",
+          "path": "docs/plans/2026-12-05-clicko-roteiro-materiais-prova-visual.md"
+        },
+        {
+          "status": "M",
+          "path": "mcp-server/clicko_studios_mcp.py"
+        },
+        {
+          "status": "M",
+          "path": "mcp-server/requirements.txt"
+        },
+        {
+          "status": "M",
+          "path": "mcp-server/test_clicko_studios_mcp.py"
+        }
+      ]
+    },
     {
       "sha": "3737995d63fcc18ad406963a7a907ad66a0b4d12",
       "version": "0.21.0",

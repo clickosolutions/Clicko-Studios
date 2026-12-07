@@ -5,7 +5,7 @@
 ### Estúdios de imagem, vídeo e publicidade com IA, governança comercial e execução local
 
 <!-- version-badge:start -->
-[![Versão](https://img.shields.io/badge/vers%C3%A3o-0.21.0-FF5C5C?style=for-the-badge)](CHANGELOG.md)
+[![Versão](https://img.shields.io/badge/vers%C3%A3o-0.22.0-FF5C5C?style=for-the-badge)](CHANGELOG.md)
 <!-- version-badge:end -->
 
 ![Node](https://img.shields.io/badge/Node-22-5FA04E?style=flat-square&logo=nodedotjs&logoColor=white)
@@ -31,6 +31,54 @@
 Cada commit novo na `main` vira um dropdown com **autor**, versão, tipo, link do commit e arquivos alterados. Clique para abrir. Os 15 mais recentes ficam aqui; o histórico completo por versão está no [CHANGELOG](CHANGELOG.md). Este bloco é regenerado pelo workflow, não edite à mão.
 
 <!-- devlog:start -->
+<details>
+<summary><b>v0.22.0</b> · 07/12/2026 · Funcionalidade(mcp): integra direção sonora no Estúdio de Vídeo — <i>Codex (@DuduSilvaai)</i></summary>
+
+- **Autor:** Codex (@DuduSilvaai)
+- **Commit:** [`0120cf89f`](https://github.com/vexel-bot/res/commit/0120cf89f926f7897329b650b962c9fc3df925fd)
+- **Versão:** `0.22.0` (antes `0.21.0`)
+- **Tipo:** Funcionalidade · escopo `mcp`
+
+**Arquivos (35)**
+
+- alterado: `"Clicko - Desenvolvimento/01 Produto/Est\303\272dio de V\303\255deo.md"`
+- alterado: `Clicko - Desenvolvimento/02 Planejamento/Roadmap.md`
+- alterado: `"Clicko - Desenvolvimento/03 Hist\303\263rico/Devlog.md"`
+- alterado: `backend/app/config.py`
+- alterado: `backend/app/domain/studios/editing_resources.py`
+- alterado: `backend/app/domain/studios/scene_cards.py`
+- alterado: `backend/app/domain/studios/video_assembly.py`
+- alterado: `backend/app/domain/studios/video_direction.py`
+- alterado: `backend/app/providers/studios/direction_media.py`
+- alterado: `backend/app/routers/studio_direction.py`
+- adicionado: `backend/app/services/studios/audio_direction_cards.json`
+- alterado: `backend/app/services/studios/editing_resources.py`
+- alterado: `backend/app/services/studios/external_policy.py`
+- alterado: `backend/app/services/studios/llm_connections.py`
+- adicionado: `backend/app/services/studios/music_catalog.py`
+- alterado: `backend/app/services/studios/openrouter_media.py`
+- adicionado: `backend/app/services/studios/production_budget.py`
+- alterado: `backend/app/services/studios/scene_reference_intake.py`
+- alterado: `backend/app/services/studios/scene_reference_search.py`
+- adicionado: `backend/app/services/studios/scene_sound.py`
+- adicionado: `backend/app/services/studios/sound_generation.py`
+- adicionado: `backend/app/services/studios/sound_materials.py`
+- alterado: `backend/app/services/studios/timeline_editor.py`
+- alterado: `backend/app/services/studios/video_direction.py`
+- alterado: `backend/app/services/studios/video_repertoire.py`
+- alterado: `backend/tests/test_assembly_finishing.py`
+- alterado: `backend/tests/test_music_ducking.py`
+- alterado: `backend/tests/test_openrouter_media.py`
+- alterado: `backend/tests/test_video_direction.py`
+- adicionado: `benchmarks/studios/editing/sound-repertoire-pt-br.v1.json`
+- adicionado: `docs/plans/2026-12-05-clicko-direcao-sonora-cinematografica.md`
+- alterado: `docs/plans/2026-12-05-clicko-roteiro-materiais-prova-visual.md`
+- alterado: `mcp-server/clicko_studios_mcp.py`
+- alterado: `mcp-server/requirements.txt`
+- alterado: `mcp-server/test_clicko_studios_mcp.py`
+
+</details>
+
 <details>
 <summary><b>v0.21.0</b> · 05/12/2026 · Documentação: registra correções da auditoria, MCP, CI e Docker no README e no cofre — <i>Raphael Sparda</i></summary>
 
@@ -366,30 +414,6 @@ Cada commit novo na `main` vira um dropdown com **autor**, versão, tipo, link d
 - alterado: `docs/plans/2026-12-05-clicko-roteiro-materiais-prova-visual.md`
 - adicionado: `src/studios/video/SceneCoverage.tsx`
 - alterado: `src/studios/video/SceneMaterialComparison.tsx`
-- alterado: `src/studios/video/VideoSceneCards.tsx`
-
-</details>
-
-<details>
-<summary><b>v0.17.0</b> · 05/12/2026 · Funcionalidade(video): compara alternativas na ficha de cena — <i>Codex (@codex)</i></summary>
-
-- **Autor:** Codex (@codex)
-- **Commit:** [`d7771e987`](https://github.com/vexel-bot/res/commit/d7771e98730dea0f35f290288531e0158faf6a53)
-- **Versão:** `0.17.0` (antes `0.16.0`)
-- **Tipo:** Funcionalidade · escopo `video`
-
-**Arquivos (11)**
-
-- alterado: `"Clicko - Desenvolvimento/01 Produto/Est\303\272dio de V\303\255deo.md"`
-- alterado: `Clicko - Desenvolvimento/02 Planejamento/Roadmap.md`
-- alterado: `"Clicko - Desenvolvimento/03 Hist\303\263rico/Devlog.md"`
-- alterado: `backend/app/domain/studios/scene_cards.py`
-- alterado: `backend/app/routers/studio_direction.py`
-- alterado: `backend/app/services/studios/scene_materials.py`
-- alterado: `backend/tests/test_video_direction.py`
-- alterado: `docs/plans/2026-12-05-clicko-roteiro-materiais-prova-visual.md`
-- adicionado: `src/studios/video/SceneMaterialComparison.tsx`
-- alterado: `src/studios/video/SceneMaterialSearch.tsx`
 - alterado: `src/studios/video/VideoSceneCards.tsx`
 
 </details>

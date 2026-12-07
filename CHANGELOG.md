@@ -3,6 +3,10 @@
 Versões geradas automaticamente pelo workflow [Devlog e versão](.github/workflows/devlog.yml), seguindo [SemVer](https://semver.org/lang/pt-BR/) e Conventional Commits. Não edite o bloco abaixo à mão.
 
 <!-- versions:start -->
+## [0.22.0] — 07/12/2026
+
+- Funcionalidade · **mcp:** integra direção sonora no Estúdio de Vídeo ([`0120cf8`](https://github.com/vexel-bot/res/commit/0120cf89f926f7897329b650b962c9fc3df925fd)) — Codex (@DuduSilvaai)
+
 ## [0.21.0] — 05/12/2026
 
 - Documentação · registra correções da auditoria, MCP, CI e Docker no README e no cofre ([`3737995`](https://github.com/vexel-bot/res/commit/3737995d63fcc18ad406963a7a907ad66a0b4d12)) — Raphael Sparda
