@@ -1,0 +1,56 @@
+{
+  "queries": [
+    {
+      "query": "pausa contraste revelação",
+      "expected": "som/sol-espaco-para-virada"
+    },
+    {
+      "query": "retomada musical cartões pergunta",
+      "expected": "som/startups-retomada-dos-cartoes"
+    },
+    {
+      "query": "clique confirmação restauração",
+      "expected": "som/volta-previa-e-confirmacao"
+    },
+    {
+      "query": "sino wi-fi escala identidade",
+      "expected": "som/meu-isp-entrada-do-sinal"
+    },
+    {
+      "query": "movimento mecânico foley objeto",
+      "expected": "som/wall-e-foley-com-funcao"
+    },
+    {
+      "query": "fonte distante fora quadro ambiente",
+      "expected": "som/zone-ambiente-fora-de-quadro"
+    },
+    {
+      "query": "motivo fechamento retorno memória",
+      "expected": "som/arcane-retorno-do-motivo"
+    },
+    {
+      "query": "elipse ritmo mudança emocional música",
+      "expected": "som/up-musica-em-elipse"
+    },
+    {
+      "query": "verbos intenção depoimento interpretação",
+      "expected": "som/coutinho-intencao-da-fala"
+    },
+    {
+      "query": "pulso máquina escrever gesto",
+      "expected": "som/atonement-foley-vira-pulso"
+    },
+    {
+      "query": "ponto escuta interferência silêncio",
+      "expected": "som/quiet-place-ponto-de-escuta"
+    },
+    {
+      "query": "ducking recuperação locução mascaramento",
+      "expected": "som/aurora-musica-sob-a-palavra"
+    }
+  ],
+  "gaps": [
+    "xilofone microtonal espectral sintetizador buchla",
+    "hidrofone recife ultrassônico morcego"
+  ]
+}

@@ -91,11 +91,12 @@ class StudiosError(RuntimeError):
 
 
 def call(method: str, path: str, *, json_body: Any = None, files: Any = None, data: Any = None,
-         params: Any = None, idempotent: bool = False, raw: bool = False, timeout: float = 120) -> Any:
+         params: Any = None, idempotent: bool = False, request_key: str | None = None,
+         raw: bool = False, timeout: float = 120) -> Any:
     assert_loopback(ORIGIN)
     headers = {"Authorization": "Bearer " + bridge_token()}
-    if idempotent:
-        headers["Idempotency-Key"] = "mcp-" + uuid.uuid4().hex
+    if request_key or idempotent:
+        headers["Idempotency-Key"] = request_key or "mcp-" + uuid.uuid4().hex
     try:
         response = httpx.request(method, API + path, headers=headers, json=json_body, files=files, data=data,
                                  params=params, timeout=timeout, follow_redirects=False)
@@ -265,7 +266,12 @@ def executar_direcao(document_id: str, pedido: dict, aguardar_segundos: int = 30
 
     `pedido` segue o contrato DirectionRequest (camelCase); `expectedRevision` é preenchido sozinho.
     Operações: "timing" (assembly + cues), "preview" (assembly + cutIndex, beforeFrames, afterFrames),
-    "mix" (assembly + layers [{assetId, role: voice|music|effect, offsetFrames, gainDb}], musicDucking opcional),
+    "mix" (assembly + layers [{assetId, role: voice|music|effects|ambience, offsetFrames, gainDb,
+    sourceStartFrame, sourceDurationFrames, durationFrames, fadeInFrames, fadeOutFrames, loopCrossfadeFrames,
+    panorama, gainPoints: [{frame, gainDb}], useOriginalAudio, treatment}], musicDucking, exportStems e
+    stemFormat (wav|flac) opcionais),
+    "remaster" (assembly com um clipe completo e audioAssetId, preserva o fluxo original de vídeo.
+    commercialAudio exige que as fontes tenham direitos verificados),
     "scene" (program {runtime: node|python, code, width, height, frames, packages}; exige Owner/Admin e Docker),
     "template" (template = dados da cartela de marca), "decision" (escolha de mixagem com priorRevisionId,
     selectedAssetId e direction). A operação "claude" (API paga) não está disponível aqui.
@@ -276,6 +282,174 @@ def executar_direcao(document_id: str, pedido: dict, aguardar_segundos: int = 30
     row = call("POST", f"/studios/v1/video/documents/{document_id}/direction", idempotent=True,
                json_body={**pedido, "expectedRevision": doc["revision"]})
     return wait_revision(document_id, row["id"], aguardar_segundos) if row["status"] in {"queued", "running"} else row
+
+
+@server.tool()
+def repertorio_de_som(document_id: str, consulta: str = "", ficha_id: str | None = None) -> dict:
+    """Busca guias de direção sonora por intenção ou abre uma ficha completa com fonte."""
+    params = {"query": consulta, **({"guide_id": ficha_id} if ficha_id else {})}
+    return call("GET", f"/studios/v1/video/documents/{document_id}/direction/sound-repertoire", params=params)
+
+
+@server.tool()
+def buscar_audio(document_id: str, consulta: str = "", fonte: Literal["projeto", "commons", "automatica"] = "projeto",
+                 funcao: Literal["voice", "music", "effects", "ambience"] | None = None,
+                 duracao_minima_ms: int | None = None, sem_voz: bool = False) -> dict:
+    """Busca sons locais ou referências do Commons. Em automática, consulte o Commons se o acervo útil estiver vazio."""
+    base = f"/studios/v1/video/documents/{document_id}/direction"
+    if fonte == "commons":
+        return call("POST", f"{base}/scene-reference-search", json_body={"gap": consulta, "media": "audio"})
+    params = {"query": consulta, "without_voice": sem_voz}
+    if funcao:
+        params["role"] = funcao
+    if duracao_minima_ms is not None:
+        params["min_duration_ms"] = duracao_minima_ms
+    found = call("GET", f"{base}/sound-materials", params=params)
+    if fonte != "automatica" or not consulta.strip() or any(
+        item["rightsStatus"] == "verified" for item in found["items"]
+    ):
+        return found
+    external = call("POST", f"{base}/scene-reference-search", json_body={"gap": consulta, "media": "audio"})
+    return {**found, "externalReferences": external["items"]}
+
+
+@server.tool()
+def vincular_audio(document_id: str, asset_id: str) -> dict:
+    """Vincula uma faixa autorizada do acervo do workspace ao projeto."""
+    doc = document(document_id)
+    saved = call("PUT", f"/studios/v1/video/documents/{document_id}/direction/sound-materials/{asset_id}",
+                 json_body={"expectedRevision": doc["revision"]})
+    return {"assetId": asset_id, "revision": saved["revision"]}
+
+
+@server.tool()
+def importar_referencia_da_cena(document_id: str, cena_id: str, referencia_id: str) -> dict:
+    """Importa o arquivo original de uma referência do Commons já autorizada na ficha de cena."""
+    doc = document(document_id)
+    route = f"/studios/v1/video/documents/{document_id}/direction/scene-cards/{cena_id}/references/{referencia_id}/import"
+    result = call("POST", route, json_body={"expectedRevision": doc["revision"]})
+    return {"assetId": result["asset"]["id"], "revision": result["document"]["revision"], "reused": result["reused"]}
+
+
+@server.tool()
+def cotar_efeito_sonoro(document_id: str, duracao_segundos: float) -> dict:
+    """Consulta o limite de custo para síntese de efeito. A cotação é local e gratuita."""
+    return call("GET", f"/studios/v1/video/documents/{document_id}/direction/sound-generation/quote",
+                params={"duration_seconds": duracao_segundos})
+
+
+@server.tool()
+def buscar_musica_licenciavel(document_id: str, consulta: str, instrumental: bool = True) -> dict:
+    """Consulta o catálogo profissional do Jamendo e devolve prévias e dados para verificar a licença."""
+    return call("GET", f"/studios/v1/video/documents/{document_id}/direction/licensed-music",
+                params={"query": consulta, "instrumental": instrumental})
+
+
+@server.tool()
+def registrar_musica_licenciada(document_id: str, caminho: str, titulo: str, origem: str,
+                                comprovante_de_uso: str, validade: str | None = None) -> dict:
+    """Importa o arquivo licenciado e registra o comprovante e seu escopo neste projeto."""
+    source = Path(caminho).expanduser().resolve()
+    if not source.is_file() or source.stat().st_size > 100 * 1024 * 1024:
+        raise StudiosError("Informe um arquivo de áudio local de até 100 MB.")
+    if not comprovante_de_uso.strip() or urlsplit(origem).scheme != "https":
+        raise StudiosError("Informe a origem HTTPS e a evidência de autorização para este projeto.")
+    doc = document(document_id)
+    metadata = {"kind": "music", "sourceUrl": origem, "usageEvidence": comprovante_de_uso,
+                "licensedDocumentId": document_id, "licenseExpiresOn": validade}
+    with source.open("rb") as audio:
+        result = call("POST", "/studios/v1/editing/resources/upload", data={
+            "workspace_id": doc["workspaceId"], "title": titulo, "metadata": json.dumps(metadata, ensure_ascii=False),
+        }, files={"file": (source.name, audio, mimetypes.guess_type(source.name)[0] or "application/octet-stream")})
+    return vincular_audio(document_id, result["id"])
+
+
+@server.tool()
+def cotar_musica(document_id: str, duracao_segundos: float) -> dict:
+    """Calcula o limite de custo para composição instrumental, sem chamar o fornecedor."""
+    return call("GET", f"/studios/v1/video/documents/{document_id}/direction/sound-generation/quote",
+                params={"duration_seconds": duracao_segundos, "kind": "music"})
+
+
+@server.tool()
+def compor_musica(document_id: str, prompt: str, duracao_segundos: float, teto_microusd: int,
+                 chave_da_tentativa: str) -> dict:
+    """Solicita música instrumental quando há fornecedor configurado e orçamento autorizado."""
+    return call("POST", f"/studios/v1/video/documents/{document_id}/direction/sound-generation",
+                request_key=chave_da_tentativa, timeout=150,
+                json_body={"kind": "music", "prompt": prompt, "durationSeconds": duracao_segundos,
+                           "maxCostMicrousd": teto_microusd})
+
+
+@server.tool()
+def gerar_efeito_sonoro(document_id: str, prompt: str, duracao_segundos: float,
+                        teto_microusd: int, chave_da_tentativa: str, repetir_em_loop: bool = False) -> dict:
+    """Gera um efeito com fornecedor configurado e teto já autorizado. Reuse a chave ao consultar a mesma tentativa."""
+    return call("POST", f"/studios/v1/video/documents/{document_id}/direction/sound-generation",
+                request_key=chave_da_tentativa, json_body={"prompt": prompt, "durationSeconds": duracao_segundos,
+                "maxCostMicrousd": teto_microusd, "loop": repetir_em_loop})
+
+
+@server.tool()
+def inspecionar_audio(document_id: str, asset_id: str, janela: dict | None = None,
+                      aguardar_segundos: int = 300) -> dict:
+    """Extrai o áudio de um material do projeto e mede nível, pico, canais e silêncio.
+
+    Envie startFrame e endFrame em janela para uma prévia de até 30 segundos.
+    O WAV fica no projeto e pode ser baixado ou usado na mixagem.
+    """
+    return executar_direcao(document_id, {
+        "operation": "extract_audio", "audioExcerpt": {"assetId": asset_id, "window": janela},
+    }, aguardar_segundos)
+
+
+@server.tool()
+def ficha_de_som(document_id: str, cena_id: str, plano: dict | None = None) -> dict:
+    """Consulta a ficha de som de uma cena, com sugestões, ou salva um plano explicitamente dirigido."""
+    route = f"/studios/v1/video/documents/{document_id}/direction/scene-cards/{cena_id}/sound"
+    if plano is not None:
+        doc = document(document_id)
+        call("PUT", route, json_body={"expectedRevision": doc["revision"], "plan": plano})
+    return call("GET", route)
+
+
+@server.tool()
+def salvar_montagem(document_id: str, montagem: dict) -> dict:
+    """Salva o rascunho de montagem usado para calcular as posições das fichas."""
+    doc = document(document_id)
+    saved = call("PUT", f"/studios/v1/video/documents/{document_id}/direction/assembly-draft",
+                 json_body={"expectedRevision": doc["revision"], "assembly": montagem})
+    return {"revision": saved["revision"]}
+
+
+@server.tool()
+def salvar_ficha_cena(document_id: str, ficha: dict) -> dict:
+    """Salva a ficha de uma cena com seu ID e, quando disponível, um intervalo de evidência no material."""
+    doc = document(document_id)
+    saved = call("PUT", f"/studios/v1/video/documents/{document_id}/direction/scene-cards",
+                 json_body={"expectedRevision": doc["revision"], "card": ficha})
+    return {"revision": saved["revision"], "cardId": ficha["id"]}
+
+
+@server.tool()
+def mixar_ficha_de_som(document_id: str, cena_id: str, janela: dict | None = None, faixas: bool = False,
+                       aguardar_segundos: int = 300) -> dict:
+    """Mixa a ficha da cena no rascunho atual. Para ouvir uma prévia WAV, envie startFrame e endFrame em janela."""
+    doc = document(document_id)
+    route = f"/studios/v1/video/documents/{document_id}/direction/scene-cards/{cena_id}/sound/render"
+    row = call("POST", route, idempotent=True, json_body={
+        "expectedRevision": doc["revision"], "window": janela, "exportStems": faixas,
+    })
+    return wait_revision(document_id, row["id"], aguardar_segundos) if row["status"] in {"queued", "running"} else row
+
+
+@server.tool()
+def restaurar_ficha_de_som(document_id: str, cena_id: str, revisao_id: str) -> dict:
+    """Restaura o plano usado em uma mixagem ou prévia anterior da mesma ficha."""
+    doc = document(document_id)
+    route = f"/studios/v1/video/documents/{document_id}/direction/scene-cards/{cena_id}/sound/restore/{revisao_id}"
+    call("PUT", route, json_body={"expectedRevision": doc["revision"]})
+    return ficha_de_som(document_id, cena_id)
 
 
 @server.tool()
@@ -292,6 +466,7 @@ def montar_video(document_id: str, montagem: dict, aguardar_segundos: int = 900)
     durationFrames, fit: contain|cover, transition: {kind: dissolve|dip_to_black, durationFrames 2-90}}]
     (a primeira não tem transição); audioAssetId opcional; loudnessProfile social|youtube|broadcast (exige
     áudio); captions [{startFrame, endFrame, text}] no tempo final; captionPosition lower|upper.
+    Use commercialAudio para exigir direitos verificados na entrega comercial.
     Tempos em quadros a 30 fps. Retorna o job e o assetId do MP4 para baixar_arquivo.
     """
     doc = document(document_id)

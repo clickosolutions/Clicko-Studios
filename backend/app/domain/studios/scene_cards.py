@@ -4,7 +4,7 @@ from pydantic import UUID4, Field, HttpUrl, StringConstraints, model_validator
 
 from .contracts import SHA256_PATTERN, StudioContract
 from .video_assembly import VideoAssembly
-from .video_direction import SceneCue
+from .video_direction import AudioLayer, MixWindow, MusicDucking, SceneCue
 
 EditorialRole = Literal["contexto", "acao", "comparacao", "consequencia", "revelacao", "retorno"]
 EvidenceClock = Literal["source", "cut"]
@@ -76,6 +76,7 @@ class SearchSceneReferences(StudioContract):
     gap: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
     role: EditorialRole | None = None
     terms: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=160)] | None = None
+    media: Literal["visual", "audio"] = "visual"
 
 
 class SceneExternalReference(StudioContract):
@@ -196,11 +197,67 @@ class SceneCardInput(SceneCardDraft):
         return self
 
 
+class SoundSilence(StudioContract):
+    start_frame: int = Field(ge=0, lt=18_000)
+    end_frame: int = Field(ge=1, le=18_000)
+    purpose: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
+
+    @model_validator(mode="after")
+    def validate_interval(self):
+        if self.end_frame <= self.start_frame:
+            raise ValueError("O intervalo de silêncio precisa terminar depois do início.")
+        return self
+
+
+class SoundAnchor(StudioContract):
+    source_frame: int = Field(ge=0, le=324_000)
+    shot_id: UUID4 | None = None
+    cue: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=240)]
+
+
+class SceneSoundLayer(AudioLayer):
+    anchor: SoundAnchor | None = None
+
+
+class SceneSoundPlan(StudioContract):
+    intent: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
+    focus: str = Field(default="", max_length=500)
+    continuity: str = Field(default="", max_length=500)
+    voice_direction: str = Field(default="", max_length=1000)
+    layers: list[SceneSoundLayer] = Field(default_factory=list, max_length=16)
+    silence: list[SoundSilence] = Field(default_factory=list, max_length=12)
+    guide_ids: list[Annotated[str, StringConstraints(pattern=r"^som/[a-z0-9-]+$", max_length=90)]] = Field(
+        default_factory=list, max_length=12,
+    )
+
+
+class SceneSoundRevision(SceneSoundPlan):
+    assembly_fingerprint: str | None = Field(default=None, pattern=SHA256_PATTERN)
+    script_version: int | None = Field(default=None, ge=1)
+    evidence_checksum: str | None = Field(default=None, pattern=SHA256_PATTERN)
+    source_checksums: dict[str, str] = Field(default_factory=dict, max_length=16)
+    anchor_sources: dict[int, SceneEvidence] = Field(default_factory=dict, max_length=16)
+
+
+class SaveSceneSound(StudioContract):
+    expected_revision: int = Field(ge=1)
+    plan: SceneSoundPlan
+
+
+class RenderSceneSound(StudioContract):
+    expected_revision: int = Field(ge=1)
+    window: MixWindow | None = None
+    export_stems: bool = False
+    commercial_audio: bool = False
+    music_ducking: MusicDucking | None = None
+
+
 class SceneCard(SceneCardDraft):
     evidence: SceneEvidence | None = None
     script: ScriptExcerpt | None = None
     alternatives: list[SceneAlternative] = Field(default_factory=list, max_length=6)
     shots: list[SceneShot] = Field(default_factory=list, max_length=12)
+    sound: SceneSoundRevision | None = None
 
 
 class SceneCards(StudioContract):
@@ -253,7 +310,16 @@ class SaveSceneReview(StudioContract):
         return self
 
 
+class ProductionBudget(StudioContract):
+    cap_microusd: int = Field(ge=0, le=1_000_000_000)
+
+
+class SaveProductionBudget(ProductionBudget):
+    expected_revision: int = Field(ge=1)
+
+
 class VideoPlanningPatch(StudioContract):
     scene_cards: SceneCards | None = None
     scene_script: SceneScript | None = None
     assembly_draft: AssemblyDraft | None = None
+    production_budget: ProductionBudget | None = None

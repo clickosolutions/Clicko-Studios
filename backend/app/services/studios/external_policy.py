@@ -151,6 +151,7 @@ def reconcile_craft_reservations(db, workspace_id):
 
 def reserve_monthly(db, job, amount, settings):
     from .contextual_editing import lock_editing_budget
+    from .production_budget import ensure_job_available
 
     if not math.isfinite(amount) or amount <= 0:
         raise ValueError("external_reservation_invalid")
@@ -169,6 +170,7 @@ def reserve_monthly(db, job, amount, settings):
     if not model or not math.isfinite(model_limit) or model_limit <= 0:
         raise ValueError("external_model_budget_required")
     lock_editing_budget(db, job.workspace_id)
+    ensure_job_available(db, job, max(amount, committed(job)))
     start = datetime.now(UTC).replace(day=1, hour=0, minute=0, second=0, microsecond=0)
     period = start.strftime("%Y-%m")
     video = job.provider == "google.gemini-editing" and "video" in job.request_payload.get("input", {}).get(

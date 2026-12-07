@@ -73,6 +73,11 @@ def test_finished_mp4_and_editable_package(monkeypatch, tmp_path):
             "audioAssetId": mix["asset"]["id"], "loudnessProfile": "social",
             "captions": [{"startFrame": 0, "endFrame": 20, "text": "Noção de tempo"}], "captionPosition": "lower",
         }
+        commercial = client.post(root + "/assemblies", headers={**auth, "Idempotency-Key": "commercial-audio-unknown"},
+                                 json={"expectedRevision": mix["document"]["revision"],
+                                       "assembly": {**plan, "commercialAudio": True}})
+        assert commercial.status_code == 422, commercial.text
+        assert commercial.json()["detail"]["code"] == "direction_audio_rights_unverified"
         response = client.post(root + "/assemblies", headers={**auth, "Idempotency-Key": "finished-assembly"},
                                json={"expectedRevision": mix["document"]["revision"], "assembly": plan})
         assert response.status_code == 202, response.text

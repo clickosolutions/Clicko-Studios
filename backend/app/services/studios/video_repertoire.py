@@ -6,6 +6,8 @@ import os
 import re
 from pathlib import Path
 
+from .scene_reference_search import words
+
 CORE = {
     "voice": ("Voz e leitura", "Marque onde cada fala de fato começa e acaba. Marque separadamente onde o texto fica legível. Reserve tempo para perceber a relação entre imagem e fala. Peça uma escuta sem legenda para conferir nomes e números."),
     "cuts": ("Decupagem e continuidade", "Escolha a informação que muda em cada plano. Compare cortes por gesto, direção do olhar e posição do objeto. Ouça a emenda sem olhar. Use a antecipação ou a cauda da fala quando ajudar a conectar as cenas."),
@@ -17,6 +19,7 @@ FAMILIES = json.loads(Path(__file__).with_name("motion_catalog.json").read_text(
 SOURCES = {family["repository"].lower(): family for family in FAMILIES}
 SOL_EDITORIAL_CARDS = json.loads(Path(__file__).with_name("sol_editorial_cards.json").read_text(encoding="utf-8"))
 SOL_SOURCE = "https://www.instagram.com/reel/DeOan0hvOol/"
+AUDIO_CARDS = json.loads(Path(__file__).with_name("audio_direction_cards.json").read_text(encoding="utf-8"))
 
 
 def lookup_catalog():
@@ -25,6 +28,10 @@ def lookup_catalog():
     cards.update({
         "sol/" + key: {**card, "source": SOL_SOURCE, "availability": "guide"}
         for key, card in SOL_EDITORIAL_CARDS.items()
+    })
+    cards.update({
+        "som/" + key: {**card, "availability": "guide"}
+        for key, card in AUDIO_CARDS.items()
     })
     for family in FAMILIES:
         root_url = "https://github.com/" + family["repository"]
@@ -76,3 +83,20 @@ def read_card(cards, key, offset):
         "text": text[offset:offset + 6000],
         "nextOffset": offset + 6000 if offset + 6000 < len(text) else None,
     }
+
+
+def search_sound_guides(query, limit=3):
+    terms = set(words(query))
+    ranked = []
+    for key, card in AUDIO_CARDS.items():
+        purpose = terms.intersection(words(card["purpose"]))
+        title = terms.intersection(words(card["title"]))
+        body = terms.intersection(words(card["text"]))
+        matches = purpose | title | body
+        score = 5 * len(purpose) + 3 * len(title) + len(body - purpose - title)
+        if matches and len(matches) >= min(2, len(terms)):
+            ranked.append((score, key, card, sorted(matches)))
+    ranked.sort(key=lambda entry: (-entry[0], entry[1]))
+    return [{"id": "som/" + key, "title": card["title"], "purpose": card["purpose"],
+             "source": card["source"], "matchedTerms": matches}
+            for _, key, card, matches in ranked[:limit]]

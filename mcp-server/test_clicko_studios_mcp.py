@@ -51,4 +51,23 @@ def test_paid_claude_operation_is_not_forwarded(server, monkeypatch):
 def test_tools_are_published(server):
     names = {tool.name for tool in asyncio.run(server.server.list_tools())}
     assert {"status", "criar_projeto", "enviar_material", "ver_quadro", "analisar_material", "executar_direcao",
-            "montar_video", "baixar_arquivo"} <= names
+            "montar_video", "baixar_arquivo", "salvar_montagem", "salvar_ficha_cena", "mixar_ficha_de_som",
+            "restaurar_ficha_de_som", "inspecionar_audio", "importar_referencia_da_cena", "cotar_efeito_sonoro",
+            "gerar_efeito_sonoro", "buscar_musica_licenciavel", "registrar_musica_licenciada", "cotar_musica",
+            "compor_musica"} <= names
+
+
+def test_automatic_audio_search_tries_commons_when_local_rights_are_unknown(server, monkeypatch):
+    calls = []
+
+    def reply(method, path, **kwargs):
+        calls.append((method, path.rsplit("/", 1)[-1]))
+        if method == "GET":
+            return {"items": [{"rightsStatus": "unknown"}]}
+        assert kwargs["json_body"] == {"gap": "vento", "media": "audio"}
+        return {"items": [{"title": "Wind"}]}
+
+    monkeypatch.setattr(server, "call", reply)
+    result = server.buscar_audio("doc", "vento", "automatica")
+    assert result["externalReferences"] == [{"title": "Wind"}]
+    assert calls == [("GET", "sound-materials"), ("POST", "scene-reference-search")]

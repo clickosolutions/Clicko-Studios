@@ -55,3 +55,77 @@ def test_music_ducking_reduces_only_music_and_releases(tmp_path):
         assert amplitude(processed, frequency, start, end) == pytest.approx(
             amplitude(original, frequency, start, end), rel=.03), (frequency, start, end)
     assert amplitude(processed, 400, 1.4, 1.8) < .6 * amplitude(original, 400, 1.4, 1.8)
+
+
+def test_trim_loop_automation_and_stem_have_sample_aligned_bounds(tmp_path):
+    source = tmp_path / "tone.wav"
+    tone(source, 440)
+    request = DirectionRequest.model_validate({
+        "expectedRevision": 1, "operation": "mix", "exportStems": True,
+        "assembly": {"clips": [{"assetId": "video", "durationFrames": 120}]},
+        "layers": [{"assetId": "tone", "role": "ambience", "sourceStartFrame": 15,
+                    "sourceDurationFrames": 30, "loopCrossfadeFrames": 3, "offsetFrames": 15,
+                    "durationFrames": 90, "fadeInFrames": 3, "fadeOutFrames": 6,
+                    "gainPoints": [{"frame": 0, "gainDb": 0}, {"frame": 45, "gainDb": -12}]}],
+    })
+    target, _ = direction_media.mix(request.assembly, request.layers, {"tone": source}, tmp_path, stems=True)
+    track = samples(target)
+    stem = samples(tmp_path / "stem-ambience.wav")
+    assert len(track) == len(stem) == 192000
+    assert max(map(abs, stem[:24000])) == 0
+    assert max(map(abs, stem[168000:])) == 0
+    assert amplitude(stem, 440, 2.6, 2.8) < .45 * amplitude(stem, 440, .7, .9)
+
+
+def test_remaster_keeps_audio_attack_within_one_video_frame(tmp_path):
+    source = tmp_path / "source.mp4"
+    effect = tmp_path / "effect.wav"
+    command(["-f", "lavfi", "-i", "color=red:size=160x160:rate=30:duration=4",
+             "-c:v", "libx264", "-threads", "2", str(source)])
+    command(["-f", "lavfi", "-i", "sine=frequency=880:sample_rate=48000:duration=0.25", str(effect)])
+    clip = {"assetId": "video", "durationFrames": 120}
+    request = DirectionRequest.model_validate({
+        "expectedRevision": 1, "operation": "mix", "assembly": {"clips": [clip]},
+        "layers": [{"assetId": "effect", "role": "effects", "offsetFrames": 45}],
+    })
+    mixed, _ = direction_media.mix(request.assembly, request.layers, {"effect": effect}, tmp_path)
+    final = DirectionRequest.model_validate({
+        "expectedRevision": 1, "operation": "remaster",
+        "assembly": {"clips": [clip], "audioAssetId": "mix", "loudnessProfile": "social"},
+    })
+    output, report = direction_media.remaster(final.assembly, {"video": source, "mix": mixed}, tmp_path, lambda: False)
+    signal = samples(output)
+    onset = next(index for index, value in enumerate(signal) if abs(value) > .015)
+    assert abs(onset - 45 * 1600) <= 1600
+    assert report["videoStreamCopied"]
+
+
+def test_voice_treatment_reduces_background_and_exports_aligned_flac(tmp_path):
+    audio = tmp_path / "noise.wav"
+    command(["-f", "lavfi", "-i", "anoisesrc=color=white:amplitude=0.004:sample_rate=48000:duration=2:seed=12", str(audio)])
+    plan = {"clips": [{"assetId": "video", "durationFrames": 60}]}
+    original = DirectionRequest.model_validate({"expectedRevision": 1, "operation": "mix", "assembly": plan,
+                                                "layers": [{"assetId": "track", "role": "voice"}]})
+    filtered = DirectionRequest.model_validate({"expectedRevision": 1, "operation": "mix", "assembly": plan,
+        "layers": [{"assetId": "track", "role": "voice",
+                    "treatment": {"noiseReductionDb": 14, "noiseFloorDb": -45, "deesserIntensity": .45}}]})
+    master, _ = direction_media.mix(original.assembly, original.layers, {"track": audio}, tmp_path)
+    raw = samples(master)
+    edited, _ = direction_media.mix(filtered.assembly, filtered.layers, {"track": audio}, tmp_path,
+                                   stems=True, stem_format="flac")
+    treated = samples(edited)
+    stem = samples(tmp_path / "stem-voice.flac")
+    assert len(raw) == len(treated) == len(stem) == 96_000
+    assert sum(v * v for v in treated[12000:]) < 0.5 * sum(v * v for v in raw[12000:])
+
+
+def test_denoising_compensates_for_filter_latency(tmp_path):
+    source = tmp_path / "attack.wav"
+    command(["-f", "lavfi", "-i", r"aevalsrc=if(eq(n\,4800)\,0.5\,0):s=48000:d=1", str(source)])
+    plan = DirectionRequest.model_validate({
+        "expectedRevision": 1, "operation": "mix", "assembly": {"clips": [{"assetId": "video", "durationFrames": 30}]},
+        "layers": [{"assetId": "attack", "role": "voice", "treatment": {"noiseReductionDb": 12}}],
+    })
+    path, _ = direction_media.mix(plan.assembly, plan.layers, {"attack": source}, tmp_path)
+    signal = samples(path)
+    assert max(range(len(signal)), key=lambda index: abs(signal[index])) == 4800

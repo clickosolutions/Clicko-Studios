@@ -1,0 +1,146 @@
+{
+  "sol-espaco-para-virada": {
+    "title": "Como abrir espaço para uma frase de virada?",
+    "purpose": "Silêncio, fala curta, contraste, retomada, revelação.",
+    "source": "https://www.instagram.com/reel/DeOan0hvOol/",
+    "text": "## Trecho\nSol, 56–65 s na versão estudada de 104,2 s.\n\n## Evidência\nA medição da mixagem mostra recuos antes e depois de uma fala curta e a energia sobe antes da próxima frase detectada. A medição reúne todas as camadas.\n\n## Decisão\nAbaixe a música em torno da frase-chave. Experimente manter ambiente discreto e devolver energia quando a imagem apresentar a resposta. Evite aplicar um impacto que cubra a palavra decisiva.\n\n## Como revisar\nCom o mesmo vídeo e volume equivalente, compare retorno antes ou depois da revelação. A frase fica inteligível e a entrada da imagem ganha sentido?"
+  },
+  "startups-retomada-dos-cartoes": {
+    "title": "Como retomar o pulso sem apressar a leitura?",
+    "purpose": "Pausa, retomada musical, comparação, pergunta, texto em tela.",
+    "source": "Clicko · Segundo Cérebro · Sol, Startups e Volta - diagnóstico de direção",
+    "text": "## Trecho\nStartups, releitura, 15,50–18,50 s.\n\n## Evidência\nO gráfico sai, a pergunta aparece no preto e os cartões retornam. As janelas de 250 ms medidas nesses pontos foram de −15,5, −25,2 e −11,7 dBFS RMS.\n\n## Decisão\nCompare uma textura discreta durante a pergunta com uma pausa mais marcada. Faça a entrada seguinte acompanhar os cartões e preserve uma janela para ler. Se o retorno já sinaliza uma conclusão, retire acentos que fariam uma única variável parecer a causa.\n\n## Como revisar\nApós uma exibição, peça que a pessoa explique o resultado e a dúvida causal antes de comentar o conforto sonoro."
+  },
+  "volta-previa-e-confirmacao": {
+    "title": "Qual gesto deve receber o som de confirmação?",
+    "purpose": "Efeitos de interface, Foley, clique, confirmação, causalidade.",
+    "source": "Clicko · Segundo Cérebro · Sol, Startups e Volta - diagnóstico de direção",
+    "text": "## Trecho\nVolta, 27,25–29,50 s.\n\n## Evidência\nO valor aparece enquanto a versão ainda está em prévia. Aos 29 s a interface indica restauração. As duas etapas têm funções diferentes.\n\n## Decisão\nTeste um som discreto para localizar a versão e reserve a resolução tonal para a confirmação visível. Use um timbre que se ouça no celular. Um efeito antes da ação pode atribuir ao clique errado a volta do orçamento.\n\n## Como revisar\nPeça que o espectador descreva a diferença entre localizar e restaurar, e indique a imagem que prova a ação."
+  },
+  "meu-isp-entrada-do-sinal": {
+    "title": "Como ligar uma mudança de escala a um sinal reconhecível?",
+    "purpose": "Identidade sonora, efeito de entrada, produto, fala, continuidade.",
+    "source": "Clicko · Segundo Cérebro · Hotspot Meu ISP",
+    "text": "## Trecho\nHotspot Meu ISP, 7–13 s.\n\n## Evidência\nO relatório da produção descreve um recuo na expansão da rede e um sino quando ela entra na lista de Wi-Fi.\n\n## Decisão\nReserve a confirmação à entrada da opção na lista. Confira o ponto de saída da frase e mova a cauda do sino se ela competir com a marca. Use a mesma ideia de timbre na assinatura quando ela tiver uma função reconhecível.\n\n## Como revisar\nPeça para a pessoa repetir a marca e apontar qual mudança na tela o som acompanhou. Compare em fones e no celular."
+  },
+  "wall-e-foley-com-funcao": {
+    "title": "Qual som torna a ação de um objeto compreensível?",
+    "purpose": "Foley, movimento mecânico, personagem sem fala, gesto.",
+    "source": "https://www.pixar.com/wall-e",
+    "text": "## Trecho\nWALL-E, sequência The Walk Home, identificada nos materiais da Pixar.\n\n## Evidência\nA Pixar descreve a micro-história construída pela rotina visual. A Disney documenta o trabalho de Ben Burtt com a linguagem sonora das máquinas em https://news.disney.com/fun-facts-wall-e-sound.\n\n## Decisão\nEscolha primeiro a ação que o público precisa reconhecer. Grave ou selecione um som próprio de início, movimento ou contato. Use massa, duração e ritmo coerentes com a imagem. Economize sons para gestos que não mudam o estado.\n\n## Como revisar\nCompare com a camada de ação silenciada. A pessoa descreve melhor a operação e sua consequência quando o som está presente?"
+  },
+  "zone-ambiente-fora-de-quadro": {
+    "title": "Como indicar um acontecimento fora de quadro?",
+    "purpose": "Ambiência, distância, continuidade espacial, som fora de quadro.",
+    "source": "https://a24films.com/notes/2024/02/jonathan-glazer-collaborator-letter",
+    "text": "## Trecho\nThe Zone of Interest, cenas no jardim junto ao muro.\n\n## Evidência\nO desenhista de som Johnnie Burn descreve o papel de narrativas sonoras simultâneas. O recorte espacial do jardim foi descrito por ele também em entrevista à PBS.\n\n## Decisão\nNum projeto próprio, estabeleça a cama local antes de introduzir uma fonte remota. Controle distância pelo equilíbrio espectral, reflexões e relação entre sinal e ambiente. Use uma fonte distante apenas se o acontecimento fizer parte da cena.\n\n## Como revisar\nCompare a cena com e sem o evento distante. Pergunte de onde veio o som e o que ele indica. Confira também em mono."
+  },
+  "arcane-retorno-do-motivo": {
+    "title": "Quando um motivo sonoro merece voltar?",
+    "purpose": "Motivo musical, memória, fechamento, identidade, retorno.",
+    "source": "https://www.netflix.com/tudum/articles/arcane-season-2-soundtrack",
+    "text": "## Trecho\nArcane, a canção associada a Powder no início e sua retomada por Vi ao fim da série.\n\n## Evidência\nO compositor Alex Seaver relata a intenção narrativa da retomada nos bastidores publicados pela Netflix.\n\n## Decisão\nPlante um motivo original junto de uma ação reconhecível. Faça-o voltar quando a ação adquirir uma consequência nova, com arranjo ou fonte adaptados. Se a imagem não mudar de sentido, o retorno pode soar como repetição mecânica.\n\n## Como revisar\nCompare retorno e encerramento com motivo novo, em volume equivalente. Pergunte qual imagem do início voltou à memória."
+  },
+  "up-musica-em-elipse": {
+    "title": "Como a música liga momentos separados no tempo?",
+    "purpose": "Trilha, elipse, mudança emocional, continuidade, arranjo.",
+    "source": "https://michaelgiacchino.com/projects/up/",
+    "text": "## Trecho\nUp, a montagem Married Life entre o início da vida do casal e o último estado mostrado pela sequência.\n\n## Evidência\nA Disney disponibiliza a cena em comparação com o roteiro. Giacchino descreve o trabalho com storyboard. A transferência ao vídeo curto é uma hipótese editorial.\n\n## Decisão\nPreserve um tema original entre elipses e mude densidade, ritmo ou registro quando mudar a leitura da relação. Dê ao último estado tempo para ser percebido. A continuidade musical precisa acompanhar evidência visual suficiente de cada mudança.\n\n## Como revisar\nCompare música contínua com uma mudança abrupta no plano de virada. Peça a ordem dos acontecimentos e o instante em que mudou a emoção."
+  },
+  "barbosa-voz-depois-do-gesto": {
+    "title": "Quando a voz deve reinterpretar uma ação?",
+    "purpose": "Narração, silêncio, causa, consequência, português",
+    "source": "https://www.casacinepoa.com.br/uploads/barbosa-rot.pdf",
+    "text": "## Trecho\nBarbosa, roteiro publicado, cenas 15–17.\n\n## Evidência\nO roteiro separa grito, silêncio e comentário posterior em off.\n\n## Decisão\nDeixe a consequência legível antes da fala que a reinterpreta. Preserve um traço do espaço se o corte seco confundir a ação.\n\n## Como revisar\nMova somente a frase e pergunte por que o resultado aconteceu."
+  },
+  "coutinho-intencao-da-fala": {
+    "title": "Como dirigir a intenção da mesma fala?",
+    "purpose": "Interpretação vocal, direção de voz, depoimento, naturalidade",
+    "source": "https://ims.com.br/mostra/coutinho-90/",
+    "text": "## Trecho\nJogo de cena, depoimentos e interpretações no mesmo palco.\n\n## Evidência\nCoutinho descreve a estrutura em duas etapas para explicitar a encenação da fala.\n\n## Decisão\nDê um verbo de intenção a cada tomada. Compare com texto, enquadramento e nível fixos. Preserve atribuição em depoimentos reais.\n\n## Como revisar\nPeça que o ouvinte descreva a ação da voz com um verbo e cite a palavra que sustentou a leitura."
+  },
+  "parisian-love-interface": {
+    "title": "Que som diferencia entrada e resultado numa interface?",
+    "purpose": "Interface, teclado, ação, resultado, demonstração",
+    "source": "https://www.youtube.com/watch?v=nnsSUqgkDwU",
+    "text": "## Trecho\nParisian Love, primeira consulta e consulta final no vídeo oficial.\n\n## Evidência\nA mudança nas consultas sustenta a progressão. A divisão sonora proposta pode ser comparada na adaptação.\n\n## Decisão\nSepare digitação e aparecimento do resultado. Pontue mudanças de estado em vez de cada elemento animado.\n\n## Como revisar\nAponte a ação e seu resultado com a faixa de efeitos ligada e desligada."
+  },
+  "dumb-ways-regra-no-refrao": {
+    "title": "Quando repetir uma frase musical ajuda a lembrar?",
+    "purpose": "Refrão, repetição, regra, voz cantada, campanha",
+    "source": "https://www.oneclub.org/awards/theoneshow/-award/45116/dumb-ways-to-die/",
+    "text": "## Trecho\nDumb Ways to Die, passagem dos exemplos animados às situações ferroviárias.\n\n## Evidência\nO case da equipe descreve a canção como centro da campanha.\n\n## Decisão\nMantenha a frase recorrente sob exemplos variados. Troque a instrumentação somente se a nova função pedir espaço. Avalie se o humor conserva a gravidade da mensagem.\n\n## Como revisar\nPeça a regra concreta antes de pedir a melodia."
+  },
+  "kurzgesagt-voz-marca-imagem": {
+    "title": "Como alinhar a prova visual à frase decisiva?",
+    "purpose": "Narração, animação, sincronismo, explicação, timing",
+    "source": "https://kurzgesagt.org/what-we-do?visit=videos",
+    "text": "## Trecho\nBastidores do Kurzgesagt, etapa de locução e animação.\n\n## Evidência\nO estúdio descreve a locução como base de tempo da animação.\n\n## Decisão\nMarque a sílaba de ênfase e posicione perto dela o quadro que comprova a frase. Dê à prova uma janela de leitura.\n\n## Como revisar\nDesloque a ênfase em uma versão e pergunte em qual quadro a relação ficou evidente."
+  },
+  "headspace-respiro-apos-comando": {
+    "title": "Quanto espaço deixar após uma instrução?",
+    "purpose": "Pausa, narração, instrução, voz próxima, respiração",
+    "source": "https://www.netflix.com/title/81280926",
+    "text": "## Trecho\nHeadspace Guide to Meditation, passagem para a prática guiada no episódio inicial.\n\n## Evidência\nA série alterna explicação e prática narrada. A duração ideal da pausa depende da ação.\n\n## Decisão\nTermine o comando e deixe tempo para executá-lo. Mantenha a ambiência discreta. Em comandos simples, prolongar todo intervalo pode interromper a sequência.\n\n## Como revisar\nPeça para repetir a instrução e dizer qual foi a primeira ação."
+  },
+  "better-call-saul-emenda-elipse": {
+    "title": "Como ajudar o público a reconhecer uma elipse?",
+    "purpose": "Elipse, transição, ponte sonora, continuidade",
+    "source": "https://www.amc.com/blogs/better-call-saul-q-and-a-director-michael-morris-on-the-enormous-deaths-that-led-to-the-birth-of-saul-goodman--1055132",
+    "text": "## Trecho\nBetter Call Saul, Fun and Games, passagem após a separação descrita pelo diretor.\n\n## Evidência\nMichael Morris documenta a decisão da elipse visual. A ponte de áudio a seguir é uma aplicação proposta.\n\n## Decisão\nUse primeiro a imagem para estabelecer que mudou o tempo. Escolha se o ambiente deve carregar o corte ou se a ruptura precisa marcar a passagem.\n\n## Como revisar\nPergunte quanto da mudança de tempo foi inferida e se a continuidade sugeriu uma ação simultânea."
+  },
+  "budapeste-mudanca-de-narrador": {
+    "title": "Como orientar a escuta na troca de narrador?",
+    "purpose": "Voz, enquadramento narrativo, autoria, mudança de perspectiva",
+    "source": "https://www.simonandschuster.com/books/The-Grand-Budapest-Hotel/Wes-Anderson/9781623160517",
+    "text": "## Trecho\nThe Grand Budapest Hotel, sucessão dos narradores na abertura documentada no roteiro.\n\n## Evidência\nA estrutura introduz pontos de vista em camadas. A aplicação de um marcador sonoro é uma proposta editorial.\n\n## Decisão\nAo alternar voz institucional e experiência pessoal, dê à entrada de cada voz uma pista de autoria e preserve a fonte quando houver afirmação factual.\n\n## Como revisar\nPeça de quem é a fala e se ela descreve uma vivência ou apresenta informação."
+  },
+  "atonement-foley-vira-pulso": {
+    "title": "Quando um gesto pode virar ritmo musical?",
+    "purpose": "Foley, pulso, máquina de escrever, transição de fonte",
+    "source": "https://www.focusfeatures.com/article/dario_marianelli",
+    "text": "## Trecho\nAtonement, máquina de escrever incorporada à partitura, na entrevista do compositor.\n\n## Evidência\nDario Marianelli descreve a integração da máquina com a música.\n\n## Decisão\nApresente um ataque próprio ligado ao gesto, depois reutilize forma e tempo como pulso. Alivie a camada quando competir com fala.\n\n## Como revisar\nCompare a mesma cena com e sem a célula derivada do gesto."
+  },
+  "everything-everywhere-sinais-de-mundo": {
+    "title": "Como ajudar a reconhecer um espaço em cortes rápidos?",
+    "purpose": "Perspectiva, troca de espaço, assinatura, montagem rápida",
+    "source": "https://www.vanityfair.com/video/watch/notes-on-a-scene-vf-notes-on-a-scene-everything-everywhere-all-at-once",
+    "text": "## Trecho\nEverything Everywhere All at Once, sequência comentada pelos realizadores em Notes on a Scene.\n\n## Evidência\nA análise da equipe localiza as realidades intercaladas. Os marcadores de som são uma proposta de adaptação.\n\n## Decisão\nDê a cada ambiente um sinal curto quando o público precisa localizar a ação. Se a cena pede desorientação, atrase a pista até a hora da resolução.\n\n## Como revisar\nPeça em que espaço ocorreu a mudança antes de perguntar se o efeito chama atenção."
+  },
+  "menino-mundo-ponte-de-textura": {
+    "title": "Como preservar o movimento ao mudar a fonte do som?",
+    "purpose": "Ambiência, vento, textura, ponte sonora, continuidade",
+    "source": "https://www.abramus.org.br/entrevistas/12707/feffer-e-o-mundo-entrevista-com-ruben-feffer/",
+    "text": "## Trecho\nO Menino e o Mundo, passagem de pássaros para música e vento descrita na pesquisa do cofre.\n\n## Evidência\nAlê Abreu descreveu a transição e Feffer relata a integração criativa do som no universo do filme.\n\n## Decisão\nConstrua uma ponte em que duas fontes próprias compartilhem contorno e movimento. Dê tempo para reconhecer a fonte inicial. Preserve o gesto que informa a cena.\n\n## Como revisar\nPergunte de onde vinha o som de cada lado e se a passagem ficou inteligível."
+  },
+  "estado-novo-prova-e-ambiente": {
+    "title": "Como misturar narração factual com imagem de atmosfera?",
+    "purpose": "Documentário, proveniência, narração, ambiente ilustrativo",
+    "source": "https://ims.com.br/blog-do-cinema/vendo-o-que-nao-se-viu/",
+    "text": "## Trecho\nImagens do Estado Novo, abertura e imagens de ressaca.\n\n## Evidência\nEduardo Escorel descreve como separou material de arquivo identificado e registros com outra função.\n\n## Decisão\nEquilibre a atmosfera deixando a narração inteligível e a procedência visível. Preserve o áudio direto da prova quando ele traz informação necessária.\n\n## Como revisar\nPeça qual elemento documenta a afirmação e qual introduz sensação ou contexto."
+  },
+  "bear-musica-de-cena": {
+    "title": "Quando a música pode ser uma ação do personagem?",
+    "purpose": "Música diegética, interpretação, comemoração, perspectiva",
+    "source": "https://www.salon.com/2023/07/08/the-bear-soundtrack-rem-counting-crows-taylor-swift/",
+    "text": "## Trecho\nThe Bear, Forks, canto de Richie no carro.\n\n## Evidência\nO produtor Josh Senior relata escolhas musicais do episódio.\n\n## Decisão\nCompare a música percebida como fonte dentro da cena com a mesma função em trilha externa. Preserve palavra-chave se houver diálogo.\n\n## Como revisar\nPergunte quando começou a comemoração e de onde a música parecia vir."
+  },
+  "quiet-place-ponto-de-escuta": {
+    "title": "Como mostrar quem tem acesso a um som?",
+    "purpose": "Ponto de escuta, seletividade, perspectiva, silêncio",
+    "source": "https://blog.prosoundeffects.com/engaging-silence-behind-the-sound-of-a-quiet-place",
+    "text": "## Trecho\nA Quiet Place, milharal à noite, em entrevista com os supervisores de som.\n\n## Evidência\nA equipe descreve como a interferência ajuda a apresentar a escuta de Regan e da criatura.\n\n## Decisão\nReserve a pista a quem pode ouvi-la e introduza apoio visual quando a ação depende dela. Mudar toda a mixagem em cada plano pode cansar.\n\n## Como revisar\nPeça quem percebeu o aviso e confira a leitura sem fones."
+  },
+  "aurora-musica-sob-a-palavra": {
+    "title": "Quanto a música deve recuar sob a voz?",
+    "purpose": "Ducking, mascaramento, palavra, recuperação, locução",
+    "source": "Clicko · Desenvolvimento · Estúdio de Vídeo",
+    "text": "## Trecho\nCafé Aurora, duas frases e pausas analisadas no ensaio local.\n\n## Evidência\nA redução medida ficou entre 4,45 e 6,13 dB nas frases medidas, com recuperação nas pausas. A preferência auditiva ainda está em aberto.\n\n## Decisão\nAjuste a profundidade e a recuperação por frase. Se o nível oscilar entre sílabas, prolongue a recuperação ou use curva manual.\n\n## Como revisar\nCompare o mesmo fundo em volume equivalente e peça a palavra essencial ouvida."
+  },
+  "volta-continuidade-na-pausa": {
+    "title": "Quando uma pausa ainda precisa de ambiência?",
+    "purpose": "Silêncio, ruído de fundo, continuidade, suspense, room tone",
+    "source": "Clicko · Segundo Cérebro · Sol, Startups e Volta - diagnóstico de direção",
+    "text": "## Trecho\nVolta, 19,87–23,47 s da versão estudada.\n\n## Evidência\nA medição registrou um trecho abaixo de −47 dBFS. A presença de fontes específicas pede escuta.\n\n## Decisão\nCompare o recuo existente com um tom de fundo próprio de baixa densidade. Preserve a pausa se a continuidade já estiver clara.\n\n## Como revisar\nOuça só a emenda e pergunte se ocorreu uma interrupção técnica ou uma pausa da cena."
+  }
+}

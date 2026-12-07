@@ -1,5 +1,6 @@
 """Resources are stored assets, never executable instructions retrieved from the web."""
 
+from datetime import date
 from typing import Literal
 
 from pydantic import Field, model_validator
@@ -11,6 +12,18 @@ from .editorial_production import EditorialDirectionV1, ProductionRequestV1
 from .material_inspection import MaterialInspectionRequestV1
 
 ResourceKind = Literal["font", "logo", "image", "video", "wardrobe", "sound_effect", "music", "model", "environment"]
+
+
+class AudioCatalogTraits(StudioContract):
+    role: Literal["voice", "music", "effects", "ambience"]
+    density: Literal["low", "medium", "high"] | None = None
+    perspective: Literal["near", "mid", "far"] | None = None
+    has_voice: bool | None = None
+    loopable: bool | None = None
+    pulse_bpm: float | None = Field(default=None, ge=20, le=400)
+    texture: str = Field(default="", max_length=240)
+    instrumentation: str = Field(default="", max_length=240)
+    confidence: float | None = Field(default=None, ge=0, le=1)
 
 
 class ResourceMetadataV1(StudioContract):
@@ -30,6 +43,9 @@ class ResourceMetadataV1(StudioContract):
     motion_description: str = Field(default="", max_length=1000)
     editorial_function: str = Field(default="", max_length=1000)
     energy: Literal["low", "medium", "high"] | None = None
+    audio_traits: AudioCatalogTraits | None = None
+    licensed_document_id: str | None = Field(default=None, min_length=1, max_length=120)
+    license_expires_on: date | None = None
 
 
 class ImportResourceV1(ResourceMetadataV1):

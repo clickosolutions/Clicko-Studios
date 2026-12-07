@@ -1,5 +1,7 @@
 """Direction tools for the active video assembly studio."""
 
+import hashlib
+import json
 import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -18,16 +20,21 @@ from ..domain.studios.contracts import AssetReferenceV1, CreativeDocumentV1, Rep
 from ..domain.studios.scene_cards import (
     AssemblyDraft, EditorialRole, ImportSceneReference, SaveAssemblyDraft, SaveSceneCard, SaveSceneCoverage, SaveSceneReview, SaveScriptExcerpt, SceneCard, SceneCards,
     SceneEvidence, SceneScript, SceneShot, SceneShotSource, ScriptExcerpt, SearchSceneReferences, VideoPlanningPatch,
+    ProductionBudget, RenderSceneSound, SaveProductionBudget, SaveSceneSound, SceneSoundPlan, SceneSoundRevision,
 )
-from ..domain.studios.video_direction import DirectionRequest
+from ..domain.studios.video_direction import DirectionRequest, GenerateSoundEffect
 from ..models import CreativeDocument, LibraryAsset, Membership, User, VideoDirectionRevision
 from ..providers.studios import direction_scene, direction_templates, sequence_review
 from ..providers.studios.media_runtime import resolve_tool
 from ..security import get_current_user
 from ..services.studios import video_direction as direction
-from ..services.studios import editing_resources, scene_materials, scene_positions, scene_reference_intake, scene_reference_search, scene_review_records
+from ..services.studios import music_catalog, scene_sound, sound_generation
+from ..services.studios import editing_resources, scene_materials, scene_positions, scene_reference_intake, scene_reference_search, scene_review_records, sound_materials as audio_catalog
 from ..services.studios.compatibility import record_to_contract
 from ..services.studios.kernel import replace_document
+from ..services.studios.llm_connections import access as workspace_access
+from ..services.studios.production_budget import status as production_budget_status
+from ..services.studios.video_repertoire import lookup_catalog, read_card, search_sound_guides
 from ..services.object_storage import get_object_storage, sha256_file
 from .assets import asset_out, download_asset
 from .studios import owned_document
@@ -205,7 +212,8 @@ def save_scene_card(document_id: str, data: SaveSceneCard,
         alternatives = previous.alternatives if previous else []
         if "alternatives" in data.card.model_fields_set:
             alternatives = save_scene_alternatives(db, record, data.card.alternatives, alternatives)
-        card = SceneCard(**draft, evidence=evidence, script=script, alternatives=alternatives, shots=previous.shots if previous else [])
+        card = SceneCard(**draft, evidence=evidence, script=script, alternatives=alternatives,
+                         shots=previous.shots if previous else [], sound=previous.sound if previous else None)
         if by_id.get(card.id) == card:
             return current
         by_id[card.id] = card
@@ -249,6 +257,229 @@ def read_scene_coverage(document_id: str, card_id: UUID4,
     if not card:
         raise HTTPException(404, detail={"code": "scene_card_not_found"})
     return scene_positions.coverage(card, contract, direction.project_assets(db, record))
+
+
+def sound_basis(card, contract):
+    draft = contract.composition.narrative.get("assemblyDraft")
+    return {
+        "assembly_fingerprint": hashlib.sha256(json.dumps(draft, sort_keys=True).encode()).hexdigest() if draft else None,
+        "script_version": card.script.version if card.script else None,
+        "evidence_checksum": card.evidence.checksum if card.evidence else None,
+    }
+
+
+@router.get("/sound-repertoire")
+def sound_repertoire(document_id: str, query: str = Query(default="", max_length=600),
+                     guide_id: str | None = Query(default=None, max_length=90),
+                     db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    owned_document(db, user.id, document_id)
+    if guide_id:
+        if not guide_id.startswith("som/"):
+            raise HTTPException(404, detail={"code": "direction_sound_guide_not_found"})
+        guide = read_card(lookup_catalog(), guide_id, 0)
+        if guide.get("status") == "missing":
+            raise HTTPException(404, detail={"code": "direction_sound_guide_not_found"})
+        return guide
+    return {"items": search_sound_guides(query, limit=12)}
+
+
+@router.put("/production-budget", response_model=CreativeDocumentV1)
+def set_production_budget(document_id: str, data: SaveProductionBudget,
+                          db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    record, contract = planning_document(db, user, document_id, data.expected_revision)
+    membership = db.scalar(select(Membership).where(
+        Membership.user_id == user.id, Membership.workspace_id == record.workspace_id,
+    ))
+    if not membership or membership.role not in {"Owner", "Admin"}:
+        raise HTTPException(403, detail={"code": "production_budget_requires_manager"})
+    direction.lock_editing_budget(db, record.workspace_id)
+    db.refresh(record)
+    if record.revision != data.expected_revision:
+        raise HTTPException(409, detail={"code": "studio_document_conflict"})
+    state = production_budget_status(db, record)
+    if data.cap_microusd < state["committedMicrousd"]:
+        raise HTTPException(422, detail={"code": "production_budget_below_commitments"})
+    if state["capMicrousd"] == data.cap_microusd:
+        return contract
+    return persist_planning(db, record, contract, user, VideoPlanningPatch(
+        production_budget=ProductionBudget(cap_microusd=data.cap_microusd),
+    ))
+
+
+@router.get("/sound-materials")
+def sound_materials(document_id: str, query: str = Query(default="", max_length=180),
+                    role: Literal["voice", "music", "effects", "ambience"] | None = None,
+                    min_duration_ms: int | None = Query(default=None, ge=1, le=600_000),
+                    without_voice: bool = False,
+                    db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    record = owned_document(db, user.id, document_id)
+    contract = record_to_contract(record)
+    pool = db.scalars(audio_catalog.eligible_workspace_audio(record.workspace_id)
+                      .order_by(LibraryAsset.updated_at.desc()).limit(500))
+    return {"items": audio_catalog.search(contract, direction.project_assets(db, record), query, pool=pool,
+                                           role=role, min_duration_ms=min_duration_ms, without_voice=without_voice)}
+
+
+@router.get("/sound-generation/quote")
+def quote_sound_generation(document_id: str, duration_seconds: float = Query(ge=0.5, le=120),
+                           kind: Literal["sound_effect", "music"] = "sound_effect",
+                           db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    record = owned_document(db, user.id, document_id)
+    try:
+        return sound_generation.quote(record, duration_seconds, kind)
+    except ValueError as error:
+        raise HTTPException(422, detail={"code": str(error)}) from error
+
+
+@router.get("/licensed-music")
+def find_licensed_music(document_id: str, query: str = Query(min_length=2, max_length=180), instrumental: bool = True,
+                        db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    record = owned_document(db, user.id, document_id)
+    try:
+        return music_catalog.search(record.workspace_id, query, instrumental=instrumental)
+    except ValueError as error:
+        raise HTTPException(503, detail={"code": str(error)}) from error
+
+
+@router.post("/sound-generation", status_code=202)
+def generate_sound(document_id: str, data: GenerateSoundEffect,
+                   key: str = Header(alias="Idempotency-Key", min_length=8, max_length=128),
+                   db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    record = owned_document(db, user.id, document_id)
+    workspace_access(db, user.id, record.workspace_id, owner=True)
+    try:
+        return sound_generation.create(db, record, data, user, key)
+    except ValueError as error:
+        db.rollback()
+        code = str(error)
+        raise HTTPException(409 if "conflict" in code or "budget" in code else 422,
+                            detail={"code": code}) from error
+
+
+@router.put("/sound-materials/{asset_id}", response_model=CreativeDocumentV1)
+def attach_sound_material(document_id: str, asset_id: str, data: ImportSceneReference,
+                          db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    record, contract = planning_document(db, user, document_id, data.expected_revision)
+    asset = db.scalar(audio_catalog.eligible_workspace_audio(record.workspace_id).where(LibraryAsset.id == asset_id))
+    if not asset or not audio_catalog.attachable(asset):
+        raise HTTPException(404, detail={"code": "direction_sound_material_unavailable"})
+    try:
+        scene_reference_intake.ensure_project_usage(contract, asset)
+    except ValueError as error:
+        raise HTTPException(409, detail={"code": str(error)}) from error
+    if any(ref.id == asset_id for ref in contract.assets):
+        return contract
+    updated = contract.model_copy(update={"assets": [*contract.assets, scene_asset_reference(asset)]})
+    return persist_planning(db, record, updated, user, VideoPlanningPatch())
+
+
+@router.get("/scene-cards/{card_id}/sound")
+def read_scene_sound(document_id: str, card_id: UUID4,
+                     db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    record = owned_document(db, user.id, document_id)
+    contract = record_to_contract(record)
+    cards = SceneCards.model_validate(contract.composition.narrative.get("sceneCards", {}))
+    card = next((item for item in cards.items if item.id == card_id), None)
+    if card is None:
+        raise HTTPException(404, detail={"code": "scene_card_not_found"})
+    query = " ".join((card.sound.intent, card.sound.focus)) if card.sound else " ".join((card.title, card.discovery))
+    basis = sound_basis(card, contract)
+    saved = contract.composition.narrative.get("assemblyDraft")
+    draft = AssemblyDraft.model_validate(saved) if saved else None
+    assets = direction.project_assets(db, record) if card.sound and draft else {}
+    checksums = {key: asset.checksum_sha256 for key, asset in assets.items()}
+    locations = scene_sound.project(card, draft.assembly, checksums) if card.sound and draft else []
+    return {"plan": card.sound.model_dump(by_alias=True, mode="json") if card.sound else None,
+            "stale": bool(card.sound and any(getattr(card.sound, key) != value for key, value in basis.items())),
+            "events": locations,
+            "suggestedGuides": search_sound_guides(query)}
+
+
+@router.put("/scene-cards/{card_id}/sound", response_model=CreativeDocumentV1)
+def save_scene_sound(document_id: str, card_id: UUID4, data: SaveSceneSound,
+                     db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    record, contract = planning_document(db, user, document_id, data.expected_revision)
+    cards = SceneCards.model_validate(contract.composition.narrative.get("sceneCards", {}))
+    card = next((item for item in cards.items if item.id == card_id), None)
+    if card is None:
+        raise HTTPException(404, detail={"code": "scene_card_not_found"})
+    assets = direction.project_assets(db, record)
+    catalog = lookup_catalog()
+    if any(guide not in catalog for guide in data.plan.guide_ids):
+        raise HTTPException(422, detail={"code": "direction_sound_guide_not_found"})
+    for layer in data.plan.layers:
+        asset = assets.get(layer.asset_id)
+        prefix = "video/" if layer.use_original_audio else "audio/"
+        if not asset or not (asset.media_type or "").startswith(prefix):
+            raise HTTPException(422, detail={"code": "direction_invalid_audio"})
+    if any(not assets[layer.asset_id].checksum_sha256 for layer in data.plan.layers):
+        raise HTTPException(422, detail={"code": "direction_invalid_audio"})
+    anchor_sources = {}
+    for index, layer in enumerate(data.plan.layers):
+        if layer.anchor:
+            source, issue = scene_sound.anchor_source(card, layer.anchor)
+            if issue or source.asset_id not in assets or assets[source.asset_id].checksum_sha256 != source.checksum:
+                raise HTTPException(422, detail={"code": "direction_sound_anchor_invalid", "layerIndex": index,
+                                                "issue": issue or "source_changed"})
+            anchor_sources[index] = source
+    plan = SceneSoundRevision(**data.plan.model_dump(), **sound_basis(card, contract), anchor_sources=anchor_sources,
+                              source_checksums={layer.asset_id: assets[layer.asset_id].checksum_sha256
+                                                for layer in data.plan.layers})
+    if plan == card.sound:
+        return contract
+    updated = [item.model_copy(update={"sound": plan}) if item.id == card_id else item for item in cards.items]
+    return persist_planning(db, record, contract, user, VideoPlanningPatch(scene_cards=SceneCards(items=updated)))
+
+
+@router.post("/scene-cards/{card_id}/sound/render", status_code=202)
+def render_scene_sound(document_id: str, card_id: UUID4, data: RenderSceneSound, tasks: BackgroundTasks,
+                       key: str = Header(alias="Idempotency-Key", min_length=8, max_length=128),
+                       db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    record, contract = planning_document(db, user, document_id, data.expected_revision)
+    cards = SceneCards.model_validate(contract.composition.narrative.get("sceneCards", {}))
+    card = next((item for item in cards.items if item.id == card_id), None)
+    if card is None or card.sound is None:
+        raise HTTPException(404, detail={"code": "direction_scene_sound_not_found"})
+    try:
+        request, locations = scene_sound.render_request(card, contract, direction.project_assets(db, record), data)
+        snapshot = {"cardId": str(card_id), "plan": card.sound.model_dump(by_alias=True, mode="json"), "events": locations}
+        row, created = direction.prepare(db, record, request, key, sound_snapshot=snapshot)
+    except ValueError as error:
+        db.rollback()
+        code = str(error)
+        if not code.startswith(("direction_", "scene_reference_")):
+            code = "direction_scene_sound_invalid"
+        raise HTTPException(409 if code.endswith(("_conflict", "_changed", "_unresolved")) else 422,
+                            detail={"code": code}) from error
+    if created and row.status == "queued":
+        tasks.add_task(direction.execute, row.id)
+    return direction.revision_out(row, record.revision)
+
+
+@router.put("/scene-cards/{card_id}/sound/restore/{revision_id}", response_model=CreativeDocumentV1)
+def restore_scene_sound(document_id: str, card_id: UUID4, revision_id: str, data: ImportSceneReference,
+                        db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    record, contract = planning_document(db, user, document_id, data.expected_revision)
+    row = revision_for(db, record, revision_id)
+    snapshot = row.input_snapshot.get("sceneSound") or {}
+    if snapshot.get("cardId") != str(card_id) or row.status != "succeeded":
+        raise HTTPException(404, detail={"code": "direction_scene_sound_revision_not_found"})
+    saved = SceneSoundRevision.model_validate(snapshot["plan"])
+    cards = SceneCards.model_validate(contract.composition.narrative.get("sceneCards", {}))
+    card = next((item for item in cards.items if item.id == card_id), None)
+    if card is None:
+        raise HTTPException(404, detail={"code": "direction_scene_sound_not_found"})
+    for index, source in saved.anchor_sources.items():
+        current, issue = scene_sound.anchor_source(card, saved.layers[index].anchor)
+        if issue or (current.asset_id, current.checksum) != (source.asset_id, source.checksum):
+            raise HTTPException(409, detail={"code": "direction_sound_evidence_changed"})
+    assets = direction.project_assets(db, record)
+    if any(key not in assets or assets[key].checksum_sha256 != checksum
+           for key, checksum in saved.source_checksums.items()):
+        raise HTTPException(409, detail={"code": "direction_sound_asset_changed"})
+    plan = SceneSoundPlan.model_validate(saved.model_dump(exclude=SceneSoundRevision.model_fields.keys()
+                                                          - SceneSoundPlan.model_fields.keys()))
+    return save_scene_sound(document_id, card_id, SaveSceneSound(expected_revision=data.expected_revision, plan=plan), db, user)
 
 
 @router.put("/scene-script", response_model=CreativeDocumentV1)
@@ -534,6 +765,7 @@ def history(document_id: str, before: str | None = None, db: Session = Depends(g
         "next": rows[39].id if len(rows) > 40 else None,
         "claudeAvailable": available,
         "projectCost": direction.project_cost(db, document.id),
+        "productionBudget": production_budget_status(db, document),
         "remainingUsd": direction.budget_status(db) if available else None,
         "motionClaudeAvailable": direction.phase_caps()["motion"] > 0,
         "sceneAvailable": bool(direction_scene.image_id()),

@@ -34,6 +34,7 @@ class VideoAssembly(StudioContract):
     aspect: Literal["9:16", "16:9", "1:1"] = "9:16"
     clips: list[AssemblyClip] = Field(min_length=1, max_length=100)
     audio_asset_id: str | None = Field(default=None, min_length=1, max_length=128)
+    commercial_audio: bool = False
     loudness_profile: Literal["social", "youtube", "broadcast"] | None = None
     captions: list[AssemblyCaption] = Field(default_factory=list, max_length=500)
     caption_position: Literal["lower", "upper"] = "lower"

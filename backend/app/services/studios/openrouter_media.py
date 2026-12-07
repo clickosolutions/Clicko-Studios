@@ -17,6 +17,7 @@ from ...models import StudioGenerationJob
 from ...providers.studios.openrouter_media import OpenRouterMediaProvider
 from .compatibility import persist_contract, record_to_contract
 from .contextual_editing import lock_editing_budget
+from .production_budget import ensure_available
 from .craft import write_asset
 from .external_policy import billing_scope, committed, reserve_monthly
 from .llm_connections import decrypt, scoped
@@ -101,6 +102,8 @@ def create(db, record, request, user, key):
     if request.kind == "speech" and request.voice not in model.get("supported_voices", []):
         raise ValueError("openrouter_media_voice_unsupported")
     amount = estimate(request, model)
+    db.refresh(record)
+    ensure_available(db, record, math.ceil(amount * 1_000_000))
     # Serialize reservations for the production and retain unknown provider outcomes.
     previous = list(
         db.scalars(
@@ -197,7 +200,7 @@ def create(db, record, request, user, key):
     return out(job)
 
 
-def finish(db, record, job, data, mime, suffix):
+def finish(db, record, job, data, mime, suffix, *, source="openrouter"):
     if not data:
         raise ValueError("openrouter_media_empty_output")
     with tempfile.TemporaryDirectory(prefix="clicko-openrouter-") as directory:
@@ -221,7 +224,7 @@ def finish(db, record, job, data, mime, suffix):
             asset_type=kind,
             title=f"{record.title} · IA {kind}",
             metadata={
-                "provider": "openrouter",
+                "provider": source,
                 "model": job.request_payload["model"],
                 "generationJobId": job.id,
                 "providerOperationId": (job.result_payload or {}).get("providerOperationId"),
@@ -237,7 +240,7 @@ def finish(db, record, job, data, mime, suffix):
                 checksum=asset.checksum_sha256,
                 origin="workspace",
                 rights_status="unknown",
-                provenance={"source": "OpenRouter AI generation", "jobId": job.id},
+                provenance={"source": "OpenRouter AI generation" if source == "openrouter" else source, "jobId": job.id},
             )
             persist_contract(
                 record,

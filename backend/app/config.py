@@ -108,6 +108,12 @@ class Settings(BaseSettings):
     studio_external_workspace_monthly_budget_usd: float = Field(default=0, ge=0)
     studio_external_user_monthly_budget_usd: float = Field(default=0, ge=0)
     studio_external_model_monthly_budgets: dict[str, float] = Field(default_factory=dict)
+    studio_elevenlabs_sound_key: SecretStr | None = None
+    studio_elevenlabs_sound_workspaces: list[str] = Field(default_factory=list)
+    studio_elevenlabs_sound_max_usd_per_credit: float = Field(default=0, ge=0, allow_inf_nan=False)
+    studio_elevenlabs_music_max_usd_per_minute: float = Field(default=0, ge=0, allow_inf_nan=False)
+    studio_jamendo_client_id: SecretStr | None = None
+    studio_jamendo_workspaces: list[str] = Field(default_factory=list)
     studio_node_outbound_enabled: bool = False
     # Server-owned, versioned tariffs. Empty means no Node paid model is admitted.
     studio_node_tariffs: dict[str, dict] = Field(default_factory=dict)

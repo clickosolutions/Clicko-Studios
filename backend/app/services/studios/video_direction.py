@@ -27,8 +27,12 @@ from ..object_storage import get_object_storage, object_key, sha256_file
 from .compatibility import record_to_contract
 from .contextual_editing import lock_editing_budget
 from .llm_connections import decrypt
+from .production_budget import ensure_available, status as production_budget_status
+from .scene_reference_intake import ensure_project_usage
 from .scene_positions import coverage
-from .video_repertoire import lookup_catalog, read_card
+from . import sound_materials
+from .editing_resources import analysis_only
+from .video_repertoire import lookup_catalog, read_card, search_sound_guides
 from .timeline_editor import assembly_accent
 
 LOG = logging.getLogger(__name__)
@@ -112,6 +116,12 @@ COVERAGE_TOOL = {"name": "ler_decupagem", "description": (
     "Use a cobertura como contexto editorial e proponha a montagem adequada ao pedido. "
     "Um trecho com status stale_media exige localizar a fonte atual antes de usar."
 ), "input_schema": {"type": "object", "properties": {"cardId": {"type": "string"}}, "required": ["cardId"]}}
+SOUND_TOOLS = [
+    {"name": "buscar_guia_som", "description": "Busca fichas de direção sonora pela intenção da cena.",
+     "input_schema": {"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]}},
+    {"name": "buscar_material_sonoro", "description": "Busca som direto, faixas vinculadas e áudio autorizado no acervo.",
+     "input_schema": {"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]}},
+]
 
 
 def revision_out(row, document_revision):
@@ -166,7 +176,7 @@ def project_assets(db, document):
     contract = record_to_contract(document)
     identifiers = {asset.id for asset in contract.assets} | {entry.asset_id for entry in contract.exports}
     generated = db.scalars(select(VideoDirectionRevision).where(VideoDirectionRevision.document_id == document.id,
-                           VideoDirectionRevision.operation.in_(["claude", "scene", "template", "mix", "preview"])))
+                           VideoDirectionRevision.operation.in_(["claude", "scene", "template", "mix", "preview", "remaster", "extract_audio"])))
     for entry in generated:
         identifiers.update(media["assetId"] for media in (entry.result or {}).get("media", []))
     return {asset.id: asset for asset in db.scalars(select(LibraryAsset).where(
@@ -263,7 +273,7 @@ def corrected_analysis(data, parent, assets):
     return {**report, "words": words, "correctedFrom": parent.id}
 
 
-def prepare(db, document, data, key):
+def prepare(db, document, data, key, *, sound_snapshot=None):
     lock_editing_budget(db, document.workspace_id)
     db.refresh(document)
     expire_interrupted(db, document.workspace_id)
@@ -272,7 +282,8 @@ def prepare(db, document, data, key):
         VideoDirectionRevision.document_id == document.id, VideoDirectionRevision.request_key == key,
     ))
     if previous:
-        if DirectionRequest.model_validate(previous.input_snapshot["request"]) != data:
+        if (DirectionRequest.model_validate(previous.input_snapshot["request"]) != data
+                or previous.input_snapshot.get("sceneSound") != sound_snapshot):
             raise ValueError("direction_idempotency_conflict")
         db.commit()
         return previous, False
@@ -300,8 +311,7 @@ def prepare(db, document, data, key):
             raise ValueError("direction_invalid_audio")
         if data.assembly.caption_font_asset_id and assets[data.assembly.caption_font_asset_id].media_type != "font/woff2":
             raise ValueError("assembly_caption_font_invalid")
-    if any(not (assets[layer.asset_id].media_type or "").startswith("audio/") for layer in data.layers):
-        raise ValueError("direction_invalid_audio")
+    validate_audio_materials(contract, data, assets)
     if data.operation == "analyze":
         if not analysis_available():
             raise ValueError("direction_analysis_runtime_unavailable")
@@ -316,6 +326,7 @@ def prepare(db, document, data, key):
             raise ValueError("direction_claude_unavailable")
         if budget_status(db)[data.phase] < RESERVE / 1_000_000:
             raise ValueError("direction_budget_exhausted")
+        ensure_available(db, document, RESERVE)
     if data.operation == "scene" and not direction_scene.image_id():
         raise ValueError("direction_scene_runtime_unavailable")
     if data.operation == "scene":
@@ -364,20 +375,60 @@ def prepare(db, document, data, key):
             }
     if data.operation in {"claude", "preview", "template"}:
         row.input_snapshot["finishing"] = finishing_options(assembly_accent(db, document.workspace_id))
+    if sound_snapshot is not None:
+        row.input_snapshot["sceneSound"] = sound_snapshot
     db.add(row)
     db.commit()
     return row, True
 
 
 def validate_mix_choice(data, parent):
-    if parent.operation != "mix" or parent.status != "succeeded" or not any(
-        media["assetId"] == data.selected_asset_id and media["kind"] == "audio"
+    if parent is None or parent.operation != "mix" or parent.status != "succeeded" or not any(
+        media["assetId"] == data.selected_asset_id and media["kind"] == "audio" and not media.get("role")
         for media in parent.result.get("media", [])
     ):
         raise ValueError("direction_mix_choice_invalid")
-    source = DirectionRequest.model_validate(parent.input_snapshot["request"]).assembly
+    parent_request = DirectionRequest.model_validate(parent.input_snapshot["request"])
+    if parent_request.mix_window:
+        raise ValueError("direction_mix_choice_invalid")
+    source = parent_request.assembly
     if source.clips != data.assembly.clips or source.aspect != data.assembly.aspect:
         raise ValueError("direction_mix_plan_changed_conflict")
+
+
+def validate_audio_materials(contract, data, assets):
+    refs = {asset.id: asset for asset in contract.assets}
+    ids = {layer.asset_id for layer in data.layers}
+    if data.audio_excerpt:
+        identifier = data.audio_excerpt.asset_id
+        if not (assets[identifier].media_type or "").startswith(("video/", "audio/")):
+            raise ValueError("direction_invalid_audio")
+        ids.add(identifier)
+    commercial = data.commercial_audio or bool(data.assembly and data.assembly.commercial_audio)
+    if data.assembly and data.assembly.audio_asset_id and (commercial or data.operation == "remaster"):
+        ids.add(data.assembly.audio_asset_id)
+    for layer in data.layers:
+        media_type = assets[layer.asset_id].media_type or ""
+        if not media_type.startswith("video/" if layer.use_original_audio else "audio/"):
+            raise ValueError("direction_invalid_audio")
+    visited = set()
+    while ids:
+        identifier = ids.pop()
+        if identifier in visited:
+            continue
+        visited.add(identifier)
+        asset = assets.get(identifier)
+        if asset is None:
+            raise ValueError("direction_material_not_in_project")
+        ensure_project_usage(contract, asset)
+        ref = refs.get(identifier)
+        if (ref and ref.rights_status == "restricted") or (asset.object_metadata or {}).get("rightsStatus") == "restricted" or analysis_only(asset):
+            raise ValueError("direction_audio_rights_restricted")
+        derived = (asset.object_metadata or {}).get("audioSourceIds")
+        if derived:
+            ids.update(derived)
+        if commercial and not derived and (not ref or ref.rights_status != "verified"):
+            raise ValueError("direction_audio_rights_unverified")
 
 
 def expire_interrupted(db, workspace_id):
@@ -398,6 +449,9 @@ def budget_change(db, document, row, phase, delta, *, charged=0):
     db.refresh(row)
     if delta > 0 and row.status != "running":
         raise InterruptedError()
+    if delta > 0:
+        db.refresh(document)
+        ensure_available(db, document, delta)
     meter = db.get(VideoDirectionBudget, phase)
     if meter is None:
         meter = VideoDirectionBudget(phase=phase, used_microusd=0)
@@ -411,16 +465,21 @@ def budget_change(db, document, row, phase, delta, *, charged=0):
     db.commit()
 
 
-def store_media(db, document, row, path, name, kind, *, frames=None):
+def store_media(db, document, row, path, name, kind, *, frames=None, role=None, sources=None, details=None):
     suffix = Path(path).suffix
-    mime = {".mp4": "video/mp4", ".wav": "audio/wav"}[suffix]
+    mime = {".mp4": "video/mp4", ".wav": "audio/wav", ".flac": "audio/flac"}[suffix]
     storage = get_object_storage()
     key = object_key(document.workspace_id, "derived", suffix)
     saved = storage.put_file(path, key=key, media_type=mime, metadata={"source": "video-direction"})
+    metadata = {**saved.metadata}
+    if sources:
+        metadata["audioSourceIds"] = sorted(set(sources))
+    if details:
+        metadata.update(details)
     asset = LibraryAsset(
         workspace_id=document.workspace_id, title=name, asset_type=kind, tags=["clicko-direction"],
         media_type=mime, storage_key=key, storage_backend=saved.backend, size_bytes=saved.size_bytes,
-        checksum_sha256=saved.checksum_sha256, object_metadata=saved.metadata,
+        checksum_sha256=saved.checksum_sha256, object_metadata=metadata,
     )
     try:
         db.add(asset)
@@ -428,6 +487,8 @@ def store_media(db, document, row, path, name, kind, *, frames=None):
         media = {"assetId": asset.id, "kind": kind, "title": name}
         if frames is not None:
             media["frames"] = frames
+        if role:
+            media["role"] = role
         row.result = {**row.result, "media": [*row.result.get("media", []), media]}
         db.commit()
     except Exception:
@@ -504,6 +565,21 @@ def claude_direction(db, document, row, request, assets):
     ]}
     contract = record_to_contract(document)
     scene_cards = SceneCards.model_validate(contract.composition.narrative.get("sceneCards", {}))
+    if request.phase == "sound":
+        context["productionBudget"] = production_budget_status(db, document)
+        context["sceneSound"] = [
+            {
+                "cardId": str(card.id),
+                "title": card.title,
+                "discovery": card.discovery,
+                "sound": card.sound.model_dump(by_alias=True, mode="json") if card.sound else None,
+                "suggestedGuides": search_sound_guides(
+                    " ".join((card.sound.intent, card.sound.focus)) if card.sound
+                    else " ".join((card.title, card.discovery, card.direction))
+                ),
+            }
+            for card in scene_cards.items[:24]
+        ]
     coverage_cards = {str(card.id): card for card in scene_cards.items if card.shots}
     if coverage_cards:
         context["sceneCoverage"] = [{"cardId": key, "title": card.title, "plans": len(card.shots)}
@@ -541,6 +617,11 @@ def claude_direction(db, document, row, request, assets):
     consulted = []
     deadline = monotonic() + 600
     effective_tools = TOOLS + ([SCENE_TOOL] if direction_scene.image_id() else [])
+    if request.phase == "sound":
+        system += (" Identifique o foco sonoro da cena e consulte outras técnicas se precisar. "
+                   "Escolha sons pelo gesto, continuidade, ritmo e inteligibilidade. Quando faltar saldo, "
+                   "busque acervo permitido, material gratuito ou uma adaptação do plano antes de pedir ampliação.")
+        effective_tools.extend(SOUND_TOOLS)
     if coverage_cards:
         effective_tools.append(COVERAGE_TOOL)
     if direction_templates.image_id():
@@ -585,7 +666,14 @@ def claude_direction(db, document, row, request, assets):
                 args = call["input"]
                 try:
                     with TemporaryDirectory(prefix="clicko-direction-tool-") as directory, ExitStack() as stack:
-                        if call["name"] == "ler_guia":
+                        if call["name"] == "buscar_guia_som" and request.phase == "sound":
+                            content = json.dumps(search_sound_guides(str(args["query"])[:600]), ensure_ascii=False)
+                        elif call["name"] == "buscar_material_sonoro" and request.phase == "sound":
+                            pool = db.scalars(sound_materials.eligible_workspace_audio(document.workspace_id)
+                                              .order_by(LibraryAsset.updated_at.desc()).limit(500))
+                            content = json.dumps(sound_materials.search(contract, assets, str(args["query"])[:180],
+                                                                        pool=pool), ensure_ascii=False)
+                        elif call["name"] == "ler_guia":
                             offset = args.get("offset", 0)
                             item = read_card(cards, args["id"], offset if type(offset) is int and offset >= 0 else 0)
                             if "sha256" in item:
@@ -688,6 +776,7 @@ def execute(revision_id):
                 raise ValueError("direction_document_revision_conflict")
             assets = project_assets(db, document)
             assert_snapshot_materials(row, request, assets)
+            validate_audio_materials(record_to_contract(document), request, assets)
             if request.operation == "claude":
                 result = claude_direction(db, document, row, request, assets)
             elif request.operation == "timing":
@@ -706,8 +795,34 @@ def execute(revision_id):
                     elif request.operation == "mix":
                         paths = {layer.asset_id: materialize(stack, assets[layer.asset_id]) for layer in request.layers}
                         target, result = direction_media.mix(request.assembly, request.layers, paths, directory,
-                                                             request.music_ducking)
-                        store_media(db, document, row, target, "Mixagem de direção", "audio")
+                                                             request.music_ducking, stems=request.export_stems,
+                                                             stem_format=request.stem_format,
+                                                             window=request.mix_window,
+                                                             cancelled=lambda: revision_cancelled(revision_id))
+                        store_media(db, document, row, target, "Mixagem de direção", "audio", sources=paths)
+                        if request.export_stems:
+                            for role in sorted({layer.role for layer in request.layers}):
+                                sources = [layer.asset_id for layer in request.layers if layer.role == role]
+                                store_media(db, document, row, Path(directory) / f"stem-{role}.{request.stem_format}", f"Faixa {role}",
+                                            "audio", role=role, sources=sources)
+                    elif request.operation == "remaster":
+                        paths = {key: materialize(stack, assets[key]) for key in request.assembly.asset_ids}
+                        target, result = direction_media.remaster(request.assembly, paths, directory,
+                                                                  lambda: revision_cancelled(revision_id))
+                        store_media(db, document, row, target, "Remasterização sonora", "video",
+                                    frames=request.assembly.duration_frames, sources=[request.assembly.audio_asset_id])
+                    elif request.operation == "extract_audio":
+                        excerpt = request.audio_excerpt
+                        asset = assets[excerpt.asset_id]
+                        source = materialize(stack, asset)
+                        if sha256_file(source) != asset.checksum_sha256:
+                            raise ValueError("direction_material_changed")
+                        target, report = direction_media.extract_audio(source, excerpt.window, directory,
+                                                                       lambda: revision_cancelled(revision_id))
+                        result = {"audioInspection": {**report, "sourceAssetId": asset.id,
+                                                      "sourceChecksum": asset.checksum_sha256}}
+                        store_media(db, document, row, target, "Trecho de " + asset.title[:215], "audio",
+                                    sources=[asset.id], details=result)
                     elif request.operation == "analyze":
                         asset = assets[request.analysis_asset_id]
                         path = materialize(stack, asset)
@@ -732,7 +847,7 @@ def execute(revision_id):
         except Exception as error:
             db.rollback()
             status = "failed"
-            result = {"error": str(error) if type(error) is ValueError and str(error).startswith(("direction_", "moneyprinterturbo_"))
+            result = {"error": str(error) if type(error) is ValueError and str(error).startswith(("direction_", "moneyprinterturbo_", "scene_reference_"))
                       else "direction_processing_failed"}
             if isinstance(error, AudioDurationMismatch):
                 result = {"error": error.code, "message": str(error)}
@@ -758,4 +873,6 @@ def requested_assets(request):
         used.update(request.program.asset_ids)
     if request.analysis_asset_id:
         used.add(request.analysis_asset_id)
+    if request.audio_excerpt:
+        used.add(request.audio_excerpt.asset_id)
     return used

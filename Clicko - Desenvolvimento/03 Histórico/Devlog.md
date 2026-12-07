@@ -2,6 +2,46 @@
 
 Adicione a entrada mais recente no topo. Quando uma mudança afetar um fluxo, atualize também a nota correspondente e o [[Roadmap]].
 
+## 07/12/2026 · Integração da Dev-Sparda e da direção sonora na main
+
+O pacote de integração preserva os oito commits da Dev-Sparda e acrescenta as ferramentas de som do MCP, incluindo busca de música e efeitos, ficha de som, automação, inspeção, faixas separadas e orçamento compartilhado. No checkout Windows, passaram a checagem TypeScript, os 287 testes do npm, seis testes do MCP e 11 testes selecionados do backend. A integração não gerou novas produções nem fez chamadas pagas.
+
+## 07/12/2026 · Quatro filmes inéditos para comparar áudio
+
+O MCP criou quatro projetos e exportou oito arquivos sobre startups. Cada projeto isolou uma mudança de voz, trilha, efeito ou ambiente. Os 720 quadros de cada versão coincidiram com a imagem-base. Os oito MP4 passaram no perfil social, e nove pares de faixas de controle coincidiram byte a byte. O Chrome verificou reprodução e exportação do formulário de escuta. A seleção editorial segue aberta.
+
+O limite local de cenas precisou passar de dez para 13, incluindo a verificação inicial. A listagem do projeto e o histórico de renderização expõem conjuntos diferentes de materiais. Ao salvar a ficha de som, foi preciso usar o ID da cena devolvido pelo render para o backend recuperar seu checksum. A mesma compressão de voz corrigiu o nível de entrega nos dois lados dos pares afetados.
+
+## 05/12/2026 · Dicção PT-BR na mixagem de Meu ISP
+
+O Codex comparou a mesma frase de Meu ISP com a tomada existente, Kokoro, MagpieTTS v2607 e Chatterbox PT-BR. A Clicko montou Magpie pelo MCP com as quatro camadas de fundo da revisão B e preservou a janela de 74 quadros. O transcritor local recuperou “hotspot” na faixa isolada e na mixagem. A grafia fonética falhou no Kokoro, enquanto a grafia original funcionou. Os dois modelos externos foram testados nas demos com texto lexical e sem arquivos do projeto. Não houve gasto de API. A preferência de escuta continua em aberto.
+
+## 05/12/2026 · Trilha licenciável e composição pelo MCP
+
+O MCP passou a buscar trilhas profissionais no Jamendo, registrar o arquivo licenciado por produção e cotar ou compor música instrumental pelo ElevenLabs. O áudio enviado como licenciável conserva permissão pendente até o registro do comprovante. A reserva da composição usa o teto compartilhado com os efeitos e a direção. Os 13 testes do backend e seis do MCP passaram. As respostas externas foram simuladas e o custo de API foi US$ 0. [Plano de direção sonora](../../docs/plans/2026-12-05-clicko-direcao-sonora-cinematografica.md).
+
+A página de escuta passou a equilibrar o volume separadamente no filme inteiro e na passagem crítica. O Chrome reproduziu o MP4 de Startups, passou ao trecho de 15,5–19 s e exportou uma resposta de teste com a preferência associada ao dispositivo. O caminho local de direção e mixagem do MCP usa as ferramentas da Clicko e os arquivos entregues pelo diretor. Qwen-Image-Edit pertence ao fluxo de aparência de UGC. Kokoro e Chatterbox PT-BR já constam do código de voz. MagpieTTS da NVIDIA e Magenta do Google entram como candidatos de pesquisa.
+
+## 05/12/2026 · Acabamento da entrega sonora
+
+O motor recebeu redução de ruído com compensação do atraso, controle de sibilância, faixas de grupo em FLAC e verificação das fontes na montagem comercial. A cotação e a síntese de efeitos pelo ElevenLabs usam o teto compartilhado. O ensaio de fornecedor simulou liberação do arquivo, nova tentativa, resposta perdida e saldo insuficiente. Não houve chamada paga.
+
+As quatro faixas revisadas de Meu ISP B foram regeneradas a partir do plano usado pelo MCP. O master coincidiu byte a byte com o WAV da revisão. Em Volta, a confirmação conservou o mesmo deslocamento no MP4 e na faixa separada. Em Startups, o início previsto apareceu na análise, com correspondência fraca na mixagem completa.
+
+## 05/12/2026 · Inspeção de áudio, reserva compartilhada e escuta comparativa
+
+O MCP extrai trechos com a versão da fonte e medidas sonoras. No perfil DEV, Volta e Startups renderizaram trechos de 4,4 s e 3,5 s. O orçamento considera outros trabalhos com reserva financeira vinculados ao projeto. Dois pedidos de US$ 1,50 simulados sob um teto de US$ 2 confirmaram a recusa da segunda reserva. Um sinal controlado passou na tolerância de um quadro após a exportação para MP4. O Chrome registrou e exportou uma resposta de teste do formulário comparativo. A rodada não usou API paga.
+
+## 05/12/2026 · Ficha de som ligada ao mixer
+
+O MCP salva o rascunho da montagem e renderiza o plano de som de uma ficha como prévia ou mixagem. O efeito ancorado a um gesto na fonte acompanha sua posição e indica quando o ponto foi retirado ou aparece mais de uma vez. O histórico guarda o plano usado e pode restaurá-lo. Em Volta e Startups, os efeitos foram movidos em 60 quadros pelo rascunho e medidos nas prévias WAV em perfil DEV. A diferença para a marca foi de três amostras em Volta e zero em Startups. A rodada de API custou US$ 0.
+
+## 05/12/2026 · Direção sonora e remasterização pelo MCP
+
+A branch Dev-Sparda recebeu localmente o repertório de 24 fichas, a busca de áudio, o plano sonoro por cena, a mixagem com automação, faixas separadas, a remasterização sem reencodar a imagem e o teto de gastos por projeto. O teste de concorrência verificou uma tentativa do Claude enquanto uma chamada externa simulada aguardava resposta com saldo reservado.
+
+No perfil DEV, o Codex dirigiu e exportou oito versões pelo MCP do Estúdio de Vídeo. O ensaio verificou quatro originais, hashes dos quadros e tempos, volume para redes sociais e audição em mono por medição. A página comparativa foi verificada em Chrome. O custo de API registrado foi US$ 0. Os fornecedores comerciais e a preferência em escuta cega ainda pedem homologação. [Plano em Markdown](../../docs/plans/2026-12-05-clicko-direcao-sonora-cinematografica.md).
+
 ## 05/12/2026 · Versão v0.21.0 na branch Dev-Sparda
 
 Mudança: as correções da auditoria e o servidor MCP foram commitados em `Dev-Sparda` em Conventional Commits, e `scripts/devlog.mjs` registrou os commits e calculou a versão (três `fix` levaram a v0.20.3; o `feat(mcp)` levou a v0.21.0; `build`, `ci` e `docs` não mudam a versão). Também foi produzida pelo MCP uma apresentação em motion de 60 s da plataforma (1920×1080, sem API paga); o vídeo e os scripts ficam fora do repositório. Verificação antes do push: `npm test` com 283 de 284 (a falha restante já existia: `governanceDataAccess`), `npm run lint` sem erros, `scripts/devlog.test.mjs` e `scripts/private-files.test.mjs` sem falhas, `mcp-server/test_clicko_studios_mcp.py` com 5 testes. Pendentes: item 9 (governança em PostgreSQL), item 17 (limpeza do histórico) e validação do Docker e do CI no GitHub. Quando a branch entrar na `main` por merge, o workflow reconhece os commits já registrados; um squash criaria commits novos e contaria a versão de novo.
@@ -38,6 +78,17 @@ Mudança: o proxy dos Studios recusa com 400 (`STUDIOS_PATH_INVALID`) caminhos c
 ## 05/12/2026 · Registro de ambiente com IDs do servidor
 
 Mudança: `POST /api/governance/workspaces/register` passou a gerar os IDs do ambiente e do administrador, ignorar os IDs enviados pelo navegador e exigir a mesma origem. As identidades de demonstração `ws-1` e `ws-personal` só carregam com `NODE_ENV` igual a `development` ou `test`. Motivo: com IDs existentes, a rota vinculava a credencial do chamador ao administrador daquele ambiente; com o seed ativo em produção, qualquer conta nova administrava um plano pago. Verificação: `server/auth.test.ts` cobre o registro com `ws-1`/`usr-master` e a troca recusada; `server/governanceSeed.test.ts` sobe a governança em processos separados por ambiente. `npm test` passou em 276 de 277 testes; a falha restante já existia (`governanceDataAccess`, 404 em vez de 403 no Windows com Node 26). `npm run lint` sem erros. Commit: `07cfc52`, na branch `Dev-Sparda`. Próximo passo: item 2 do [[Checklist de correções da auditoria]], path traversal no proxy dos Studios.
+## 05/12/2026 · Primeiras fichas de direção sonora
+
+O catálogo incorpora oito fichas para consulta pelo Claude. As fichas descrevem o trecho, a evidência, uma escolha prática e como avaliar o resultado. O cofre audiovisual guarda a cobertura da pesquisa de base e os trechos seguintes. Os 13 testes de direção passaram no ambiente local. O ensaio com resposta simulada verificou a abertura da ficha e o registro de sua origem e hash no histórico. [Plano aprovado](https://chatgpt.com/space/page_a226bf27df688191b0ec2be786930f09).
+
+## 05/12/2026 · Encerramento da coleta e decisões de edição
+
+A rodada encerrou com dois formulários. A revisão dos quadros dos MP4 existentes conferiu a prévia e a confirmação em Volta e a saída do gráfico e a volta dos cartões na releitura de Startups. As decisões registram as janelas e o que precisa ficar demonstrável em cada cena. A contagem de primeira exibição segue separada dos relatos de quem conhecia os cortes. A comparação de compreensão entre versões permanece inconclusiva. Custo de API de US$ 0. Veja [[Roadmap]].
+
+## 05/12/2026 · Segunda resposta da coleta
+
+A consolidação local registrou duas sessões. A sessão 02 declarou familiaridade com os dois cortes e entrou como retorno qualitativo. Volta continuou difícil de entender. Na releitura de Startups, a pessoa reconheceu o ciclo e apontou velocidade e conhecimento do tema como fatores da compreensão. A contagem de primeira exibição segue em um para Startups inicial, zero para a releitura e um para Volta. O ensaio de consolidação usou os dois formulários exportados. Veja [[Roadmap]].
 
 ## 05/12/2026 · Primeira resposta e revisão do questionário
 

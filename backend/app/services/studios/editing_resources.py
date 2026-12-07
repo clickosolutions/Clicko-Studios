@@ -274,6 +274,8 @@ def import_resource(db, workspace_id, request, user_id):
 
 
 def attach_resource(db, record, asset_id, expected_revision):
+    from .scene_reference_intake import ensure_project_usage
+
     db.refresh(record, with_for_update=True)
     if record.revision != expected_revision:
         raise ValueError("studio_document_conflict")
@@ -293,6 +295,7 @@ def attach_resource(db, record, asset_id, expected_revision):
     ) != "passed":
         raise ValueError("resource_visual_review_required")
     contract = record_to_contract(record)
+    ensure_project_usage(contract, asset)
     if asset.id not in {a.id for a in contract.assets}:
         metadata = (asset.object_metadata or {}).get("editingResource", {})
         if not metadata.get("usageEvidence"):

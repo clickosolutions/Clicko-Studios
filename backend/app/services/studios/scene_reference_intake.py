@@ -4,6 +4,7 @@ import hashlib
 import json
 import re
 import time
+from datetime import UTC, date, datetime
 from urllib.parse import urlsplit
 
 from ...domain.studios.editing_resources import ResourceMetadataV1
@@ -12,7 +13,12 @@ from ...providers.studios.resource_download import download_resource
 from .craft_material_search import commons_file_info
 from .scene_reference_search import declared_origin
 
-MEDIA_KINDS = {"video/webm": "video", "video/mp4": "video", "image/png": "image", "image/jpeg": "image", "image/webp": "image"}
+MEDIA_KINDS = {
+    "video/webm": "video", "video/mp4": "video", "image/png": "image", "image/jpeg": "image", "image/webp": "image",
+    "audio/wav": "sound_effect", "audio/x-wav": "sound_effect", "audio/mpeg": "sound_effect",
+    "audio/flac": "sound_effect", "audio/x-flac": "sound_effect", "audio/ogg": "sound_effect",
+    "application/ogg": "sound_effect",
+}
 MAX_BYTES = 100 * 1024 * 1024
 BINDING = "sceneReferenceBinding"
 
@@ -40,8 +46,18 @@ def current_binding(contract, saved):
 
 
 def ensure_project_usage(contract, asset):
-    saved = (asset.object_metadata or {}).get(BINDING)
+    metadata = asset.object_metadata or {}
+    saved = metadata.get(BINDING)
     if saved and (not current_binding(contract, saved) or not any(item.id == asset.id for item in contract.assets)):
+        raise ValueError("scene_reference_permission_required")
+    resource = metadata.get("editingResource") or {}
+    scope = resource.get("licensedDocumentId")
+    end = resource.get("licenseExpiresOn")
+    try:
+        expired = bool(end and date.fromisoformat(end) < datetime.now(UTC).date())
+    except (TypeError, ValueError):
+        expired = True
+    if (scope and scope != contract.document_id) or expired:
         raise ValueError("scene_reference_permission_required")
 
 

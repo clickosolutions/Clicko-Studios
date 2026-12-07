@@ -271,12 +271,33 @@ def validate_admission(db, request, *, capture_assembly_checksums=False):
         raise ValueError("timeline_runtime_unavailable")
 
 
+def verify_assembly_usage(db, contract, asset, *, commercial_audio=False):
+    refs = {item.id: item for item in contract.assets}
+    pending = [asset]
+    visited = set()
+    while pending:
+        current = pending.pop()
+        if current.id in visited:
+            continue
+        visited.add(current.id)
+        ensure_project_usage(contract, current)
+        ref = refs.get(current.id)
+        metadata = current.object_metadata or {}
+        if (ref and ref.rights_status == "restricted") or metadata.get("rightsStatus") == "restricted":
+            raise ValueError("scene_reference_permission_required")
+        sources = metadata.get("audioSourceIds", [])
+        if commercial_audio and not sources and (not ref or ref.rights_status != "verified"):
+            raise ValueError("direction_audio_rights_unverified")
+        for identifier in sources:
+            pending.append(scoped_asset(db, contract.workspace_id, identifier))
+
+
 def assembly_checksums(db, contract, plan):
     checksums = {}
     total = 0
     for identifier in plan.asset_ids:
         asset = scoped_asset(db, contract.workspace_id, identifier)
-        ensure_project_usage(contract, asset)
+        verify_assembly_usage(db, contract, asset, commercial_audio=plan.commercial_audio and identifier == plan.audio_asset_id)
         media_type = asset.media_type or ""
         if identifier == plan.caption_font_asset_id:
             permitted = media_type == "font/woff2"
@@ -349,7 +370,8 @@ def assembly_files(db, record, job, assembly):
         contract = record_to_contract(record)
         for identifier in assembly.asset_ids:
             asset = scoped_asset(db, record.workspace_id, identifier, checksums[identifier])
-            ensure_project_usage(contract, asset)
+            verify_assembly_usage(db, contract, asset,
+                                  commercial_audio=assembly.commercial_audio and identifier == assembly.audio_asset_id)
             storage = get_object_storage(asset.storage_backend)
             path = stack.enter_context(storage.materialize(asset.storage_key))
             if sha256_file(path) != checksums[identifier]:

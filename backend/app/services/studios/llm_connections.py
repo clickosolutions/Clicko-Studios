@@ -236,6 +236,9 @@ def reserve_request(db, job, connection, prompt_chars, tokens, *, max_amount=Non
             cumulative = round(measured + exposure + amount, 8)
             if capped_native and cumulative > cap:
                 raise ValueError("llm_generation_budget_exceeded")
+            from .production_budget import ensure_job_available
+
+            ensure_job_available(db, job, cumulative)
             job.result_payload = {
                 **state, "llmReservationUsd": cumulative, "financialReservationUsd": cumulative,
                 "nextTurnReservationUsd": round(amount, 8), "costCurrency": "USD",

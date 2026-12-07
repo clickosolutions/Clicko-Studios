@@ -54,11 +54,15 @@ def search(request):
     if not terms:
         raise ValueError("scene_reference_search_terms_required")
     query = " ".join(terms) if request.terms else " OR ".join(terms)
+    if request.media == "audio":
+        query = f"({query}) filetype:audio"
     pages = commons_file_pages(query, time.monotonic() + 10, reference_only=True)
     ranked = []
     for page in pages:
         info = next(iter(page.get("imageinfo", [])), {})
-        if not info.get("mime", "").startswith(("image/", "video/")) or not isinstance(page.get("pageid"), int):
+        mime = info.get("mime", "")
+        prefixes = ("audio/", "application/ogg") if request.media == "audio" else ("image/", "video/")
+        if not mime.startswith(prefixes) or not isinstance(page.get("pageid"), int):
             continue
         metadata = info.get("extmetadata", {})
         title = page["title"].removeprefix("File:")
@@ -73,7 +77,7 @@ def search(request):
         origin = declared_origin(info)
         ranked.append((score, {
             "title": title[:160], "url": f"https://commons.wikimedia.org/?curid={page['pageid']}",
-            "kind": "video" if info["mime"].startswith("video/") else "image",
+            "kind": "audio" if request.media == "audio" else ("video" if mime.startswith("video/") else "image"),
             "description": description, "matchedTerms": matched,
             "usage": "pending" if origin.license else "reference_only",
             "usageNote": "Conferir os termos na página de origem antes de usar." if origin.license else "O catálogo não informou licença para o arquivo.",

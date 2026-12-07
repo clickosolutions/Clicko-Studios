@@ -116,4 +116,16 @@ A consolidação foi verificada com uma pasta vazia e com exportações sintéti
 
 Uma sessão incluiu Startups inicial e Volta. A avaliação de Startups registrou compreensão percebida e ficou inconclusiva sobre o que foi compreendido. A resposta sobre Volta registrou incompreensão sem localizar o ponto da quebra. A etapa seguinte mantém o relato espontâneo e esclarece a pergunta de detalhe. A coleta ainda precisa incluir a releitura de Startups e mais respostas de Volta para verificar se o sinal se repete.
 
-Na revisão de quadros do MP4 de Volta, o orçamento começa a preencher no histórico entre 26,25 s e 26,75 s. Aos 28 s aparece “Restaurar esta versão”. Aos 29 s, “Restaurado · 17:58” confirma a ação. A pilha dos 33 s fecha o motivo visual. A hipótese para um futuro A/B é voltar ao enquadramento da proposta ativa logo após o comando, com o campo preenchido e tempo para ler. A versão atual segue como estímulo da sessão 02. A hipótese ainda aguarda a segunda sessão e o ensaio comparativo.
+Na revisão de quadros do MP4 de Volta, o orçamento começa a preencher no histórico entre 26,25 s e 26,75 s. Aos 28 s aparece “Restaurar esta versão”. Aos 29 s, “Restaurado · 17:58” confirma a ação. A pilha dos 33 s fecha o motivo visual. A hipótese para um futuro A/B é voltar ao enquadramento da proposta ativa logo após o comando, com o campo preenchido e tempo para ler.
+
+### Segunda sessão recebida
+
+A pessoa declarou já ter visto Volta e a releitura de Startups. Em Volta, a dificuldade voltou a aparecer. A resposta não indicou onde a pessoa perdeu o fio. Em Startups, a pessoa reconheceu o ciclo e citou o final, relatou depender de conhecimento prévio e considerou a edição rápida. A melhora entre as tentativas e a incerteza sobre a causa ficaram ausentes do relato.
+
+A consolidação local conta duas sessões e duas respostas elegíveis de primeira exibição, uma para o Startups inicial e uma para Volta. A releitura tem um retorno qualitativo de quem já a conhecia.
+
+### Encerramento da coleta e decisões de edição
+
+A coleta foi encerrada com os dois formulários disponíveis. A frequência de relatos de incompreensão em Volta dá prioridade à confirmação visual da restauração, sem localizar a quebra por si só. Na releitura de Startups, reconhecer o ciclo no final e relatar ritmo alto dá prioridade à retomada da prova na virada. O inicial conserva a comparação por unidade como referência editorial. A amostra permite ordenar hipóteses e deixa a comparação entre versões inconclusiva.
+
+Na revisão dos arquivos originais, foram fixadas duas propostas. Em Volta, mostrar a proposta ativa com o mesmo campo preenchido entre 29,50 e 31,40 s. Na releitura de Startups, preservar a pergunta no preto e retomar de 18 a 20 s o gráfico de 3 e 14 em 20 com preço e entrega juntos. Manter a composição para a conclusão e o próximo teste. As fichas devem distinguir a disponibilidade da evidência da inferência que o público consegue formular. O ensaio A/B depende de outra versão. A etapa atual terminou com revisão de quadros e decisões editoriais.

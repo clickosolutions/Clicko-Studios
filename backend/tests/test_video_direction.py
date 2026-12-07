@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import subprocess
 from pathlib import Path
 from uuid import uuid4
 
@@ -15,10 +16,10 @@ from app.domain.studios.contracts import AssetReferenceV1
 from app.domain.studios.scene_cards import AssemblyDraft, SaveSceneReview, SaveSceneShot, SceneCard, SceneCards, SceneEvidence, SceneExternalReference
 from app.models import CreativeDocument, LibraryAsset
 from app.providers.studios import assembly_ffmpeg
-from app.providers.studios.timeline_ffmpeg import probe
+from app.providers.studios.timeline_ffmpeg import probe, tool
 from app.services.studios import scene_positions, scene_reference_intake, scene_reference_search, video_direction
 from app.services.studios.compatibility import persist_contract, record_to_contract
-from app.services.studios.video_repertoire import lookup_catalog, read_card
+from app.services.studios.video_repertoire import lookup_catalog, read_card, search_sound_guides
 from app.studio_app import app
 from test_clicko_studio_bridge import headers
 from test_video_frontend_contract import draft
@@ -53,6 +54,205 @@ def submit(client, auth, root, request, key):
     response = client.post(root + "/direction", json=request, headers={**auth, "Idempotency-Key": key})
     assert response.status_code == 202, response.text
     return response.json()["id"]
+
+
+def test_sound_repertoire_recovers_relevant_guides():
+    corpus = Path(__file__).resolve().parents[2] / "benchmarks/studios/editing/sound-repertoire-pt-br.v1.json"
+    samples = json.loads(corpus.read_text(encoding="utf-8"))
+    hits = [item for item in samples["queries"]
+            if item["expected"] in {guide["id"] for guide in search_sound_guides(item["query"])}]
+    assert len(hits) >= 10
+    assert all(not search_sound_guides(query) for query in samples["gaps"])
+    cards = [card for key, card in lookup_catalog().items() if key.startswith("som/")]
+    assert len(cards) == 24
+    assert all(card["source"] and "## Como revisar" in card["text"] for card in cards)
+
+
+def test_licensed_music_is_only_available_to_its_project(monkeypatch, tmp_path):
+    auth = setup(monkeypatch, tmp_path)
+    sample = tmp_path / "licensed.wav"
+    command(["-f", "lavfi", "-i", "sine=frequency=420:duration=0.3", str(sample)])
+    with TestClient(app) as client:
+        doc, root = project(client, auth)
+        other, other_root = project(client, auth)
+        metadata = {"kind": "music", "sourceUrl": "https://licensing.jamendo.com/",
+                    "usageEvidence": "Comprovante de teste", "licensedDocumentId": doc["documentId"]}
+
+        def register(title, info):
+            result = client.post("/api/v1/studios/v1/editing/resources/upload", headers=auth,
+                                 data={"workspace_id": doc["workspaceId"], "metadata": json.dumps(info), "title": title},
+                                 files={"file": (sample.name, sample.read_bytes(), "audio/wav")})
+            assert result.status_code == 200, result.text
+            return result.json()["id"]
+
+        licensed = register("Trilha licenciada", metadata)
+        assert register("Trilha licenciada", metadata) == licensed
+        segment = "/direction/sound-materials"
+        denied = client.put(f"{other_root}{segment}/{licensed}", headers=auth, json={"expectedRevision": other["revision"]})
+        assert denied.status_code == 409
+        assert not client.get(f"{other_root}{segment}", headers=auth, params={"query": "licenciada"}).json()["items"]
+        linked = client.put(f"{root}{segment}/{licensed}", headers=auth, json={"expectedRevision": doc["revision"]})
+        assert linked.status_code == 200, linked.text
+        expired = register("Trilha expirada", {**metadata, "licenseExpiresOn": "2000-01-01"})
+        assert client.put(f"{root}{segment}/{expired}", headers=auth,
+                          json={"expectedRevision": linked.json()["revision"]}).status_code == 409
+
+
+def test_sound_material_search_and_scene_plan(monkeypatch, tmp_path):
+    auth = setup(monkeypatch, tmp_path)
+    with TestClient(app) as client:
+        doc, root = project(client, auth)
+        url = root + "/direction"
+        titles = ("ambiente chuva", "trilha pulso", "locução marca", "clique interface", "água filtro",
+                  "ambiente sala", "sino versão", "passos café", "folhas vento", "tecla confirmação",
+                  "ônibus rua", "tilintar xícara")
+        ids = {}
+        with SessionLocal() as db:
+            for title in titles:
+                identifier = str(uuid4())
+                ids[title] = identifier
+                db.add(LibraryAsset(id=identifier, workspace_id=doc["workspaceId"], title=title,
+                    asset_type="audio", media_type="audio/wav", storage_key=f"test/{identifier}.wav",
+                    checksum_sha256="0" * 64, object_metadata={"editingResource": {"usageEvidence": "licença de ensaio"}}))
+            db.commit()
+        for title in titles:
+            result = client.get(url + "/sound-materials", params={"query": title}, headers=auth)
+            assert result.json()["items"][0]["assetId"] == ids[title]
+        for title in ("microtonal", "motor diesel", "trator", "golfinho"):
+            assert client.get(url + "/sound-materials", params={"query": title}, headers=auth).json()["items"] == []
+        attached = client.put(url + f"/sound-materials/{ids['ambiente chuva']}", headers=auth,
+                              json={"expectedRevision": doc["revision"]})
+        assert attached.status_code == 200, attached.text
+        card_id = str(uuid4())
+        saved = client.put(url + "/scene-cards", headers=auth, json={
+            "expectedRevision": attached.json()["revision"], "card": {"id": card_id, "title": "Som fora de quadro"},
+        })
+        sound_url = url + f"/scene-cards/{card_id}/sound"
+        plan = {"intent": "fonte distante fora de quadro", "focus": "ambiente",
+                "layers": [{"assetId": ids["ambiente chuva"], "role": "ambience", "purpose": "Estabelecer o lugar"}]}
+        sound = client.put(sound_url, headers=auth, json={"expectedRevision": saved.json()["revision"], "plan": plan})
+        assert sound.status_code == 200, sound.text
+        context = client.get(sound_url, headers=auth).json()
+        assert not context["stale"] and context["plan"]["layers"][0]["assetId"] == ids["ambiente chuva"]
+        assert context["suggestedGuides"][0]["id"] == "som/zone-ambiente-fora-de-quadro"
+
+
+def test_scene_sound_render_tracks_the_source_gesture_and_restores_the_previous_plan(monkeypatch, tmp_path):
+    auth = setup(monkeypatch, tmp_path)
+    cut, sound = tmp_path / "cut.mp4", tmp_path / "gesture.wav"
+    command(["-f", "lavfi", "-i", "color=red:size=192x192:rate=30:duration=6",
+             "-c:v", "libx264", "-threads", "2", str(cut)])
+    command(["-f", "lavfi", "-i", "sine=frequency=880:sample_rate=48000:duration=0.2", str(sound)])
+    with TestClient(app) as client:
+        doc, root = project(client, auth)
+        video, doc = upload(client, auth, doc, root, cut, "video/mp4")
+        audio, doc = upload(client, auth, doc, root, sound, "audio/wav")
+        card_id = str(uuid4())
+        saved = client.put(root + "/direction/scene-cards", headers=auth, json={
+            "expectedRevision": doc["revision"], "card": {"id": card_id, "title": "Volta à proposta",
+                                                           "evidence": {"assetId": video, "startMs": 1000, "endMs": 2000}},
+        })
+        assert saved.status_code == 200, saved.text
+        doc = saved.json()
+        first = {"assetId": video, "startFrame": 30, "durationFrames": 30}
+        second = {"assetId": video, "startFrame": 90, "durationFrames": 30}
+        draft_url = root + "/direction/assembly-draft"
+        sound_url = root + f"/direction/scene-cards/{card_id}/sound"
+
+        def draft_for(current, clips):
+            response = client.put(draft_url, headers=auth, json={
+                "expectedRevision": current["revision"], "assembly": {"clips": clips},
+            })
+            assert response.status_code == 200, response.text
+            return response.json()
+
+        doc = draft_for(doc, [first, second])
+        plan = {"intent": "Pontuar a confirmação", "layers": [{
+            "assetId": audio, "role": "effects", "anchor": {"sourceFrame": 36, "cue": "Orçamento restaurado"},
+        }]}
+        response = client.put(sound_url, headers=auth, json={"expectedRevision": doc["revision"], "plan": plan})
+        assert response.status_code == 200, response.text
+        doc = response.json()
+        assert client.get(sound_url, headers=auth).json()["events"] == [{"layerIndex": 0, "frame": 6, "issue": None}]
+        doc = draft_for(doc, [second, first])
+        assert client.get(sound_url, headers=auth).json()["events"][0]["frame"] == 36
+        key = {**auth, "Idempotency-Key": "scene-sound-window"}
+        payload = {"expectedRevision": doc["revision"], "window": {"startFrame": 30, "endFrame": 45}}
+        response = client.post(sound_url + "/render", headers=key, json=payload)
+        assert response.status_code == 202, response.text
+        revision = response.json()["id"]
+        assert client.post(sound_url + "/render", headers=key, json=payload).json()["id"] == revision
+        history = client.get(root + "/direction", headers=auth).json()["items"]
+        row = next(item for item in history if item["id"] == revision)
+        assert row["status"] == "succeeded", row
+        assert row["input"]["sceneSound"]["events"][0]["frame"] == 36
+        asset = row["result"]["media"][0]["assetId"]
+        preview = client.get(root + f"/direction/{revision}/{asset}/content", headers=auth)
+        assert preview.status_code == 200
+        pcm = subprocess.check_output([tool("ffmpeg"), "-v", "error", "-i", "-", "-ac", "1",
+                                       "-f", "s16le", "-"], input=preview.content)
+        frame_size = 2
+        assert len(pcm) == 15 * 1600 * frame_size
+        byte_offset = 6 * 1600 * frame_size
+        assert not any(pcm[:byte_offset])
+        assert any(pcm[byte_offset:byte_offset + 1600 * frame_size])
+        change = client.put(sound_url, headers=auth, json={
+            "expectedRevision": doc["revision"], "plan": {**plan, "intent": "Outra versão"},
+        }).json()
+        restored = client.put(sound_url + "/restore/" + revision, headers=auth,
+                              json={"expectedRevision": change["revision"]})
+        assert restored.status_code == 200, restored.text
+        assert client.get(sound_url, headers=auth).json()["plan"]["intent"] == plan["intent"]
+        doc = restored.json()
+        full = client.post(sound_url + "/render", headers={**auth, "Idempotency-Key": "scene-sound-full"},
+                           json={"expectedRevision": doc["revision"], "exportStems": True})
+        assert full.status_code == 202, full.text
+        renders = client.get(root + "/direction", headers=auth).json()["items"]
+        full_row = next(item for item in renders if item["id"] == full.json()["id"])
+        assert full_row["status"] == "succeeded" and full_row["result"]["durationSeconds"] == 2
+        assert [item.get("role") for item in full_row["result"]["media"]] == [None, "effects"]
+        doc = draft_for(doc, [first, second, first])
+        assert client.get(sound_url, headers=auth).json()["events"][0]["issue"] == "anchor_ambiguous"
+        doc = draft_for(doc, [second])
+        assert client.get(sound_url, headers=auth).json()["events"][0]["issue"] == "anchor_trimmed"
+        invalid = client.post(sound_url + "/render", headers={**auth, "Idempotency-Key": "scene-sound-trimmed"},
+                              json={"expectedRevision": doc["revision"]})
+        assert invalid.status_code == 409, invalid.text
+        assert invalid.json()["detail"]["code"] == "direction_sound_events_unresolved"
+
+
+def test_inspect_video_sound_and_reuse_trimmed_audio(monkeypatch, tmp_path):
+    auth = setup(monkeypatch, tmp_path)
+    source = tmp_path / "original.mp4"
+    command(["-f", "lavfi", "-i", "color=black:s=160x160:r=30:d=2",
+             "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=44100:duration=2",
+             "-c:v", "libx264", "-threads", "2", "-c:a", "aac", str(source)])
+    with TestClient(app) as client:
+        doc, root = project(client, auth)
+        video, doc = upload(client, auth, doc, root, source, "video/mp4")
+        request = {"expectedRevision": doc["revision"], "operation": "extract_audio",
+                   "audioExcerpt": {"assetId": video, "window": {"startFrame": 15, "endFrame": 45}}}
+        denied = client.post(root + "/direction", headers={**auth, "Idempotency-Key": "sound-commercial"},
+                             json={**request, "commercialAudio": True})
+        assert denied.status_code == 422 and denied.json()["detail"]["code"] == "direction_audio_rights_unverified"
+        revision = submit(client, auth, root, request, "sound-inspect-01")
+        history = client.get(root + "/direction", headers=auth).json()["items"]
+        item = next(item for item in history if item["id"] == revision)
+        assert item["status"] == "succeeded", item
+        metrics = item["result"]["audioInspection"]
+        assert metrics["sourceStartMs"] == 500 and metrics["sourceEndMs"] == 1500
+        assert metrics["sampleRate"] == 44_100 and metrics["previewSampleRate"] == 48_000
+        assert metrics["integratedLufs"] < 0 and metrics["truePeakDbtp"] < 0
+        excerpt = item["result"]["media"][0]["assetId"]
+        store = client.get(root + "/direction/sound-materials", headers=auth, params={"min_duration_ms": 1000})
+        assert {(item["assetId"], item["durationMs"]) for item in store.json()["items"]} == {(excerpt, 1000)}
+        mixed = submit(client, auth, root, {
+            "expectedRevision": doc["revision"], "operation": "mix",
+            "assembly": {"clips": [{"assetId": video, "durationFrames": 60}]},
+            "layers": [{"assetId": excerpt, "role": "ambience"}],
+        }, "sound-extract-mix")
+        items = client.get(root + "/direction", headers=auth).json()["items"]
+        assert next(item for item in items if item["id"] == mixed)["status"] == "succeeded"
 
 
 def test_scene_review_moments_are_ordered_and_bound_to_the_window():
@@ -520,11 +720,13 @@ def test_claude_catalog_receipt_and_budget(monkeypatch, tmp_path):
             index = {entry["id"]: entry for entry in json.loads(call["messages"][0]["content"])["catalog"]}
             assert index["repertorio/anything2explainer"]["availability"] == "restricted"
             assert "revelação" in index["sol/pausa-e-revelacao"]["purpose"]
+            assert "Ambiência" in index["som/zone-ambiente-fora-de-quadro"]["purpose"]
             assert not any(key.startswith("motion/") for key in index)
             content = [
                 {"type": "tool_use", "name": "ler_guia", "id": "toolu_absent", "input": {"id": "motion/ausente"}},
                 {"type": "tool_use", "name": "ler_guia", "id": "toolu_test", "input": {"id": "voice"}},
                 {"type": "tool_use", "name": "ler_guia", "id": "toolu_sol", "input": {"id": "sol/pausa-e-revelacao"}},
+                {"type": "tool_use", "name": "ler_guia", "id": "toolu_sound", "input": {"id": "som/zone-ambiente-fora-de-quadro"}},
             ]
         else:
             replies = call["messages"][-1]["content"]
@@ -533,6 +735,9 @@ def test_claude_catalog_receipt_and_budget(monkeypatch, tmp_path):
             card = json.loads(replies[2]["content"])
             assert "59,5" in card["text"]
             assert card["nextOffset"] is None
+            sound_card = json.loads(replies[3]["content"])
+            assert "Como revisar" in sound_card["text"]
+            assert sound_card["availability"] == "guide"
             content = [{"type": "text", "text": "A pausa deixa o nome mais claro."}]
         return httpx.Response(200, json={"content": content, "stop_reason": "tool_use" if len(calls) == 1 else "end_turn",
                                          "usage": {"input_tokens": 100, "output_tokens": 10}})
@@ -551,6 +756,8 @@ def test_claude_catalog_receipt_and_budget(monkeypatch, tmp_path):
         assert receipt["result"]["consulted"][0]["id"] == "voice"
         card = read_card(lookup_catalog(), "sol/pausa-e-revelacao", 0)
         assert receipt["result"]["consulted"][1] == {key: card[key] for key in ("id", "sha256", "source")}
+        sound_card = read_card(lookup_catalog(), "som/zone-ambiente-fora-de-quadro", 0)
+        assert receipt["result"]["consulted"][2] == {key: sound_card[key] for key in ("id", "sha256", "source")}
         assert history["projectCost"] == {"costUsd": 0.0003, "reservedUsd": 0}
         assert len(calls) == 2
         out = client.post(root + "/direction", json={**data, "phase": "motion"},
