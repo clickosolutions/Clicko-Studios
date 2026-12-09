@@ -2,6 +2,7 @@ import React from "react";
 import { apiFetch, apiFetchBlob } from "../../api";
 import { saveDownload } from "../shared/ProjectFiles";
 import { VideoSequenceReview } from "./VideoSequenceReview";
+import { VideoTimelineComparisons } from "./VideoTimelineComparisons";
 import { VideoSceneCards, type SceneEvidence } from "./VideoSceneCards";
 import type { SceneReviewContext } from "./sceneReviewModel";
 import type { StudioDocumentRecord } from "../../api/productApi";
@@ -157,7 +158,8 @@ export function VideoDirectionPanel({ document, plan, materials, reviewMaterials
     finally { setBusy(false); }
   }
   const working = disabled || busy || active;
-  const items = [...(history?.items || []), ...older.filter(item => !history?.items.some(recent => recent.id === item.id))];
+  const items = [...(history?.items || []), ...older.filter(item => !history?.items.some(recent => recent.id === item.id))]
+    .filter(item => item.input?.request);
   async function loadOlder() {
     const before = cursor === "" ? undefined : cursor || history?.next;
     if (!before) return;
@@ -177,6 +179,7 @@ export function VideoDirectionPanel({ document, plan, materials, reviewMaterials
 
   return <section className="space-y-4 rounded-lg border border-current/20 p-4" aria-label="Direção audiovisual">
     <h3 className="text-lg font-semibold">Direção audiovisual</h3>
+    {document.composition.narrative?.editingMode === "motion" && <VideoTimelineComparisons documentId={documentId} revision={revision} />}
     <VideoSceneCards root={root} document={document} videos={reviewMaterials} disabled={working} onSaved={saved => {
       onDocument(saved);
       if (saved.assets.length !== document.assets.length) onMaterial();

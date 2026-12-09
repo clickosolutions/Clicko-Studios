@@ -1,0 +1,173 @@
+{
+  "editorial": [
+    {
+      "id": "decupagem-causal",
+      "title": "Decupagem por causa e consequência",
+      "terms": "roteiro cena propósito intenção prova consequência imagem animada estática",
+      "when": "Uma cena repete em imagem o que a voz já contou e o filme parece uma série de telas independentes.",
+      "how": "Escreva o que o espectador sabe ao entrar e o que ele descobre ao sair. Escolha a ação que demonstra essa diferença e localize o quadro em que ela fica legível. Faça o plano seguinte partir dessa consequência.",
+      "why": "A ação passa a carregar parte do argumento e prepara a próxima imagem.",
+      "tradeoff": "Uma cena de repouso pode existir para deixar uma descoberta assentar. Preserve-a se sua retirada tornar a sequência apressada.",
+      "tools": "roteiro e fichas de cena; consultar_direcao_editorial",
+      "solDecision": "espera"
+    },
+    {
+      "id": "corte-por-gesto",
+      "title": "Corte por gesto e direção",
+      "terms": "match cut corte gesto movimento movimentos vetor continuidade mão direção transições",
+      "when": "Um gesto iniciado no primeiro plano pode continuar no segundo ou provocar uma resposta nele.",
+      "how": "Marque a fase do movimento em cada lado. Compare direção e velocidade aparentes. Experimente corte durante o gesto e no primeiro quadro da consequência; revise o olhar antes e depois.",
+      "why": "O espectador acompanha a ação e entende a mudança de matéria ou de espaço mais rápido.",
+      "tradeoff": "Velocidades iguais podem confundir se os dois gestos parecerem a mesma ação sem motivo narrativo.",
+      "tools": "consultar_folgas_emenda; simular_emenda; editar_timeline",
+      "solDecision": "materia"
+    },
+    {
+      "id": "corte-por-forma",
+      "title": "Correspondência de forma ou posição",
+      "terms": "match cut forma formas círculo contorno transição transições centro escala morph",
+      "when": "Dois objetos diferentes compartilham um contorno que pode fazer o espectador relacioná-los.",
+      "how": "Isole o contorno decisivo, alinhe centro e escala aparente nas bordas e compare o corte seco com uma breve transformação. Preserve o destino em tela até reconhecê-lo.",
+      "why": "A semelhança percebida abre caminho para entender o que mudou de significado.",
+      "tradeoff": "Se a ideia precisa de choque, manter o enquadramento pode suavizar uma ruptura desejável.",
+      "tools": "editar_timeline; editar_composicao_cena; comparar_timeline",
+      "solDecision": "retorno"
+    },
+    {
+      "id": "revelacao-por-oclusao",
+      "title": "Revelação por oclusão motivada",
+      "terms": "máscara máscaras wipe reveal borda revelação oclusão handoff transições",
+      "when": "Um objeto, uma borda ou um gesto realmente atravessa o campo e pode abrir a imagem seguinte.",
+      "how": "Escolha o elemento que conduz a revelação. Rastreie a borda nas amostras de origem, reserve folgas e confira se o destino aparece onde o olho já está. Use reveal na timeline para bordas simples e composição com matte para contorno irregular.",
+      "why": "O efeito surge da ação que já estava em curso e transfere a atenção a um novo objeto.",
+      "tradeoff": "Compare com um corte limpo se a passagem encobrir a prova ou expuser a máscara como efeito isolado.",
+      "tools": "consultar_folgas_emenda; simular_emenda; editar_composicao_cena",
+      "solDecision": "revelacao"
+    },
+    {
+      "id": "forma-em-transformacao",
+      "title": "Transformação de forma com estados legíveis",
+      "terms": "morph forma deformação vetorial path shape mudança movimento",
+      "when": "Uma transformação visual materializa a tese ou liga estados que precisam ser reconhecidos como parentes.",
+      "how": "Desenhe os estados inicial e final na mesma escala de leitura. Escolha uma propriedade que continua e outra que muda. Compare interpolação vetorial, oclusão e corte; revise silhueta no meio do gesto e segure o destino.",
+      "why": "O espectador reconhece continuidade e tem tempo para perceber a novidade.",
+      "tradeoff": "Uma interpolação que amassa o símbolo ou torna a leitura ambígua pode ser resolvida por corte ou por uma etapa intermediária desenhada.",
+      "tools": "editar_composicao_cena; composição de cena quando o contorno exige controle adicional",
+      "solDecision": "revelacao"
+    },
+    {
+      "id": "acao-e-resposta",
+      "title": "Coreografia de ação e resposta",
+      "terms": "keyframe keyframes easing stagger antecipação reação hierarquia movimento movimentos elementos dinamicidade",
+      "when": "Muitas camadas se movem juntas e parecem objetos independentes de uma mesma tela.",
+      "how": "Escolha o condutor. Faça o gesto iniciar, transferir energia e provocar uma reação visível. Ajuste curva e atraso pela leitura da causa; mantenha uma camada estável como referência e deixe a reação resolver.",
+      "why": "A ordem temporal faz os objetos existirem no mesmo acontecimento.",
+      "tradeoff": "Se cada camada tem entrada própria sem relação de causa, simplifique até restar uma ação legível.",
+      "tools": "editar_composicao_cena; renderizar_janela_cena quando houver produção autorizada",
+      "solDecision": "consequencia"
+    },
+    {
+      "id": "camera-e-profundidade",
+      "title": "Movimento de câmera, oclusão e profundidade",
+      "terms": "câmera paralaxe 2.5d 3d profundidade parallax imagem estática",
+      "when": "A mudança de ponto de vista pode revelar espaço, percurso ou consequência que um zoom de tela inteira não mostra.",
+      "how": "Separe planos por distância, encadeie oclusões verificáveis e escolha o destino do movimento. Para espaço realmente tridimensional, use o caminho de cena 3D quando disponível. Julgue ponto de chegada, perspectiva e continuidade da luz.",
+      "why": "O deslocamento produz informação espacial e transforma o olhar do espectador.",
+      "tradeoff": "Paralaxe meramente decorativa pode deformar uma interface ou confundir um gesto que pede câmera fixa.",
+      "tools": "editar_composicao_cena; consultar capacidades do motor de cena",
+      "solDecision": "retorno"
+    },
+    {
+      "id": "tipografia-com-acao",
+      "title": "Tipografia ligada ao gesto e à leitura",
+      "terms": "texto palavra tipografia kinetic título legenda leitura",
+      "when": "Uma palavra precisa virar acontecimento ou direcionar o olhar para uma evidência.",
+      "how": "Associe a entrada do texto a uma mudança de conhecimento. Dê a ele uma âncora visual, escolha quando aparece em relação à voz e revise o trecho sem título para saber o que a imagem já explica. Dê tempo de leitura ao estado final.",
+      "why": "Texto, imagem e voz compartilham a mesma descoberta sem competir no instante mais importante.",
+      "tradeoff": "Evite coreografia palavra a palavra quando isso fragmenta um argumento que precisa ser lido de uma vez.",
+      "tools": "editar_composicao_cena; consultar_direcao_editorial",
+      "solDecision": "espera"
+    },
+    {
+      "id": "montagem-ligada-pelo-som",
+      "title": "Emenda sonora com entrada antecipada ou cauda",
+      "terms": "j cut l cut áudio som transição ritmo ponte ambiente",
+      "when": "A imagem muda de espaço ou ponto de vista e a emenda soa como um reinício.",
+      "how": "Experimente iniciar a voz ou o ambiente de destino antes da imagem, ou preservar a cauda da origem. Compare as duas opções numa janela idêntica. Preserve a inteligibilidade e localize o quadro em que o som muda a interpretação.",
+      "why": "O ouvido pode conduzir o olhar e sustentar a unidade entre espaços diferentes.",
+      "tradeoff": "Uma cauda mascara a revelação quando ocupa exatamente o espaço que a pausa deveria abrir.",
+      "tools": "editar_timeline; comparar_timeline; inspecionar_audio",
+      "solDecision": "revelacao"
+    },
+    {
+      "id": "ritmo-de-sequencia",
+      "title": "Ritmo entre preparação, virada e sustentação",
+      "terms": "ritmo pacing pausa duração frenético estático música respiração",
+      "when": "A energia é parecida em todos os planos ou a demonstração passa antes de o público entendê-la.",
+      "how": "Localize o primeiro quadro em que a intenção fica clara e o primeiro em que a prova fica legível. Compare manter o plano por mais tempo com cortar antes. Use batida quando ela der relevo à mudança de sentido.",
+      "why": "Alternar densidade com repouso torna as viradas perceptíveis e dá tempo para a descoberta.",
+      "tradeoff": "Uma pausa antes de haver algo a antecipar pode parecer interrupção; confira olhando a passagem anterior junto.",
+      "tools": "consultar_direcao_editorial; comparar_timeline",
+      "solDecision": "revelacao"
+    },
+    {
+      "id": "motivo-que-retorna",
+      "title": "Retorno de motivo com novo sentido",
+      "terms": "motivo repetição callback payoff aha final clique forma",
+      "when": "A abertura introduz um objeto que poderia voltar depois de a história alterar seu significado.",
+      "how": "Marque a primeira leitura, mantenha um aspecto reconhecível e mude sua função no final. Compare abertura e retorno lado a lado e revise a montagem contínua para localizar quando a associação fica possível.",
+      "why": "A familiaridade permite ao espectador inferir algo novo por conta própria.",
+      "tradeoff": "Repetir logotipo, cor ou efeito só por consistência de marca pode não produzir descoberta.",
+      "tools": "consultar_direcao_editorial; fichas de motivo; consultar_estudo_de_arte",
+      "solDecision": "retorno"
+    },
+    {
+      "id": "revisao-estetica-da-emenda",
+      "title": "Revisão estética de uma passagem completa",
+      "terms": "qualidade estética aprovação harmonia imagem animada sequência revisão a/b",
+      "when": "A montagem cumpre o briefing no papel mas ainda parece uma coleção de cenas.",
+      "how": "Veja de três a cinco segundos em cada lado, incluindo a palavra e o gesto ligados ao corte. Aponte perda de foco, contraste, textura, ritmo ou sentido e compare uma intervenção com a versão atual. Registre quadro, reação percebida e motivo de preservar ou revisar.",
+      "why": "A avaliação recai sobre o que se sente e entende na sequência, com evidência que outra pessoa consegue rever.",
+      "tradeoff": "Legibilidade, presença de keyframes e ausência de erros técnicos não descrevem a experiência estética.",
+      "tools": "consultar_direcao_editorial; consultar_timeline; comparar_timeline",
+      "solDecision": "prova"
+    }
+  ],
+  "technical": [
+    {
+      "id": "audio-mixing",
+      "title": "Mixagem de áudio e controle de níveis",
+      "terms": "ducking níveis voz ambiente áudio"
+    },
+    {
+      "id": "ffmpeg-essentials",
+      "title": "Montagem e diagnóstico com FFmpeg",
+      "terms": "ffmpeg codec mídia recorte escala"
+    },
+    {
+      "id": "motion-design-craft",
+      "title": "Timing, curvas e hierarquia de movimento",
+      "terms": "easing timing animação keyframe"
+    },
+    {
+      "id": "remotion-programmatic-video",
+      "title": "Composição programática com Remotion",
+      "terms": "remotion react spring composition"
+    },
+    {
+      "id": "video-planning",
+      "title": "Briefing, roteiro e decupagem",
+      "terms": "roteiro planejamento shotlist storyboard"
+    },
+    {
+      "id": "captions-subtitles",
+      "title": "Legendas e sincronização",
+      "terms": "legenda captions acessibilidade alinhamento"
+    },
+    {
+      "id": "screen-recording-demos",
+      "title": "Captação de demonstrações de interface",
+      "terms": "interface gravação cursor tela demo"
+    }
+  ]
+}

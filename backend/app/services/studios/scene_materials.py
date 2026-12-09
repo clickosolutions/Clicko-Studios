@@ -1,6 +1,7 @@
 """Workspace video search over catalog descriptions and saved scene annotations."""
 
 import re
+import unicodedata
 
 from pydantic import ValidationError
 from sqlalchemy import select
@@ -20,6 +21,8 @@ ROLE_TERMS = {
     "retorno": {"retorno", "fechamento", "retomada"},
 }
 COMMON_TERMS = {"este", "esta", "isso", "dos", "das", "nos", "nas", "mesmo", "pela", "pelo", "aos", "ainda"}
+ACTION_CONNECTORS = COMMON_TERMS | {"a", "as", "da", "de", "do", "e", "em", "na", "no", "o", "os", "para", "com", "um", "uma"}
+ACTION_NEGATIONS = {"nao", "sem", "nunca"}
 REGULAR_PLURAL = re.compile(r"([aeiou])s$")
 
 
@@ -84,6 +87,38 @@ def search_terms(value):
     return normalized | set(re.findall(r"\b[0-9]+\b", value))
 
 
+def action_terms(value):
+    normalized = unicodedata.normalize("NFKD", value.casefold()).encode("ascii", "ignore").decode()
+    tokens = set(re.findall(r"[a-z0-9]+", normalized)) - ACTION_CONNECTORS
+    return {REGULAR_PLURAL.sub(r"\1", token) if len(token) >= 5 else token for token in tokens}
+
+
+def action_fit(requirement, observed):
+    required = requirement.model_dump(by_alias=True)
+    annotation = observed.model_dump(by_alias=True, exclude_none=True) if observed else {}
+    matched = []
+    for field, value in required.items():
+        expected = action_terms(value)
+        actual = action_terms(annotation.get(field, ""))
+        if expected and expected <= actual and expected & ACTION_NEGATIONS == actual & ACTION_NEGATIONS:
+            matched.append(field)
+    missing = [field for field in required if field not in matched]
+    status = "unverified"
+    if annotation:
+        status = "annotation_match" if not missing else "partial" if matched else "context_only"
+    return {
+        "status": status,
+        "matchedFields": matched, "missingFields": missing, "observation": annotation or None,
+    }
+
+
+def action_search_summary(requirement, items):
+    matches = [item for item in items if item["actionFit"]["status"] == "annotation_match"]
+    usable = any(item["access"] in {"linked", "attach"} for item in matches)
+    return {"requirement": requirement.model_dump(by_alias=True),
+            "status": "candidate_available" if usable else "candidate_unavailable" if matches else "missing_evidence"}
+
+
 def annotations(db, workspace_id, assets):
     path = CreativeDocument.canonical_document["composition"]["narrative"]["sceneCards"]
     rows = db.execute(select(CreativeDocument.id, CreativeDocument.title, path.label("cards")).where(
@@ -103,7 +138,7 @@ def annotations(db, workspace_id, assets):
                 yield document_id, title, card, asset
 
 
-def search(db, document, project_ids, restricted_ids, query, role, exclude_card, project_only):
+def search(db, document, project_ids, restricted_ids, query, role, exclude_card, project_only, *, requirement=None):
     statement = eligible_library_video(document.workspace_id)
     if project_only:
         statement = statement.where(LibraryAsset.id.in_(project_ids))
@@ -114,12 +149,17 @@ def search(db, document, project_ids, restricted_ids, query, role, exclude_card,
     items = projection if projection is not None else db.scalars(statement).yield_per(100)
     assets = {asset.id: asset for asset in items if asset.checksum_sha256}
     terms = search_terms(query)
+    if requirement is not None:
+        for value in requirement.model_dump().values():
+            terms |= search_terms(value)
     candidates = []
 
-    def add(asset, description, function, matched, score, window=None, source_title=None, editorial_role=None, clock=None):
-        if terms and not matched:
+    def add(asset, description, function, matched, score, window=None, source_title=None,
+            editorial_role=None, clock=None, observed=None):
+        fit = action_fit(requirement, observed) if requirement is not None else None
+        if terms and not matched and not (fit and fit["matchedFields"]):
             return
-        candidates.append({
+        candidate = {
             "assetId": asset.id, "title": asset.title, "description": description, "editorialFunction": function,
             "editorialRole": editorial_role, "matchedTerms": sorted(matched), "score": score,
             "evidenceSource": "scene_card" if window else "catalog",
@@ -127,7 +167,10 @@ def search(db, document, project_ids, restricted_ids, query, role, exclude_card,
             "checksum": asset.checksum_sha256,
             "provenance": resource_metadata(asset).get("sourceUrl") or resource_metadata(asset).get("source_url"),
             "window": window, "evidenceClock": clock,
-        })
+        }
+        if fit is not None:
+            candidate["actionFit"] = fit
+        candidates.append(candidate)
 
     for asset in assets.values():
         data = resource_metadata(asset)
@@ -152,9 +195,18 @@ def search(db, document, project_ids, restricted_ids, query, role, exclude_card,
         context_matches = terms & search_terms(" ".join((card.title, card.discovery, card.direction)))
         score = 5 * len(proof_matches) + 2 * len(context_matches)
         add(asset, card.visual_proof, card.title, proof_matches | context_matches, score,
-            card.evidence.model_dump(by_alias=True), source_title, card.editorial_role, card.evidence_clock)
+            card.evidence.model_dump(by_alias=True), source_title, card.editorial_role, card.evidence_clock,
+            card.observed_action)
+
+    def action_order(item):
+        if requirement is None:
+            return ()
+        fit = item["actionFit"]
+        return (fit["status"] != "annotation_match", item["access"] not in {"linked", "attach"},
+                -len(fit["matchedFields"]))
 
     candidates.sort(key=lambda item: (
+        *action_order(item),
         -item["score"], item["evidenceSource"] != "scene_card", item["access"] != "linked",
         item["title"].casefold(), item["assetId"], (item["window"] or {}).get("startMs", 0),
         item["editorialFunction"], item["description"], item["sourceTitle"] or "",

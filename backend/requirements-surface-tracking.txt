@@ -1,0 +1,3 @@
+# CPU-only chroma surface and matte extraction in the Studios API.
+numpy==2.4.4
+opencv-python-headless==4.11.0.86

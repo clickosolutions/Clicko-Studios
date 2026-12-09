@@ -22,6 +22,7 @@ export type Key = {
 export type Item = {
   id: string;
   assetId?: string;
+  compositionRevisionId?: string;
   label?: string;
   text?: string;
   enabled?: boolean;
@@ -62,6 +63,23 @@ export type Timeline = {
   frameRate: { numerator: number; denominator: number };
   durationFrames: number;
   tracks: Track[];
+  transitions?: {
+    id: string;
+    trackId: string;
+    leftItemId: string;
+    rightItemId: string;
+    kind: "dissolve" | "dip_to_black" | "reveal";
+    beforeFrames: number;
+    afterFrames: number;
+    easing: "linear" | "ease-in-out";
+    mask?: {
+      direction: "left_to_right" | "right_to_left" | "top_to_bottom" | "bottom_to_top" | "radial";
+      center?: [number, number];
+      centerEnd?: [number, number];
+      edgeAtCut?: number;
+      feather?: number;
+    };
+  }[];
 };
 export const items = (track: Track) =>
   track.kind === "caption" ? track.cues || [] : track.clips || [];

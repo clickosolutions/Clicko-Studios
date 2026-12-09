@@ -11,7 +11,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # Same layout as the worker images: modules resolve the repository root as /opt/clicko.
 WORKDIR /opt/clicko
 COPY backend/requirements.txt ./backend/requirements.txt
-RUN pip install --no-cache-dir --requirement backend/requirements.txt
+COPY backend/requirements-surface-tracking.txt ./backend/requirements-surface-tracking.txt
+RUN pip install --no-cache-dir --requirement backend/requirements.txt --requirement backend/requirements-surface-tracking.txt
 COPY backend/app ./backend/app
 COPY backend/alembic ./backend/alembic
 COPY backend/alembic.ini ./backend/alembic.ini

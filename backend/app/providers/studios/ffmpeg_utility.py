@@ -17,6 +17,7 @@ class FFmpegUtility:
             process = subprocess.Popen(
                 [self.executable, *args],
                 cwd=cwd,
+                stdin=subprocess.DEVNULL,
                 stdout=log,
                 stderr=log,
                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),

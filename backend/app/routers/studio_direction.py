@@ -7,9 +7,10 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Literal
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Query
-from fastapi.responses import Response
-from pydantic import UUID4
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, Header, HTTPException, Query, UploadFile
+from fastapi.responses import FileResponse, Response
+from pydantic import UUID4, ValidationError
+from starlette.background import BackgroundTask
 from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -17,8 +18,12 @@ from sqlalchemy.orm import Session
 from ..config import get_settings
 from ..database import get_db
 from ..domain.studios.contracts import AssetReferenceV1, CreativeDocumentV1, ReplaceStudioDocumentRequest, SHA256_PATTERN
+from ..domain.studios.layered_scene import Identifier as LayeredSceneIdentifier, RenderLayeredScene, SaveLayeredScene
+from ..domain.studios.scene_exchange import BlenderExchangeRequest, SceneExchangeRequest
+from ..domain.studios.surface_tracking import SurfaceTrackRequest
 from ..domain.studios.scene_cards import (
-    AssemblyDraft, EditorialRole, ImportSceneReference, SaveAssemblyDraft, SaveSceneCard, SaveSceneCoverage, SaveSceneReview, SaveScriptExcerpt, SceneCard, SceneCards,
+    AssemblyDraft, EditorialRole, ImportSceneReference, InspectScenePauseSound, SaveAssemblyDraft, SaveSceneCard,
+    SaveSceneCoverage, SaveSceneReview, SaveScriptExcerpt, SceneCard, SceneCards,
     SceneEvidence, SceneScript, SceneShot, SceneShotSource, ScriptExcerpt, SearchSceneReferences, VideoPlanningPatch,
     ProductionBudget, RenderSceneSound, SaveProductionBudget, SaveSceneSound, SceneSoundPlan, SceneSoundRevision,
 )
@@ -28,12 +33,13 @@ from ..providers.studios import direction_scene, direction_templates, sequence_r
 from ..providers.studios.media_runtime import resolve_tool
 from ..security import get_current_user
 from ..services.studios import video_direction as direction
-from ..services.studios import music_catalog, scene_sound, sound_generation
+from ..services.studios import layered_scenes, music_catalog, scene_exchange, scene_production, scene_sound, sound_generation, timeline_editor
 from ..services.studios import editing_resources, scene_materials, scene_positions, scene_reference_intake, scene_reference_search, scene_review_records, sound_materials as audio_catalog
 from ..services.studios.compatibility import record_to_contract
 from ..services.studios.kernel import replace_document
 from ..services.studios.llm_connections import access as workspace_access
 from ..services.studios.production_budget import status as production_budget_status
+from ..services.studios.speech_runtime import load_speech_runtime_configuration
 from ..services.studios.video_repertoire import lookup_catalog, read_card, search_sound_guides
 from ..services.object_storage import get_object_storage, sha256_file
 from .assets import asset_out, download_asset
@@ -180,7 +186,12 @@ def save_scene_card(document_id: str, data: SaveSceneCard,
         evidence = None
         if data.card.evidence:
             window = data.card.evidence
+            observation_changed = data.card.observed_action is not None and (
+                previous is None or data.card.observed_action != previous.observed_action
+                or data.card.evidence_clock != previous.evidence_clock
+            )
             if (not data.candidate_checksum and previous and previous.evidence
+                    and not observation_changed
                     and previous.evidence.model_dump(exclude={"checksum"}) == window.model_dump()):
                 evidence = previous.evidence
             else:
@@ -206,14 +217,31 @@ def save_scene_card(document_id: str, data: SaveSceneCard,
                     current = current.model_copy(update={"assets": [*current.assets, scene_asset_reference(asset)]})
         draft = data.card.model_dump(exclude={"evidence", "script", "alternatives"})
         if previous:
-            for field in ("external_references", "visual_anchor"):
+            for field in ("external_references", "visual_anchor", "timeline_item_ids", "proof_hold_frames",
+                          "editorial_decision", "action_requirement", "art_direction", "direction_intent"):
                 if field not in data.card.model_fields_set:
                     draft[field] = getattr(previous, field)
+            decision = data.card.editorial_decision
+            if decision and previous.editorial_decision and "pause" not in decision.model_fields_set:
+                draft["editorial_decision"] = decision.model_copy(update={"pause": previous.editorial_decision.pause})
+            if ("observed_action" not in data.card.model_fields_set and evidence is not None
+                    and evidence == previous.evidence and data.card.evidence_clock == previous.evidence_clock):
+                draft["observed_action"] = previous.observed_action
+        if draft.get("observed_action") and evidence is None:
+            raise HTTPException(422, detail={"code": "scene_observed_action_requires_evidence"})
+        art = data.card.art_direction
+        if art is not None and (previous is None or art != previous.art_direction):
+            scene_production.validate_art(db, record, current, art, direction.project_assets(db, record))
+        if "timeline_item_ids" in data.card.model_fields_set:
+            items = scene_sound.timeline_items(scene_sound.native_timeline(timeline_editor.expanded_snapshot(current)))
+            if set(data.card.timeline_item_ids) - items.keys():
+                raise HTTPException(422, detail={"code": "scene_timeline_item_not_found"})
         alternatives = previous.alternatives if previous else []
         if "alternatives" in data.card.model_fields_set:
             alternatives = save_scene_alternatives(db, record, data.card.alternatives, alternatives)
         card = SceneCard(**draft, evidence=evidence, script=script, alternatives=alternatives,
-                         shots=previous.shots if previous else [], sound=previous.sound if previous else None)
+                         shots=previous.shots if previous else [], sound=previous.sound if previous else None,
+                         coverage_intent=previous.coverage_intent if previous else None)
         if by_id.get(card.id) == card:
             return current
         by_id[card.id] = card
@@ -224,7 +252,7 @@ def save_scene_card(document_id: str, data: SaveSceneCard,
         code = str(error)
         if code in {"studio_document_conflict", "direction_material_changed"}:
             raise HTTPException(409, detail={"code": code}) from error
-        if code != "sequence_invalid_window":
+        if code != "sequence_invalid_window" and not code.startswith("scene_art_"):
             code = "sequence_scene_card_invalid"
         raise HTTPException(422, detail={"code": code}) from error
     except (OSError, subprocess.SubprocessError) as error:
@@ -240,11 +268,44 @@ def plan_scene_coverage(document_id: str, card_id: UUID4, data: SaveSceneCoverag
     if not card:
         raise HTTPException(404, detail={"code": "scene_card_not_found"})
     shots, attachments = save_scene_shots(db, record, current, data.shots, card.alternatives, card.shots)
-    if shots == card.shots and not attachments:
+    intent = data.intent if "intent" in data.model_fields_set else card.coverage_intent
+    if shots == card.shots and intent == card.coverage_intent and not attachments:
         return current
-    updated = [item.model_copy(update={"shots": shots}) if item.id == card_id else item for item in cards.items]
+    updated = [item.model_copy(update={"shots": shots, "coverage_intent": intent}) if item.id == card_id else item
+               for item in cards.items]
     current = current.model_copy(update={"assets": [*current.assets, *attachments]})
     return persist_planning(db, record, current, user, VideoPlanningPatch(scene_cards=SceneCards(items=updated)))
+
+
+@router.get("/scene-cards/{card_id}/production")
+def read_scene_production(document_id: str, card_id: UUID4,
+                          db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    record = owned_document(db, user.id, document_id)
+    try:
+        return scene_production.production_view(db, record, card_id)
+    except ValueError as error:
+        if str(error) != "editorial_scene_not_found":
+            raise
+        raise HTTPException(404, detail={"code": str(error)}) from error
+
+
+@router.post("/scene-cards/{card_id}/sound/inspect-pause")
+def inspect_scene_pause_sound(document_id: str, card_id: UUID4, data: InspectScenePauseSound,
+                              db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    record = owned_document(db, user.id, document_id)
+    try:
+        return scene_production.inspect_pause(db, record, card_id, data)
+    except ValueError as error:
+        code = str(error)
+        if code == "editorial_scene_not_found":
+            status = 404
+        else:
+            status = 409 if code in {"studio_document_conflict", "direction_material_changed"} else 422
+        if not code.startswith(("scene_", "sequence_", "editorial_", "studio_", "direction_", "timeline_")):
+            code = "scene_pause_audio_unreadable"
+        raise HTTPException(status, detail={"code": code}) from error
+    except OSError as error:
+        raise HTTPException(422, detail={"code": "scene_pause_audio_unreadable"}) from error
 
 
 @router.get("/scene-cards/{card_id}/shots")
@@ -256,16 +317,36 @@ def read_scene_coverage(document_id: str, card_id: UUID4,
     card = next((item for item in cards.items if item.id == card_id), None)
     if not card:
         raise HTTPException(404, detail={"code": "scene_card_not_found"})
-    return scene_positions.coverage(card, contract, direction.project_assets(db, record))
+    assets = direction.project_assets(db, record)
+    timeline = scene_sound.native_timeline(timeline_editor.expanded_snapshot(contract))
+    result = scene_positions.coverage(card, contract, assets, timeline=timeline)
+    choices = scene_materials.comparison_assets(db, record.workspace_id, card.alternatives)
+    restricted = scene_materials.restricted_asset_ids(contract)
+    return {"revision": contract.revision, **result, "alternatives": [
+        {**item.model_dump(mode="json", by_alias=True),
+         "access": scene_materials.comparison_access(item, choices, assets, restricted)}
+        for item in card.alternatives
+    ]}
 
 
 def sound_basis(card, contract):
     draft = contract.composition.narrative.get("assemblyDraft")
+    timeline = scene_sound.native_timeline(timeline_editor.expanded_snapshot(contract))
     return {
-        "assembly_fingerprint": hashlib.sha256(json.dumps(draft, sort_keys=True).encode()).hexdigest() if draft else None,
+        "assembly_fingerprint": hashlib.sha256(json.dumps(draft, sort_keys=True).encode()).hexdigest()
+        if draft and timeline is None else None,
+        "timeline_fingerprint": scene_sound.timeline_fingerprint(timeline) if timeline is not None else None,
         "script_version": card.script.version if card.script else None,
         "evidence_checksum": card.evidence.checksum if card.evidence else None,
     }
+
+
+def local_voice_status():
+    try:
+        config = load_speech_runtime_configuration()
+    except ValueError:
+        return {"configured": False, "reason": "speech_runtime_configuration_invalid"}
+    return {"configured": bool(config and config.runtimes)}
 
 
 @router.get("/sound-repertoire")
@@ -384,14 +465,18 @@ def read_scene_sound(document_id: str, card_id: UUID4,
         raise HTTPException(404, detail={"code": "scene_card_not_found"})
     query = " ".join((card.sound.intent, card.sound.focus)) if card.sound else " ".join((card.title, card.discovery))
     basis = sound_basis(card, contract)
-    saved = contract.composition.narrative.get("assemblyDraft")
-    draft = AssemblyDraft.model_validate(saved) if saved else None
-    assets = direction.project_assets(db, record) if card.sound and draft else {}
+    assets = direction.project_assets(db, record) if card.sound else {}
     checksums = {key: asset.checksum_sha256 for key, asset in assets.items()}
-    locations = scene_sound.project(card, draft.assembly, checksums) if card.sound and draft else []
+    locations = scene_sound.sound_locations(
+        card, timeline_editor.expanded_snapshot(contract), checksums,
+    ) if card.sound else []
     return {"plan": card.sound.model_dump(by_alias=True, mode="json") if card.sound else None,
             "stale": bool(card.sound and any(getattr(card.sound, key) != value for key, value in basis.items())),
             "events": locations,
+            "basis": {"documentRevision": contract.revision,
+                      "timelineFingerprint": basis["timeline_fingerprint"]},
+            "voiceTakes": scene_sound.voice_takes(card, contract, assets) if card.sound else [],
+            "localVoice": local_voice_status(),
             "suggestedGuides": search_sound_guides(query)}
 
 
@@ -414,6 +499,12 @@ def save_scene_sound(document_id: str, card_id: UUID4, data: SaveSceneSound,
             raise HTTPException(422, detail={"code": "direction_invalid_audio"})
     if any(not assets[layer.asset_id].checksum_sha256 for layer in data.plan.layers):
         raise HTTPException(422, detail={"code": "direction_invalid_audio"})
+    takes = {asset_id for line in data.plan.voice_lines for asset_id in line.take_asset_ids}
+    for asset_id in takes:
+        if not scene_sound.voice_take_available(contract, assets, asset_id):
+            raise HTTPException(422, detail={"code": "direction_voice_take_not_available"})
+    timeline = scene_sound.native_timeline(timeline_editor.expanded_snapshot(contract))
+    events = scene_sound.resolved_timeline_events(timeline)
     anchor_sources = {}
     for index, layer in enumerate(data.plan.layers):
         if layer.anchor:
@@ -422,9 +513,18 @@ def save_scene_sound(document_id: str, card_id: UUID4, data: SaveSceneSound,
                 raise HTTPException(422, detail={"code": "direction_sound_anchor_invalid", "layerIndex": index,
                                                 "issue": issue or "source_changed"})
             anchor_sources[index] = source
+        if layer.event_anchor:
+            anchor = layer.event_anchor
+            event = events.get(anchor.marker_id)
+            issue = event["issue"] if event else "marker_missing"
+            if event and not issue and not 0 <= event["frame"] + anchor.offset_frames < timeline.duration_frames:
+                issue = "outside_timeline"
+            if issue:
+                raise HTTPException(422, detail={"code": "direction_sound_anchor_invalid", "layerIndex": index,
+                                                "markerId": anchor.marker_id, "issue": issue})
     plan = SceneSoundRevision(**data.plan.model_dump(), **sound_basis(card, contract), anchor_sources=anchor_sources,
-                              source_checksums={layer.asset_id: assets[layer.asset_id].checksum_sha256
-                                                for layer in data.plan.layers})
+                              source_checksums={key: assets[key].checksum_sha256 for key in
+                                                sorted(takes | {layer.asset_id for layer in data.plan.layers})})
     if plan == card.sound:
         return contract
     updated = [item.model_copy(update={"sound": plan}) if item.id == card_id else item for item in cards.items]
@@ -441,8 +541,12 @@ def render_scene_sound(document_id: str, card_id: UUID4, data: RenderSceneSound,
     if card is None or card.sound is None:
         raise HTTPException(404, detail={"code": "direction_scene_sound_not_found"})
     try:
-        request, locations = scene_sound.render_request(card, contract, direction.project_assets(db, record), data)
+        request, locations = scene_sound.render_request(
+            card, timeline_editor.expanded_snapshot(contract), direction.project_assets(db, record), data,
+        )
         snapshot = {"cardId": str(card_id), "plan": card.sound.model_dump(by_alias=True, mode="json"), "events": locations}
+        if request.timeline_mix:
+            snapshot["timelineFingerprint"] = request.timeline_mix.timeline_fingerprint
         row, created = direction.prepare(db, record, request, key, sound_snapshot=snapshot)
     except ValueError as error:
         db.rollback()
@@ -617,9 +721,15 @@ def read_scene_positions(document_id: str, db: Session = Depends(get_db), user: 
     restricted = scene_materials.restricted_asset_ids(contract)
     comparison = scene_materials.comparison_assets(db, record.workspace_id, (item for card in cards.items for item in card.alternatives))
     positions = {}
+    timeline = scene_sound.native_timeline(timeline_editor.expanded_snapshot(contract))
     for card in cards.items:
         key = str(card.id)
         positions[key] = scene_positions.positions(card.evidence, card.evidence_clock, draft, checksums)
+        if card.timeline_item_ids:
+            positions[key]["timelineItems"] = scene_sound.timeline_item_positions(
+                timeline, card.timeline_item_ids,
+            )
+            positions[key]["proofHoldFrames"] = card.proof_hold_frames
         if key in latest:
             positions[key]["reviewStatus"] = scene_review_records.status(latest[key], card, assets, restricted)
         if card.alternatives:
@@ -719,14 +829,30 @@ def save_scene_review(document_id: str, card_id: UUID4, data: SaveSceneReview,
 def find_scene_materials(
     document_id: str, q: str = Query(default="", max_length=1000), role: EditorialRole | None = None,
     scope: Literal["project", "workspace"] = "workspace", exclude_card: str | None = Query(default=None, max_length=36),
+    card_id: UUID4 | None = None,
     db: Session = Depends(get_db), user: User = Depends(get_current_user),
 ):
     record = owned_document(db, user.id, document_id)
     contract = record_to_contract(record)
-    return {"items": scene_materials.search(
+    requirement = None
+    if card_id is not None:
+        cards = SceneCards.model_validate(contract.composition.narrative.get("sceneCards", {})).items
+        card = next((entry for entry in cards if entry.id == card_id), None)
+        if card is None:
+            raise HTTPException(404, detail={"code": "scene_card_not_found"})
+        if not q.strip():
+            q = card.material_gap or card.visual_proof or card.discovery
+        requirement = card.action_requirement
+        if role is None and requirement is None:
+            role = card.editorial_role
+    items = scene_materials.search(
         db, record, set(direction.project_assets(db, record)), scene_materials.restricted_asset_ids(contract),
-        q, role, exclude_card, scope == "project",
-    )}
+        q, role, exclude_card, scope == "project", requirement=requirement,
+    )
+    result = {"items": items}
+    if requirement is not None:
+        result["actionSearch"] = scene_materials.action_search_summary(requirement, items)
+    return result
 
 
 @router.post("/scene-reference-search")
@@ -748,11 +874,214 @@ def revision_for(db, document, revision_id):
     return row
 
 
+def layered_scene_error(error):
+    code = str(error)
+    if code == "scene_composition_not_found":
+        return HTTPException(404, detail={"code": code})
+    if not code.startswith(("scene_", "studio_", "direction_")) or "\n" in code:
+        code = "scene_composition_invalid"
+    status = 409 if "conflict" in code else 429 if code.endswith("_rate_limited") else 422
+    return HTTPException(status, detail={"code": code})
+
+
+def require_scene_manager(db, user, document):
+    membership = db.scalar(select(Membership).where(
+        Membership.user_id == user.id, Membership.workspace_id == document.workspace_id,
+    ))
+    if not membership or membership.role not in {"Owner", "Admin"}:
+        raise HTTPException(403, detail={"code": "direction_scene_requires_manager"})
+
+
+@router.get("/compositions/{scene_id}")
+def read_layered_scene(
+    document_id: str, scene_id: LayeredSceneIdentifier,
+    revision_id: str | None = Query(default=None, min_length=1, max_length=36),
+    db: Session = Depends(get_db), user: User = Depends(get_current_user),
+):
+    document = owned_document(db, user.id, document_id)
+    try:
+        return layered_scenes.view(layered_scenes.read(db, document, scene_id, revision_id))
+    except ValueError as error:
+        raise layered_scene_error(error) from error
+
+
+@router.put("/compositions/{scene_id}")
+def save_layered_scene(
+    document_id: str, scene_id: LayeredSceneIdentifier, data: SaveLayeredScene,
+    key: str = Header(alias="Idempotency-Key", min_length=8, max_length=128),
+    db: Session = Depends(get_db), user: User = Depends(get_current_user),
+):
+    document = owned_document(db, user.id, document_id)
+    try:
+        return layered_scenes.view(layered_scenes.save(db, document, scene_id, data, key))
+    except ValueError as error:
+        db.rollback()
+        raise layered_scene_error(error) from error
+
+
+@router.post("/compositions/{scene_id}/render", status_code=202)
+def render_layered_scene(
+    document_id: str, scene_id: LayeredSceneIdentifier, data: RenderLayeredScene, tasks: BackgroundTasks,
+    key: str = Header(alias="Idempotency-Key", min_length=8, max_length=128),
+    db: Session = Depends(get_db), user: User = Depends(get_current_user),
+):
+    document = owned_document(db, user.id, document_id)
+    require_scene_manager(db, user, document)
+    try:
+        composition = layered_scenes.read(db, document, scene_id, data.composition_revision_id)
+        row, created = layered_scenes.prepare_render(db, document, composition, data, key)
+    except ValueError as error:
+        db.rollback()
+        raise layered_scene_error(error) from error
+    if created and row.status == "queued":
+        tasks.add_task(direction.execute, row.id)
+    return direction.revision_out(row, document.revision)
+
+
+@router.post("/surfaces/chroma")
+def prepare_chroma_surface(
+    document_id: str, data: SurfaceTrackRequest,
+    key: str = Header(alias="Idempotency-Key", min_length=8, max_length=128),
+    db: Session = Depends(get_db), user: User = Depends(get_current_user),
+):
+    from ..services.studios import surface_tracking
+
+    document = owned_document(db, user.id, document_id)
+    try:
+        return surface_tracking.prepare(db, document, data, key)
+    except TimeoutError as error:
+        db.rollback()
+        raise HTTPException(504, detail={"code": "scene_surface_timeout"}) from error
+    except ValueError as error:
+        db.rollback()
+        if str(error) == "scene_surface_runtime_unavailable":
+            raise HTTPException(503, detail={"code": str(error)}) from error
+        raise layered_scene_error(error) from error
+
+
+def exchange_error(error):
+    code = str(error)
+    if code == "scene_exchange_not_found" or code == "scene_exchange_card_not_found":
+        return HTTPException(404, detail={"code": code})
+    if "conflict" in code or code == "direction_material_changed":
+        return HTTPException(409, detail={"code": code})
+    if code == "scene_exchange_size_limit":
+        return HTTPException(413, detail={"code": code})
+    if not code.startswith(("scene_exchange_", "timeline_")) or "\n" in code or len(code) > 120:
+        code = "scene_exchange_invalid_media"
+    return HTTPException(503 if code.endswith("_runtime_unavailable") else 422, detail={"code": code})
+
+
+def stage_exchange_files(directory, uploads):
+    from re import fullmatch
+
+    paths = []
+    size = 0
+    for index, upload in enumerate(uploads):
+        suffix = Path(upload.filename or "").suffix.lower()
+        if not fullmatch(r"\.[a-z0-9]{1,8}", suffix):
+            raise ValueError("scene_exchange_media_type")
+        path = Path(directory) / f"material-{index}{suffix}"
+        with path.open("wb") as output:
+            while chunk := upload.file.read(1024**2):
+                size += len(chunk)
+                if size > scene_exchange.LIMIT_BYTES:
+                    raise ValueError("scene_exchange_size_limit")
+                output.write(chunk)
+        paths.append(path)
+    return paths
+
+
+@router.get("/scene-cards/{card_id}/exchange")
+def scene_exchange_history(document_id: str, card_id: UUID4, before: str | None = None,
+                           db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    record = owned_document(db, user.id, document_id)
+    try:
+        return scene_exchange.history(db, record, card_id, before)
+    except ValueError as error:
+        raise exchange_error(error) from error
+
+
+@router.get("/scene-cards/{card_id}/exchange/brief")
+def scene_exchange_brief(document_id: str, card_id: UUID4, revision: int = Query(ge=1),
+                         source_asset_id: list[str] = Query(default=[], max_length=24),
+                         package: bool = False, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    record = owned_document(db, user.id, document_id)
+    directory = None
+    try:
+        manifest = scene_exchange.brief(db, record, card_id, revision, source_asset_id)
+        if not package:
+            return manifest
+        directory = TemporaryDirectory(prefix="clicko-scene-package-")
+        target = Path(directory.name) / "cena-clicko.zip"
+        scene_exchange.bundle(db, record, manifest, target)
+        return FileResponse(target, filename=target.name, media_type="application/zip",
+                            headers={"Cache-Control": "private, no-store"},
+                            background=BackgroundTask(directory.cleanup))
+    except (ValueError, OSError, subprocess.SubprocessError) as error:
+        if directory is not None:
+            directory.cleanup()
+        raise exchange_error(error) from error
+
+
+@router.post("/scene-cards/{card_id}/exchange", status_code=201)
+def register_scene_exchange(
+    document_id: str, card_id: UUID4, manifest: str = Form(max_length=30_000),
+    media: list[UploadFile] = File(default=[]), source: UploadFile | None = File(default=None),
+    key: str = Header(alias="Idempotency-Key", min_length=8, max_length=128),
+    db: Session = Depends(get_db), user: User = Depends(get_current_user),
+):
+    record = owned_document(db, user.id, document_id)
+    try:
+        data = SceneExchangeRequest.model_validate_json(manifest)
+        if len(media) != len(data.targets):
+            raise ValueError("scene_exchange_files_do_not_match_targets")
+        with TemporaryDirectory(prefix="clicko-scene-exchange-") as directory:
+            paths = stage_exchange_files(directory, [*media, *([source] if source is not None else [])])
+            return scene_exchange.register(db, record, card_id, data, key, paths[:len(media)],
+                                           paths[-1] if source is not None else None)
+    except ValidationError as error:
+        raise HTTPException(422, detail={"code": "scene_exchange_invalid_request"}) from error
+    except (ValueError, OSError, subprocess.SubprocessError) as error:
+        db.rollback()
+        raise exchange_error(error) from error
+
+
+@router.post("/scene-cards/{card_id}/exchange/blender", status_code=202)
+def render_blender_exchange(
+    document_id: str, card_id: UUID4, data: BlenderExchangeRequest,
+    key: str = Header(alias="Idempotency-Key", min_length=8, max_length=128),
+    db: Session = Depends(get_db), user: User = Depends(get_current_user),
+):
+    from ..services.studios import scene_blender
+    from ..services.studios.jobs import job_out
+    from .studio_video import dispatch
+
+    record = owned_document(db, user.id, document_id)
+    require_scene_manager(db, user, record)
+    try:
+        job, created = scene_blender.submit(db, record, user, card_id, data, key)
+        if created:
+            try:
+                dispatch(job)
+            except Exception:
+                job.status, job.error_code, job.error_message = (
+                    "failed", "queue_unavailable", "O processamento do Blender não está disponível.",
+                )
+                db.commit()
+        return job_out(job)
+    except (ValueError, OSError, subprocess.SubprocessError) as error:
+        db.rollback()
+        raise exchange_error(error) from error
+
+
 @router.get("")
 def history(document_id: str, before: str | None = None, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     document = owned_document(db, user.id, document_id)
-    query = select(VideoDirectionRevision).where(VideoDirectionRevision.document_id == document_id,
-                                                VideoDirectionRevision.operation != scene_review_records.OPERATION)
+    query = select(VideoDirectionRevision).where(
+        VideoDirectionRevision.document_id == document_id,
+        VideoDirectionRevision.input_snapshot["request"].as_string().is_not(None),
+    )
     if before:
         cursor = revision_for(db, document, before)
         query = query.where((VideoDirectionRevision.created_at < cursor.created_at) | (
@@ -782,12 +1111,7 @@ def submit(
 ):
     document = owned_document(db, user.id, document_id)
     if data.operation == "scene":
-        # A scene program is code that runs in a container; only workspace managers may submit one.
-        membership = db.scalar(select(Membership).where(
-            Membership.user_id == user.id, Membership.workspace_id == document.workspace_id,
-        ))
-        if not membership or membership.role not in {"Owner", "Admin"}:
-            raise HTTPException(403, detail={"code": "direction_scene_requires_manager"})
+        require_scene_manager(db, user, document)
     try:
         row, created = direction.prepare(db, document, data, key)
     except ValueError as error:

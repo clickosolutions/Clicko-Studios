@@ -28,6 +28,7 @@ class ExecutionProfile:
 EXECUTION_PROFILES: dict[str, ExecutionProfile] = {
     "material_effect": ExecutionProfile("media_cpu", "studio.media.cpu", "cpu.media", 2400),
     "timeline_render": ExecutionProfile("media_cpu", "studio.media.cpu", "cpu.media", 3600),
+    "scene_blender_render": ExecutionProfile("media_cpu", "studio.media.blender", "cpu.media", 1200),
     "craft_render": ExecutionProfile("media_cpu", "studio.media.cpu", "cpu.media", 3600),
     "editing_gemini": ExecutionProfile("media_cpu", "studio.media.cpu", "cpu.media", 1800),
     "editing_ai": ExecutionProfile("media_cpu", "studio.media.cpu", "cpu.media", 1800),

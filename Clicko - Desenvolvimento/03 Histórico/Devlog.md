@@ -2,6 +2,138 @@
 
 Adicione a entrada mais recente no topo. Quando uma mudança afetar um fluxo, atualize também a nota correspondente e o [[Roadmap]].
 
+## 09/12/2026 · Direção visual compartilhada
+
+A consulta de timeline reúne as pendências de direção por ficha. O catálogo orienta sete decisões com a Sol e o parecer diferencia descrição e evidência vinculada. Veja [[Direção de arte a partir da Sol]].
+
+## 08/12/2026 · Verificação da Clicko antes da próxima produção
+
+O `status` do MCP informa o modo de intercâmbio antes de criar o projeto. A mesma consulta de capacidade alimenta o briefing da cena. O teste verifica Blender em fila local, fila isolada com sinal de atividade recente e opção por arquivos.
+
+A sessão MCP em stdio consultou a cópia do projeto técnico de Cheguei no perfil local com provedores pagos desabilitados. Recuperou a ficha de 12 quadros com relógio de áudio em 48 kHz, o retorno marcado como feito por uma revisão anterior e o A/B. A revisão continuou a mesma. O pacote Resolve existente reabriu no OpenTimelineIO com 54 quadros. Nenhum vídeo novo e US$ 0 de API. Veja [[Estúdio de Vídeo#Direção e intercâmbio por cena]].
+
+## 08/12/2026 · Fila isolada Blender e pacote Resolve com alfa
+
+O Blender ganhou fila Celery dedicada, manifesto e renderizador sem rede. A API confere a disponibilidade e o digest do renderizador pelo volume de intercâmbio. O worker guarda a revisão e o resultado no PostgreSQL, usa Redis para a fila e publica no armazenamento S3. O renderizador recebe o .blend e devolve quadros pelo volume. Ele fica sem acesso às credenciais dos serviços. A proposta de implantação está em `docker-compose.blender.yml`.
+
+A prova em Docker com PostgreSQL, Redis e S3 SeaweedFS verificou o worker isolado e autenticado por manifesto. A mesma chave repetiu o ID do trabalho. A sequência de 12 quadros saiu com alfa decodificado de 0 a 255 e checksum correspondente ao objeto publicado. A segunda execução foi cancelada em 0,344 s, medidos após confirmar que o processo Blender já havia iniciado. A cena seguiu com um único retorno publicado e custo de API de US$ 0.
+
+O pacote para Resolve mantém o WebM original e liga o OTIO à cópia ProRes 4444. Na sequência de 54 quadros de Cheguei, a cópia manteve 12 quadros e canal alfa, com o checksum do original no manifesto. O Cavalry 2.8.1 foi instalado e o primeiro uso depende de autenticação Canva. A validação em Resolve depende de instalar o aplicativo. A fila segue sem ativação no ambiente publicado. Veja [[Estúdio de Vídeo#Fila isolada do Blender]].
+
+## 08/12/2026 · Direção por cena e intercâmbio audiovisual
+
+O MCP passa a levar expectativa, descoberta, prova visível, lacuna de material, intenção sonora e pergunta de revisão da ficha ao manifesto da cena. A ida e volta conserva o arquivo editável e registra alternativas por revisão. O diretor faz o A/B e aplica o resultado pelos comandos existentes. A Clicko valida duração, geometria, relógio, transparência e WAV PCM de 48 kHz. A ingestão de uma sequência numerada conserva alfa em FFV1.
+
+A fila local executou o Blender 3.4.1 em contêiner isolado. Sobre 12 quadros da tomada de Cheguei, o retorno WebM entrou na montagem pelo MCP. Usar o decodificador VP9 com alfa eliminou o preto introduzido pela leitura padrão. Nos cinco quadros amostrados, o erro médio RGB no canto de fundo ficou abaixo de 0,67 nível em 255. O áudio decodificado de A e B foi idêntico. O .blend saiu com bytes idênticos no ZIP da montagem editável. Outra tentativa foi cancelada durante a execução em 1,56 s e terminou sem ativo de saída. O ensaio consumiu US$ 0 de API.
+
+O registro de arquivo local de acervo com URL, comprovante de uso e função editorial foi exercitado pelo MCP com o foley existente. O pacote OTIO reabriu com quatro pistas, 54 quadros e quatro ativos registrados. Passaram 52 testes de intercâmbio, edição e MCP, 11 do Craft legado, os testes de devlog e a verificação de tipos. A validação nos aplicativos Cavalry e Resolve e a operação da fila Blender em produção continuam em aberto. Veja [[Estúdio de Vídeo#Direção e intercâmbio por cena]].
+
+## 08/12/2026 · Preparo de chroma e prévias por intervalo de origem
+
+O MCP calcula os quatro cantos e gera o matte da tomada em uma operação. A região de busca limita os pixels considerados e o dedo permanece à frente da arte. A preparação registra intervalo, parâmetros e checksum da fonte. Repetir o mesmo pedido devolve o matte já salvo. A revisão da montagem permanece a mesma até aplicar a composição à timeline. A análise de quadros usa um processo separado com limite de tempo. Isso corrigiu o travamento no primeiro carregamento do NumPy com o inicializador do Windows.
+
+Na tomada de telefone de Cheguei, a prova via MCP entregou 120 quadros em 1080 × 1920. Em sete quadros, o verde dentro do interior do matte ocupou em média 0,07% da região com a interface acompanhada e 9,94% com os cantos fixos. A diferença média na região protegida do polegar ficou abaixo de dois níveis RGB em 255. O pior erro médio por quadro na prévia de 16 quadros foi de 0,68 nível em relação ao master. O A/B preservou o áudio decodificado. O master tem o mesmo checksum da versão A. A prova reutilizou material existente e não consumiu API paga.
+
+A montagem passou a renderizar janelas disjuntas de uma mesma composição separadamente. O teste com FFmpeg decodificou dois recortes de 12 quadros e conferiu a pose em cada uso. O motor processou 24 quadros de origem dos 132 que seriam solicitados pelo intervalo contínuo. As folgas de transição continuam incluídas. Passaram 49 testes de backend, 21 de MCP, dois de comparação no Estúdio e a verificação de tipos. Veja [[Estúdio de Vídeo#Ancoragem a uma superfície filmada]] e [[Roadmap#Próximas provas do editor]].
+
+O upload de vídeo no MCP pede os metadados pelo espaço do projeto. A ferramenta volta a entregar duração, resolução e pistas na resposta da importação. O teste local recebeu 4 s, 1080 × 1920 e H.264 da tomada original.
+
+## 08/12/2026 · Motion preso a uma superfície filmada
+
+O compositor aceita uma janela de quatro pontos com chaves por grupo. Projeta os filhos em perspectiva com preservação das máscaras locais e da transparência. A validação verifica a convexidade da superfície ao longo da interpolação e a compilação retém as chaves que influenciam a janela pedida.
+
+Em perfil isolado no Windows, o MCP compôs 120 quadros do telefone de Cheguei em 1080 × 1920. A interface acompanha o giro e preserva o polegar com uma máscara preparada pelo chroma. Nos sete quadros amostrados, a fração verde residual no interior da máscara ficou em 2,0% na versão móvel e 14,8% na referência fixa. A janela de 16 quadros iniciada no quadro 67 manteve o relógio do master, com maior erro médio RGB por quadro de 0,69 em 255 níveis. O áudio decodificado foi idêntico entre A e B, e o MP4 A tem o mesmo checksum do master. Custo externo de US$ 0. Veja [[Estúdio de Vídeo#Ancoragem a uma superfície filmada]].
+
+## 08/12/2026 · Composição de motion ligada ao corte
+
+O clipe de motion pode fixar uma revisão de composição por camadas. A montagem resolve os quadros de origem e passa RGB ou RGBA sem perdas por FFV1 ao compositor final. Os títulos e as formas são desenhados na resolução pedida. A prévia rápida compõe diretamente na resolução de rascunho quando há uma cena nativa. A prévia de detalhe e o master usam a resolução integral. O MP4 SDR de motion é convertido e marcado como BT.709.
+
+O MCP permite comparar revisões da ação sem importar outro clipe. Os grupos carregam transformações, o pivô muda o centro do movimento e as curvas Bézier controlam a aceleração. Um trajeto revela o traço progressivamente, a máscara recorta a camada e a transparência deixa o movimento real aparecer no fundo. A emenda radial usa máscaras rasterizadas e um centro que pode se deslocar. O manifesto do pacote OTIO guarda as definições e a referência composta.
+
+Em laboratório no Windows, o A/B de 180 quadros em 1080 × 1920 usou duas tomadas de Cheguei e áudio existente. Adiar a confirmação de 102 para 119 produziu diferença observável na ação entre os quadros 102 e 123, com áudio decodificado idêntico. A variante A e o master têm o mesmo SHA-256. A revisão automática aponta períodos de pouca mudança e a ficha liga o objeto nomeado à composição. A interpretação editorial continua a cargo do agente e a avaliação estética com espectador fica em aberto. Custo externo de US$ 0. Veja [[Estúdio de Vídeo#Composição visual editável]].
+
+Em 20 execuções por condição, medidas ponta a ponta pelo MCP na janela de seis segundos, o p95 foi 10,16 s a frio e 1,00 s em cache. As metas locais eram 20 s e 3 s. O resultado se refere ao perfil de rascunho de 540 × 960 e às fontes desse ensaio.
+
+Passaram 69 testes da bateria de backend e MCP. O teste que dependia do acervo local passou em uma execução separada com o acervo configurado. Passaram também dois testes de comparação do Estúdio e a verificação de tipos. O MP4 técnico foi decodificado por inteiro, sem intervalos pretos detectados.
+
+## 08/12/2026 · Revelação por borda na emenda
+
+A timeline e o MCP aceitam uma máscara direcional de imagem com posição da borda no corte, curva e suavização. A máscara reutiliza as duas folgas de origem e mantém a edição de áudio independente. O motor calcula uma linha ou coluna por quadro e a aplica com o compositor do FFmpeg. O cache considera os parâmetros dentro da janela afetada. A exportação editável conserva os valores no manifesto e inclui uma referência composta na faixa de acabamento OTIO.
+
+No laboratório Hotspot em Windows, o A/B de 120 quadros teve áudio decodificado idêntico. A diferença acima do limiar de dois níveis médios de luminância ficou nos quadros 73–82, dentro da transição de 14 quadros. A exportação teve 157 quadros e foi comparada à prévia que começa no meio da passagem. O pacote preservou a máscara e a janela composta de 67 a 89, com limite final exclusivo. A prévia de máscara levou 9,2 s de processamento nessa execução, contra 144,7 s no protótipo que avaliava a expressão em cada pixel. São medições isoladas de laboratório. Custo externo de US$ 0. Passaram 44 testes selecionados e a verificação de tipos. Veja [[Estúdio de Vídeo#Transições entre clipes]].
+
+## 08/12/2026 · Transições editáveis na timeline e no MCP
+
+O MCP consulta quadros de cabeça e cauda da fonte e simula, compara, aplica e remove dissolve ou passagem pelo preto no ponto de emenda. O histórico mantém as revisões e lista o intervalo de imagem alterado. Prévia e exportação usam o mesmo cálculo por quadro. O cache considera as duas fontes quando a janela cruza a transição e mantém a relevância das janelas fora dela. O intercâmbio leva dissolve linear nativo ao OTIO quando suportado e usa a janela composta para outros casos.
+
+Em perfil isolado no Windows, os planos existentes do papel e portal do Hotspot deram zero folgas no recorte original e 12 quadros por lado depois de preparar novos pontos de entrada e saída. O A/B de 54 quadros teve áudio decodificado idêntico e a diferença visual medida ficou dentro dos 14 quadros da passagem. A exportação de laboratório manteve os 180 quadros. A prévia que começou no meio da passagem reabriu no mesmo relógio. OpenTimelineIO leu os 180 quadros e o dissolve de sete quadros para cada lado. As ferramentas aplicaram e removeram a emenda por revisão. Custo externo de US$ 0. Consulte [[Estúdio de Vídeo#Transições entre clipes]] e [[Auditoria de emendas na Clicko]].
+
+Passaram 43 testes selecionados de backend e MCP, seguidos de sete casos específicos após a verificação de emenda duplicada. TypeScript passou na verificação de tipos.
+
+## 08/12/2026 · Primeiro corte do Hotspot por MCP
+
+O projeto local foi montado com 12 planos, 11 tomadas e quatro trilhas de áudio. Cinco fichas ligam roteiro, fonte, âncora editorial e direção de som. A exportação de 41,8 s em 1080 × 1920 a 30 fps concluiu em 54,5 s de processamento, com US$ 0 de custo externo. A medição encontrou −14,8 LUFS integrados, pico verdadeiro de −6,1 dBTP e nenhum trecho preto nos limiares do teste.
+
+A comparação de 8,4 s trocou a fonte do plano da virada e manteve o mesmo áudio, confirmado pelo hash das amostras decodificadas. A retomada sonora também ficou registrada por revisão. Durante a entrada, a sondagem opcional dos vídeos retornou 422 porque enviar_material chama o endpoint sem o workspace_id exigido. A montagem e a exportação usaram os arquivos aceitos. A composição interna dos planos permaneceu no material de origem. O ensaio local não alterou o código do Estúdio. A ficha criativa no cofre audiovisual é **Hotspot Meu ISP · A pergunta que muda de endereço**.
+
+## 08/12/2026 · Arte, composição, pausa sonora e parecer por cena
+
+A direção passa a guardar opções de tratamento visual, quadros de estilo e justificativa de escolha. Uma opção pode fixar a revisão da composição por camadas ou do programa. O parecer recupera as fontes, suas condições atuais, eventuais lacunas de cobertura, posições na montagem e folgas do intervalo anotado. O diretor consulta a prova, os registros de som e primeira exibição, além do custo e das métricas de processamento do projeto.
+
+Em perfil local no Windows, Hotspot guardou dois tratamentos e manteve ligada a revisão com o sinal no quadro 10 depois de uma revisão alternativa movê-lo para o quadro 16. Startups de 42 s reabriu com a prova mapeada nos 86 quadros da pergunta. Em Volta, o recuo relativo à janela anterior foi de 20,9 dB no original. Nas remasterizações A e B, a pausa ficou 0,3 e 0,1 dB acima da janela anterior, respectivamente. Passaram 61 testes selecionados e o reteste das mudanças finais de folgas e parecer passou em três casos. O ensaio usou os arquivos existentes e não fez render ou chamadas pagas. A escuta e a primeira exibição seguem como avaliações editoriais. Veja [[Estúdio de Vídeo]].
+
+## 08/12/2026 · Revisão de viradas pelo MCP
+
+A ficha ganhou marcadores de entrada da pergunta e da retomada. Na revisão editorial, uma pausa de comparação mostra em quais quadros a prova anotada saiu do alcance da montagem. Uma pausa de antecipação consulta a janela de preparação antes da pergunta. A resposta tem marca própria. A auditoria trabalha com a timeline e os intervalos anotados.
+
+O MCP, em perfil isolado no Windows, localizou 42 quadros sem prova mapeada em Startups de 30 s, de 16,60 a 18,00 s. No corte de 42 s, a prova cobriu os 86 quadros da pergunta até a retomada. Em Volta, confirmou 14 quadros de preparação a partir do ponto anotado, antes da frase, e manteve a confirmação da restauração aos 29,00 s. Passaram 55 testes selecionados de backend e MCP. O ensaio reaproveitou três arquivos existentes, sem render ou chamadas pagas. Veja [[Estúdio de Vídeo]].
+
+## 08/12/2026 · Decupagem e continuidade pelo MCP
+
+O MCP ganhou leitura e escrita da cobertura da ficha sobre uma revisão. A direção guarda a ordem de planos, o recorte da fonte, a função, as notas de continuidade e a janela de leitura. A consulta informa funções sem fonte disponível e emendas sem nota. Na timeline de motion, projeta os recortes e as janelas de leitura, respeita a ocorrência escolhida e sinaliza fonte cujo checksum mudou.
+
+O ensaio local no Windows usou quatro itens existentes do Aurora. Com grãos e xícara, a consulta indicou ausência do plano de ação. Ao acrescentar o filtro, recuperou as três funções previstas. No rascunho a 30 fps, o gesto ficou nos quadros 45–135 e a janela de leitura nos quadros 60–98, com limite final exclusivo. Passaram 53 testes selecionados de backend e MCP. O ensaio registrou a decupagem e criou um rascunho isolado com material existente. Não houve render nem chamadas a APIs pagas. Veja [[Estúdio de Vídeo]].
+
+## 08/12/2026 · Busca por ação observada na cena
+
+A ficha separa a ação exigida da observação em uma janela de material. A busca pelo MCP usa assunto, ação, estado inicial e resultado. Ela prioriza correspondências nos campos anotados e informa quando só há contexto, análise pendente ou um candidato com acesso indisponível. O diretor consulta a evidência e decide. O checksum e o relógio continuam associados à janela. O caminho de texto livre e função editorial conserva o contrato anterior.
+
+Em perfil isolado no Windows, o MCP recebeu quatro vídeos existentes do Aurora. Antes da anotação do filtro, a busca indicou lacuna. Depois, o intervalo de 0 a 4,5 s de água clara sobre o pó veio em primeiro e o plano de café já extraído ficou como contexto. A ficha reabriu com a correspondência registrada. Passaram 52 testes do backend e do MCP, incluindo preservação da busca anterior e invalidação de observações na troca do recorte ou checksum. O ensaio usou apenas arquivos existentes e consumiu US$ 0 de API. A correspondência é lexical sobre anotações, com inspeção do vídeo a cargo do diretor. Veja [[Estúdio de Vídeo]].
+
+## 08/12/2026 · Composição visual por camadas e A/B de Pix para acesso
+
+A direção pelo MCP ganhou revisões de composição com câmera, profundidade, luz, máscaras, títulos e objetos. O worker compila as camadas e curvas que alcançam a janela solicitada. A montagem ganhou snapshots de alternativas que incluem fontes autorizadas e seus checksums. O teste aplicou uma alternativa, restaurou a base e recusou promover um arquivo que mudou depois da prévia.
+
+O ensaio isolado usou 8 s do Hotspot com o mesmo áudio nos dois lados. As cinco edições de teste conservaram o arquivo em cache da janela que permaneceu intacta. Para janelas de 2 s no Windows, cinco medições por condição deram p50/p95 de 12,66/17,17 s na renderização fria, 10,73/12,59 s depois de editar um controle e 1,43/1,65 s em cache. São tempos pelo MCP, com polling e execução. O ensaio usou apenas o acervo e não consumiu API paga. Veja [[Estúdio de Vídeo]].
+
+A abertura do projeto no Chrome revelou uma incompatibilidade entre o histórico de execuções e os registros de composição. O histórico foi ajustado e o player real reproduziu os dois lados da comparação refinada, preservando o quadro 2 e o instante de 0,083 s. Passaram 47 testes selecionados em Python e a checagem TypeScript.
+
+## 07/12/2026 · Prova visual, escuta e primeira exibição no MCP
+
+A direção ganhou uma leitura de roteiro, materiais, marcador de prova, título, resposta e som sobre a mesma revisão. O agente pode pedir à Clicko o intervalo real de leitura depois do recorte, consultar as fichas da Sol ou escolher um material pela função que está faltando. O início e o retorno de um motivo podem ser relacionados por ficha. As escolhas vêm do diretor.
+
+A comparação A/B passou a aceitar escolhas sonoras por lado, incluindo voz isolada entre as camadas dirigidas, retirada de ambiente e troca de tomada com ganho comparável. O relatório permite ligar a primeira exibição a uma ficha e ao corte observado. Registra se a descoberta ocorreu antes da resposta quando os dois tempos existem. A auditoria do editor fica visível no histórico.
+
+No Windows, a integração abriu os dois cortes de Startups, Volta e Hotspot do acervo. Usou as janelas das fichas para conferir a vinculação e detectou perda do tempo planejado após recortes de teste. Os arquivos de origem foram usados em projetos isolados, com zero chamadas pagas e zero vídeos gerados. A homologação avaliou o contrato de direção e a leitura das janelas. A reação de espectadores permanece sem medição. Veja [[Estúdio de Vídeo]].
+
+## 07/12/2026 · Montagem profissional e revisão A/B
+
+Registramos o [plano em Markdown](../../docs/plans/2026-12-07-clicko-montagem-profissional.md) antes da implementação. A timeline passou a simular e aplicar emendas por revisão, fixar versões de sequências editáveis, guardar tomadas alternativas e mixar o som de cada opção A/B antes da escolha. O MCP conduz as operações, a comparação, a restauração e a exportação editável. O Estúdio permite percorrer a emenda, alternar no mesmo quadro e escutar o diálogo isolado.
+
+O ensaio local usou Hotspot e Startup em duas janelas de 6 s, com 180 quadros cada. Um ripple de quatro quadros moveu a emenda de 60 para 56. O título e o efeito sonoro entraram juntos nos quadros 65 e 61, respectivamente. A voz permaneceu no quadro 15 e as duas faixas isoladas coincidiram por checksum. A API confirmou aplicar a alternativa e restaurar a base. No Chrome, a troca do player manteve o quadro de montagem 202. Vinte trocas com a mídia carregada tiveram p50 de 19,05 ms e p95 de 23,5 ms. O componente foi exercitado com as prévias reais e uma fonte de dados de teste. As ferramentas do MCP também exercitaram os endpoints no teste de integração.
+
+O ensaio de escala montou 90 s com 60 planos, oito camadas simultâneas e três sequências no projeto de teste. Uma troca de tomada e a mudança de posição de duas sequências conservaram a prévia em cache para a abertura, com o mesmo checksum.
+
+No Windows, em um Intel Core i5-12450H, 20 execuções locais por cenário mediram p50 de 7,41 s e p95 de 7,88 s com renderização e p50 de 0,25 s e p95 de 0,33 s em cache. São tempos da requisição ao fim da execução local, com saída 540 × 960 a 30 fps. Os ensaios de áudio rodaram FFmpeg nas cinco cadências previstas. O pacote reabriu pela biblioteca OpenTimelineIO com fontes, marcador e diálogo. A exportação repetida preservou o manifesto e o serviço recusou mídia ausente e licença expirada. Falta testar o relink no DaVinci Resolve. Homologação com US$ 0 de API. Confira [[Estúdio de Vídeo]].
+
+## 07/12/2026 · Motion por camadas no MCP
+
+Novos motions abrem na timeline editável pelo MCP. O agente pode ajustar uma camada, comparar dois trechos da mesma revisão, escolher uma alternativa, restaurar uma versão e consultar materiais e eventos. As prévias são separadas das entregas. As cenas programáticas guardam o relógio absoluto, a origem, os parâmetros e a versão do worker, com reaproveitamento de janelas verificadas.
+
+A ficha de cena passou a relacionar roteiro, elementos e tempo de leitura da prova. Um evento pode mover junto um destaque ou um efeito sonoro, preservando a posição de faixas independentes. A direção de voz guarda tomadas por frase e indica ganhos comparáveis quando há medidas. O relatório distingue fila, processamento, prévias, som e avaliações humanas.
+
+No Windows, passaram 16 testes do MCP e 30 testes selecionados do backend. O MCP também teve as ferramentas verificadas por stdio. A verificação usou contratos reais, compilação de planos e renderizadores simulados, com US$ 0 em API. Os testes novos entraram no conjunto obrigatório do CI. A reprodução real das novas prévias e a qualidade do próximo filme continuam pendentes. Veja [[Estúdio de Vídeo]] e o [plano da entrega](../../docs/plans/2026-12-07-clicko-motion-timeline-mcp.md).
+
 ## 07/12/2026 · Integração da Dev-Sparda e da direção sonora na main
 
 O pacote de integração preserva os oito commits da Dev-Sparda e acrescenta as ferramentas de som do MCP, incluindo busca de música e efeitos, ficha de som, automação, inspeção, faixas separadas e orçamento compartilhado. No checkout Windows, passaram a checagem TypeScript, os 287 testes do npm, seis testes do MCP e 11 testes selecionados do backend. A integração não gerou novas produções nem fez chamadas pagas.
@@ -267,3 +399,11 @@ Instalados localmente no Windows 75 guias de 10 coleções. Conferidos nomes dis
 - **Limpeza local.** Foram removidas 12 imagens dedicadas dos Crafts e do HeyGem. A limpeza reduziu em 22,02 GB o espaço atribuído a imagens pelo Docker antes da instalação do novo worker. O contêiner remanescente dos Crafts foi removido em seguida, com o volume preservado.
 - **Código.** [2908fb86b na main](https://github.com/vexel-bot/res/commit/2908fb86b0d51604a181eea3801ea31b74b912e7)
 - **Próximo passo.** Instalar o novo worker e verificar a montagem e os downloads no ambiente publicado.
+
+09/12/2026 · Direção de arte da Sol. Integrados estudo dos 105 intervalos, ensaio e dez decisões com alternativas ao backend, ao MCP e ao repertório da direção. Documentação em [[Direção de arte a partir da Sol]]. Ambiente local Windows, verificação por leitura de mídia e testes offline.
+
+09/12/2026 · Continuidade de motion. A revisão editorial passou a mostrar cada emenda com prova, roteiro e som dos planos vizinhos. O MCP e o catálogo de direção compartilham 19 guias. Referência técnica em [[Direção de arte a partir da Sol]]. Verificação local Windows com testes de timeline, catálogo e ponte MCP.
+
+09/12/2026 · Após a comparação de Até a mesa com o primeiro Hotspot e a Sol, o guia de direção de motion passou a orientar a comparação de abertura, virada e consequência em repouso. Parecer no cofre audiovisual em [[Hotspot Meu ISP - Até a mesa]]. Verificação por quadros dos arquivos existentes.
+
+09/12/2026 · A Clicko passou a registrar estado herdado, mudança visível, consequência e razão de enquadramento na ficha. A revisão reúne esses dados perto da janela de prova e da anotação da ação. Ver [[Direção de arte a partir da Sol]]. Validação local das consultas de timeline, fichas e MCP.

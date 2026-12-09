@@ -2,6 +2,7 @@
 
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse
@@ -10,6 +11,7 @@ from sqlalchemy.orm import Session
 from starlette.background import BackgroundTask
 
 from ..database import get_db
+from ..domain.studios.timeline_editor import JOB_TYPE, PROVIDER
 from ..models import LibraryAsset, StudioGenerationJob, User, VideoDirectionRevision
 from ..providers.studios import assembly_ffmpeg
 from ..security import get_current_user
@@ -86,6 +88,31 @@ def assembly_interchange(document_id: str, job_id: str, db: Session = Depends(ge
     except (ValueError, FileNotFoundError) as error:
         temporary.cleanup()
         raise HTTPException(409, detail={"code": "assembly_interchange_source_unavailable"}) from error
+    except Exception:
+        temporary.cleanup()
+        raise
+    return FileResponse(target, filename=target.name, media_type="application/zip",
+                        headers={"Cache-Control": "private, no-store"}, background=BackgroundTask(temporary.cleanup))
+
+
+@interchange_router.get("/documents/{document_id}/timeline/exports/{job_id}/interchange", response_model=None)
+def timeline_interchange(document_id: str, job_id: str, editor: Literal["resolve"] | None = None,
+                         db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    from ..services.studios.timeline_interchange import write_bundle
+
+    record = owned_document(db, user.id, document_id)
+    job = db.get(StudioGenerationJob, job_id)
+    if (not job or job.document_id != record.id or job.workspace_id != record.workspace_id
+            or job.job_type != JOB_TYPE or job.provider != PROVIDER or job.status != "succeeded"
+            or job.request_payload.get("timelinePreview") or not (job.result_payload or {}).get("assetId")):
+        raise HTTPException(404, detail={"code": "timeline_interchange_not_found"})
+    temporary = TemporaryDirectory(prefix="clicko-timeline-interchange-")
+    target = Path(temporary.name) / "sequencia-clicko.zip"
+    try:
+        write_bundle(db, job, target, editor=editor)
+    except (ValueError, KeyError, FileNotFoundError) as error:
+        temporary.cleanup()
+        raise HTTPException(409, detail={"code": "timeline_interchange_source_unavailable"}) from error
     except Exception:
         temporary.cleanup()
         raise

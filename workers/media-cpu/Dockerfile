@@ -16,6 +16,7 @@ RUN python3 -m venv /opt/clicko/edit-analysis \
 COPY backend/app ./backend/app
 COPY docs/studios/knowledge/reference-evidence ./docs/studios/knowledge/reference-evidence
 COPY workers/media-cpu/worker.manifest.json ./worker-manifest.json
+COPY workers/media-cpu/blender.manifest.json ./blender-worker-manifest.json
 RUN install -d -o clicko -g clicko /var/lib/clicko /tmp/clicko-media
 
 ENV PATH="/opt/clicko/venv/bin:${PATH}" \

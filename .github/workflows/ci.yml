@@ -40,8 +40,9 @@ jobs:
             backend/requirements.txt
             backend/requirements-audio-audit.txt
             backend/requirements-dev.txt
+            backend/requirements-surface-tracking.txt
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg
-      - run: pip install -r backend/requirements-dev.txt -r mcp-server/requirements.txt
+      - run: pip install -r backend/requirements-dev.txt -r backend/requirements-surface-tracking.txt -r mcp-server/requirements.txt
       - name: testes do servidor MCP
         run: python -m pytest -o addopts= --tb=short mcp-server
       - name: pytest das suítes verificadas
@@ -54,6 +55,13 @@ jobs:
           backend/tests/test_edit_analysis.py backend/tests/test_assembly_finishing.py
           backend/tests/test_music_ducking.py backend/tests/test_brand_card.py
           backend/tests/test_clicko_studio_bridge.py backend/tests/test_internal_finance.py
+          backend/tests/test_mcp_motion_timeline.py backend/tests/test_scene_program_windows.py
+          backend/tests/test_layered_scenes.py backend/tests/test_timeline_compositions_real.py
+          backend/tests/test_surface_tracking.py
+          backend/tests/test_scene_exchange.py
+          backend/tests/test_timeline_transitions.py
+          backend/tests/test_timeline_scene_sound.py backend/tests/test_timeline_editorial.py
+          backend/tests/test_professional_edits.py backend/tests/test_sequence_audio_clock.py
 
   # Informative until the known failures of the full suite are fixed
   # (for example test_ad_materials_and_masks.py calls a removed route).

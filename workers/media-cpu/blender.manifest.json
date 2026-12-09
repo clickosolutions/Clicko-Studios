@@ -1,0 +1,30 @@
+{
+  "schemaVersion": "studio.worker-runtime-manifest.v1",
+  "runtimeName": "clicko-blender-queue",
+  "runtimeVersion": "1.0.0",
+  "capability": "media_cpu",
+  "queues": ["studio.media.blender"],
+  "resourceClasses": ["cpu.media"],
+  "jobTypes": ["scene_blender_render"],
+  "providers": ["local.blender-scene-v1"],
+  "requiredEnvironment": [
+    "DATABASE_URL", "REDIS_URL", "OBJECT_STORAGE_BACKEND",
+    "STUDIO_ISOLATED_QUEUES_ENABLED", "STUDIO_WORKER_MANIFEST_PATH", "STUDIO_WORKER_CAPABILITY",
+    "STUDIO_BLENDER_SPOOL", "STUDIO_BLENDER_RUNTIME_DIGEST", "FFMPEG_PATH", "FFPROBE_PATH"
+  ],
+  "requiredPaths": ["/usr/bin/ffmpeg", "/usr/bin/ffprobe"],
+  "tools": [
+    {"id": "python", "command": ["python", "--version"], "versionPattern": "Python 3\\.11\\.2"},
+    {"id": "celery", "command": ["celery", "--version"], "versionPattern": "5\\.6\\.2"},
+    {"id": "ffmpeg", "command": ["ffmpeg", "-version"], "versionPattern": "ffmpeg version 5\\.1\\.9"}
+  ],
+  "isolation": {
+    "runAsNonRoot": true,
+    "readOnlyRootFilesystem": true,
+    "allowPrivilegeEscalation": false,
+    "networkEgressPolicy": "private-dependencies-only",
+    "maxConcurrentJobs": 1,
+    "ephemeralTempPath": "/tmp/clicko-media",
+    "minimumTempBytes": 4294967296
+  }
+}

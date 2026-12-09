@@ -4,6 +4,8 @@ Atualizado em 05/12/2026. Cada item precisa de uma evidência de conclusão. Qua
 
 | Entrega | Estado | Evidência ou critério de aceite |
 |---|---|---|
+| Ancoragem de motion a superfície filmada | Preparo por chroma integrado ao MCP | Cantos e matte saem do mesmo vídeo e preservam a versão de origem. O fluxo manual continua disponível para tomadas sem marcador. Veja [[Estúdio de Vídeo#Ancoragem a uma superfície filmada]] |
+| Composição de motion no corte e acabamento de imagem | Implementada e validada localmente | Referência de composição versionada, grupos e máscaras, acabamento na resolução de saída e A/B de seis segundos no MCP com acervo. A avaliação estética em filme segue aberta. Veja [[Estúdio de Vídeo#Composição visual editável]] |
 | Guias de motion | Catálogo validado localmente | 75 guias instalados. A API disponibiliza 71 guias das revisões verificadas, 10 fichas do inventário e cinco cartões internos. Pendente seleção pelo Claude real. Veja [[Estúdio de Vídeo]] |
 | Histórico e integração Claude | Verificados com API simulada | Guarda revisões e guias consultados. Falta configurar credencial de avaliação e comparar decisões do Claude real |
 | Decisões editoriais da Sol | Oito fichas no cofre e no catálogo | Consulta e histórico verificados com resposta simulada. O Codex aplicou as fichas a dois cortes de Startups e ao Volta. A avaliação cega e a avaliação do Claude real permanecem abertas |
@@ -11,7 +13,11 @@ Atualizado em 05/12/2026. Cada item precisa de uma evidência de conclusão. Qua
 | Fichas de cena, busca e posições no corte | Validadas localmente com o acervo | Fichas ligadas a trechos de roteiro com versão e a intervalos nos MP4 originais. No plano salvo, o Estúdio recalcula posições com recorte, reordenação e sobreposição. Em cortes consolidados, usa o tempo direto do arquivo |
 | Comparação de materiais por ficha | Validada localmente com o acervo | Dois cortes de Startups comparados na mesma ficha e duas janelas do mesmo arquivo em Volta. A troca do trecho escolhido preservou alternativas e a revisão anterior |
 | Decupagem com vários planos por ficha | Validada localmente com o acervo | A direção decide e consulta pelo backend. Seis planos reabriram em Startups e Volta. O rascunho de Startups mostrou a posição de cada plano, a sobreposição e a janela de leitura |
+| Continuidade e cobertura de planos pelo MCP | Validada localmente com Aurora | A ordem dos planos e o que deve atravessar cada emenda ficam na ficha. Falta de ação apareceu no plano incompleto. O rascunho de motion mostrou a posição do filtro e da janela de leitura. A continuidade visual é julgada pelo diretor |
+| Revisão de viradas pelo MCP | Validada localmente com Startups e Volta | A ficha guarda pergunta e retomada. A consulta sinalizou o intervalo sem prova mapeada em Startups de 30 s, confirmou o intervalo completo em Startups de 42 s e reconheceu a preparação anterior à pausa de Volta. A leitura está a cargo do diretor |
+| Próximo salto audiovisual | Implementação das seis frentes concluída e validada localmente | Arte com duas propostas, fonte editável versionada, decupagem e prova, revisão da virada, medição de pausa sonora e parecer. Ensaios com Aurora, Hotspot, Startups e Volta. Avaliação com público e consistência em novos filmes seguem como validações editoriais |
 | Qualidade da busca por função editorial | Medida em amostra local | A busca passou de 5/8 para 8/8 consultas relevantes com evidência entre os cinco primeiros resultados. Uma de duas consultas sem material retornou um falso positivo |
+| Busca pela ação que a cena precisa provar | Validada localmente pelo MCP | Quatro planos do Aurora. A busca registrou lacuna e depois encontrou água sobre o pó na janela 0–4,5 s. Café na xícara apareceu como contexto. A correspondência usa observações anotadas. Veja [[Estúdio de Vídeo]] |
 | Compreensão na primeira exibição | Coleta encerrada e decisões de edição registradas | Duas sessões analisadas. Prioridades são mostrar a proposta restaurada em Volta e retomar o gráfico com as duas mudanças na releitura de Startups. A compreensão comparativa ficou inconclusiva |
 | Observações da revisão por versão | Validadas localmente com o acervo | Os dois cortes de Startups e o Volta reabriram com parecer e textos nos tempos anotados. A troca de material no mesmo intervalo disparou o aviso e conservou os dois registros no histórico. Veja [[Estúdio de Vídeo]] |
 | Momentos da cena e tempo entre evidências | Validados localmente com o acervo | 12 momentos salvos na Sol, nos dois cortes de Startups e no Volta. Cada marca reabriu no histórico da versão e levou ao seu instante no MP4 |
@@ -20,6 +26,11 @@ Atualizado em 05/12/2026. Cada item precisa de uma evidência de conclusão. Qua
 | Voz, emendas e direção sonora | Validados localmente | Marcação em milissegundos, janela ajustável, áudio alinhado ao exportado e escolha de mixagem com justificativa. Falta avaliação por escuta humana |
 | Direção sonora cinematográfica | Fluxo local verificado, homologação externa em aberto | 24 fichas, oito remasterizações, busca de trilhas profissionais, registro de licença por projeto e cotação de efeitos e música. Faltam a validação com contas externas, a revisão dos trechos do repertório e a avaliação de escuta humana |
 | Direção sonora em vídeos inéditos | Oito exportações verificadas pelo MCP | Quatro projetos sobre startups com comparações de voz, trilha, efeito e ambiente. As decisões editoriais aguardam avaliação de escuta |
+| Edição de motion por camadas no MCP | Implementada e verificada localmente com simuladores | Timeline, prévias A/B por trecho, continuidade programática, eventos de som e relatório por projeto. 16 testes do MCP e 30 testes selecionados do backend passaram. A homologação de reprodução e o julgamento da próxima produção ficam abertos. Veja [[Estúdio de Vídeo]] |
+| Montagem profissional e revisão A/B | Implementadas e verificadas localmente com o acervo | Emendas, sequências por revisões fixadas, mixagem a 48 kHz, comparação no MCP e player do Estúdio. Pacote OTIO verificado com OpenTimelineIO. Importação no DaVinci Resolve e julgamento da próxima produção pendentes. Veja [[Estúdio de Vídeo]] |
+| Transições editáveis na timeline | Dissolve, passagem pelo preto e revelação por borda no MCP | Folgas de origem, simulação, render A/B, promoção e remoção por revisão. A máscara direcional tem posição e suavização ajustáveis. Avaliação da virada pelo espectador e edição comparativa do som em aberto. Veja [[Auditoria de emendas na Clicko]] |
+| Prova visual e direção editorial pelo MCP | Implementadas e verificadas com cortes existentes | Fichas com hipótese, abertura e retorno, janela de leitura e ordem do texto, da prova e da resposta. Escuta A/B e relato por revisão. Falta medir a descoberta do público no primeiro contato. Veja [[Estúdio de Vídeo]] |
+| Composição visual por camadas pelo MCP | Implementada com homologação local do Hotspot | Câmera, luz, máscara, texto e objetos versionados. A/B de Pix para acesso, reaproveitamento de janela e aplicação reversível de materiais. Avaliação com público em aberto. Veja [[Estúdio de Vídeo]] |
 | Análise de materiais para decupagem | Implementada com ensaio controlado | Detecção de cortes, palavras com tempo de origem, sugestões de pausas, prévia sonora, revisão e consulta pelo Claude. Falta ampliar a amostra editorial e validar a decisão com o Claude real |
 | Acabamento e exportação editável | Implementados com ensaio local | Legendas de marca, normalização por destino, fusão, passagem pelo preto, checagem e exportação de originais com OTIO/XML. Falta validar a importação nos aplicativos e o acabamento de um filme dirigido pelo Claude real |
 | Motion programático | Validado localmente | Cenas 2D e 3D no contêiner e montagem A/B de Lua com 15 s e áudio idêntico. Falta habilitar o ambiente publicado e avaliar a revisão autônoma |
@@ -40,3 +51,24 @@ Atualizado em 05/12/2026. Cada item precisa de uma evidência de conclusão. Qua
 | Completar o mapa técnico | Em evolução | Começar pelo vídeo. Acrescentar os pontos de entrada e testes relevantes das demais áreas conforme forem trabalhadas |
 
 Veja [[Plano de evolução audiovisual da Clicko]] para o acompanhamento por tarefa. A revisão de qualidade audiovisual segue no cofre **Clicko - Segundo Cérebro**.
+
+## Próximas provas do editor
+
+A direção por cena e o intercâmbio seguem o [plano de direção e intercâmbio](<../../docs/plans/2026-12-08-clicko-direcao-e-intercambio.md>). O Blender passou na fila dedicada com PostgreSQL, Redis e S3 em laboratório. O pacote para Resolve inclui uma cópia ProRes 4444 nas tomadas WebM transparentes com o original preservado. A ativação no ambiente publicado e os testes de ida e volta nos aplicativos desktop seguem em aberto. O Cavalry 2.8.1 está instalado e depende do primeiro acesso com Canva. O Resolve depende da instalação.
+
+| Área | O que ampliar | Como verificar no acervo |
+| --- | --- | --- |
+| Montagem | Fechar folgas, vínculos de áudio e emendas ao combinar recorte, ripple, roll e slip. Habilitar o retiming de composições nativas depois de estabilizar o relógio de origem | Alterar um corte e conferir o começo e o fim dos clipes, a janela afetada e as pistas vinculadas. Abrir a prévia dentro do trecho alterado |
+| Transições | Aplicar máscaras e movimentos dos clipes antes da composição da emenda. Acrescentar transparência e sobreposição sem achatar o resultado | Testar uma passagem por objeto com clipes transformados, conferir a oclusão no ponto de troca e reproduzir a janela de detalhe e o master |
+| Motion e oclusão | Aproveitar os rastreadores existentes para um plano sem chroma. Permitir corrigir um ponto e refazer só o segmento que se perdeu | Acompanhar um objeto com inclinação e oclusão parcial, medir o desvio nos cantos e inspecionar o contorno da mão |
+| Imagem e títulos | Rever cor e nitidez com fontes de espaços de cor diferentes e texto fino em sobreposição | Comparar planos e contraste no rascunho, no detalhe e no master, com amostras em telas pequenas |
+| Áudio | Levar J/L, ambiência e eventos de som pelo mesmo relógio de edição e revisão, inclusive ao mexer na duração | Medir a posição do gesto e do ataque sonoro. Ouvir a emenda com nível equivalente, verificar picos e conferir o áudio exportado |
+| Exportação | Conferir o que permanece editável em OTIO e o que usa referência composta quando o destino não representa um efeito | Reabrir uma montagem com máscaras, transição e som em outro editor, religar as fontes e comparar ao master |
+
+A preparação da montagem local via MCP foi concluída com uma verificação apenas de consulta sobre o acervo existente. O próximo estágio é o planejamento da produção. A rota escolhida nesse planejamento determina se será necessário homologar também um aplicativo desktop ou o ambiente publicado.
+
+09/12/2026 · Orientação visual disponível na consulta da timeline e no contexto da direção. A avaliação entre diretores continua aberta. [[Direção de arte a partir da Sol]]
+
+09/12/2026 · Estudo artístico integral da Sol disponível no backend e MCP. A avaliação perceptiva em produção futura constitui outra etapa. Ver [[Direção de arte a partir da Sol]].
+
+09/12/2026 · Revisão de emendas e repertório de motion integrados à consulta do MCP e da API. A avaliação estética perceptiva de um próximo corte permanece em aberto.

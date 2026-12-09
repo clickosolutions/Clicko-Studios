@@ -1,15 +1,19 @@
 """Contracts for reviewing and producing clips before the final assembly."""
 
+from fractions import Fraction
 from typing import Literal
 
 from pydantic import Field, model_validator
 
-from .contracts import StudioContract
+from .contracts import AudioRole, FrameRateV1, SourceTimeRangeV1, StudioContract
 from .video_assembly import VideoAssembly
 from ...providers.studios.direction_scene import SceneProgram
 from ...providers.studios.direction_templates import BrandCard
 
 FPS = 30
+SEQUENCE_AUDIO_RATES = frozenset({
+    Fraction(24), Fraction(25), Fraction(30), Fraction(24000, 1001), Fraction(30000, 1001),
+})
 
 
 class SceneCue(StudioContract):
@@ -33,9 +37,6 @@ class SceneCue(StudioContract):
         return self
 
 
-AudioRole = Literal["voice", "music", "effects", "ambience"]
-
-
 class AudioGainPoint(StudioContract):
     frame: int = Field(ge=0, lt=18_000)
     gain_db: float = Field(ge=-60, le=12)
@@ -55,9 +56,11 @@ class AudioLayer(StudioContract):
     asset_id: str = Field(min_length=1, max_length=128)
     role: AudioRole
     offset_frames: int = Field(default=0, ge=0, lt=18_000)
-    gain_db: float = Field(default=0, ge=-60, le=12)
+    gain_db: float = Field(default=0, ge=-96, le=24)
     source_start_frame: int = Field(default=0, ge=0, lt=18_000)
     source_duration_frames: int | None = Field(default=None, ge=1, le=18_000)
+    source_range: SourceTimeRangeV1 | None = Field(default=None, exclude_if=lambda value: value is None)
+    playback_rate: float = Field(default=1, ge=0.5, le=2, exclude_if=lambda value: value == 1)
     duration_frames: int | None = Field(default=None, ge=1, le=18_000)
     fade_in_frames: int = Field(default=0, ge=0, le=1800)
     fade_out_frames: int = Field(default=0, ge=0, le=1800)
@@ -70,6 +73,8 @@ class AudioLayer(StudioContract):
 
     @model_validator(mode="after")
     def validate_edit(self):
+        if self.source_range and (self.source_start_frame or self.source_duration_frames):
+            raise ValueError("direction_audio_source_clock_conflict")
         frames = [point.frame for point in self.gain_points]
         if frames != sorted(set(frames)):
             raise ValueError("Os pontos de volume devem ter quadros únicos em ordem crescente.")
@@ -78,11 +83,11 @@ class AudioLayer(StudioContract):
         if self.duration_frames and (self.fade_in_frames + self.fade_out_frames > self.duration_frames
                                      or frames and frames[-1] >= self.duration_frames):
             raise ValueError("Os fades e a automação devem caber na duração da faixa.")
-        if self.loop_crossfade_frames and (
-            not self.source_duration_frames or not self.duration_frames
-            or self.source_duration_frames <= 2 * self.loop_crossfade_frames
-        ):
-            raise ValueError("Informe o trecho de origem e a duração da repetição. A emenda deve caber no trecho.")
+        if self.loop_crossfade_frames:
+            if not (self.source_range or self.source_duration_frames) or not self.duration_frames:
+                raise ValueError("Informe o trecho de origem e a duração da repetição. A emenda deve caber no trecho.")
+            if self.playback_rate != 1:
+                raise ValueError("direction_audio_loop_rate_unsupported")
         return self
 
 
@@ -125,12 +130,37 @@ class GenerateSoundEffect(StudioContract):
         return self
 
 
+class TimelineMix(StudioContract):
+    duration_frames: int = Field(ge=1, le=18_000)
+    timeline_fingerprint: str = Field(pattern=r"^[a-f0-9]{64}$")
+    frame_rate: FrameRateV1 = Field(
+        default_factory=FrameRateV1,
+        exclude_if=lambda value: value.numerator == FPS and value.denominator == 1,
+    )
+    audio_track_fingerprint: str | None = Field(
+        default=None, pattern=r"^[a-f0-9]{64}$", exclude_if=lambda value: value is None,
+    )
+
+    @property
+    def rate(self) -> Fraction:
+        return Fraction(self.frame_rate.numerator, self.frame_rate.denominator)
+
+    @model_validator(mode="after")
+    def validate_clock(self):
+        if self.rate not in SEQUENCE_AUDIO_RATES:
+            raise ValueError("direction_sound_timeline_rate_unsupported")
+        if self.duration_frames > 600 * self.rate:
+            raise ValueError("direction_sound_timeline_duration_exceeded")
+        return self
+
+
 class DirectionRequest(StudioContract):
     expected_revision: int = Field(ge=1)
     operation: Literal["timing", "preview", "mix", "remaster", "extract_audio", "claude", "scene", "template", "decision", "analyze", "correct_word"]
     assembly: VideoAssembly | None = None
+    timeline_mix: TimelineMix | None = None
     cues: list[SceneCue] = Field(default_factory=list, max_length=300)
-    layers: list[AudioLayer] = Field(default_factory=list, max_length=16)
+    layers: list[AudioLayer] = Field(default_factory=list, max_length=128)
     music_ducking: MusicDucking | None = None
     export_stems: bool = False
     stem_format: Literal["wav", "flac"] = "wav"
@@ -153,7 +183,10 @@ class DirectionRequest(StudioContract):
 
     @model_validator(mode="after")
     def check_operation(self):
-        if self.operation not in {"claude", "scene", "template", "analyze", "correct_word", "extract_audio"} and not self.assembly:
+        if self.timeline_mix and (self.operation != "mix" or self.assembly):
+            raise ValueError("A mixagem da timeline usa somente o tempo da sua revisão.")
+        if (self.operation not in {"claude", "scene", "template", "analyze", "correct_word", "extract_audio"}
+                and not (self.assembly or self.timeline_mix)):
             raise ValueError("Inclua um plano de montagem.")
         if (self.operation == "extract_audio") != (self.audio_excerpt is not None):
             raise ValueError("Selecione o material somente para extrair ou ouvir um trecho de áudio.")
@@ -172,14 +205,25 @@ class DirectionRequest(StudioContract):
             raise ValueError("A emenda precisa ficar entre dois clipes.")
         if self.operation == "mix" and not self.layers:
             raise ValueError("Inclua pelo menos uma faixa de som.")
-        if self.operation == "mix" and any(layer.offset_frames >= self.assembly.duration_frames
+        if not self.timeline_mix and len(self.layers) > 16:
+            raise ValueError("direction_audio_layer_limit")
+        mix_clock = self.timeline_mix or self.assembly
+        if self.operation == "mix" and any(layer.offset_frames >= mix_clock.duration_frames
                                            for layer in self.layers):
             raise ValueError("O início da faixa precisa estar dentro da montagem.")
+        if self.assembly and any(layer.loop_crossfade_frames
+                                 and layer.source_duration_frames is not None
+                                 and layer.source_duration_frames <= 2 * layer.loop_crossfade_frames
+                                 for layer in self.layers):
+            raise ValueError("Informe o trecho de origem e a duração da repetição. A emenda deve caber no trecho.")
         if self.export_stems and self.operation != "mix":
             raise ValueError("As faixas separadas são exportadas junto à mixagem.")
-        if self.mix_window and (self.operation != "mix" or self.export_stems
-                                or self.mix_window.end_frame > self.assembly.duration_frames):
-            raise ValueError("A prévia precisa estar dentro da montagem e usa apenas a faixa master.")
+        if self.mix_window:
+            if (self.operation != "mix" or (self.export_stems and not self.timeline_mix)
+                    or self.mix_window.end_frame > mix_clock.duration_frames):
+                raise ValueError("A prévia precisa estar dentro da montagem e pode usar faixas separadas na timeline.")
+            if self.timeline_mix and self.mix_window.end_frame - self.mix_window.start_frame > 30 * self.timeline_mix.rate:
+                raise ValueError("A prévia de som precisa ter até 30 segundos.")
         if self.music_ducking and (
             self.operation != "mix"
             or not ({"voice"} | self.music_ducking.roles) <= {layer.role for layer in self.layers}

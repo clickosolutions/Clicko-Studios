@@ -1,0 +1,3 @@
+**
+!workers/blender/render_queue.py
+!backend/app/providers/studios/blender_render_entry.py

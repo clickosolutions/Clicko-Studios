@@ -3,10 +3,12 @@ from __future__ import annotations
 import hashlib
 from datetime import datetime
 from typing import Any, Literal
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 SHA256_PATTERN = r"^[0-9a-fA-F]{64}$"
+AudioRole = Literal["voice", "music", "effects", "ambience"]
 
 
 def to_camel(value: str) -> str:
@@ -881,6 +883,8 @@ class ApplyEditDecisionSetRequest(StudioContract):
 class TimelineFrameRangeV1(StudioContract):
     start_frame: int = Field(default=0, ge=0, le=2_073_600_000)
     duration_frames: int = Field(ge=1, le=2_073_600_000)
+    event_id: str | None = Field(default=None, min_length=1, max_length=120, exclude_if=lambda value: value is None)
+    event_offset_frames: int = Field(default=0, ge=-108_000, le=108_000, exclude_if=lambda value: value == 0)
 
 
 class SourceTimeRangeV1(StudioContract):
@@ -891,6 +895,7 @@ class SourceTimeRangeV1(StudioContract):
 class MediaClipV1(StudioContract):
     id: str = Field(min_length=1, max_length=120)
     asset_id: str = Field(min_length=1, max_length=120)
+    composition_revision_id: UUID | None = Field(default=None, exclude_if=lambda value: value is None)
     timeline: TimelineFrameRangeV1
     source: SourceTimeRangeV1 | None = None
     enabled: bool = True
@@ -900,6 +905,24 @@ class MediaClipV1(StudioContract):
     transform: dict[str, Any] = Field(default_factory=dict)
     effects: list[dict[str, Any]] = Field(default_factory=list, max_length=100)
     keyframes: list[dict[str, Any]] = Field(default_factory=list, max_length=10_000)
+
+
+    @model_validator(mode="before")
+    @classmethod
+    def identify_composition(cls, value: Any):
+        if not isinstance(value, dict):
+            return value
+        revision = value.get("compositionRevisionId", value.get("composition_revision_id"))
+        identifier = value.get("assetId", value.get("asset_id"))
+        if revision:
+            virtual_id = f"composition:{UUID(str(revision))}"
+            if identifier and identifier != virtual_id:
+                raise ValueError("timeline_composition_source_conflict")
+            if not identifier:
+                return {**value, "assetId": virtual_id}
+        elif identifier and isinstance(identifier, str) and identifier.startswith("composition:"):
+            raise ValueError("timeline_composition_revision_required")
+        return value
 
 
 class VideoTrackV1(StudioContract):
@@ -973,6 +996,17 @@ class MarkerV1(StudioContract):
     frame: int = Field(ge=0, le=2_073_600_000)
     label: str = Field(min_length=1, max_length=500)
     marker_type: str = Field(default="note", min_length=1, max_length=80)
+    item_id: str | None = Field(default=None, min_length=1, max_length=120, exclude_if=lambda value: value is None)
+    item_frame: int | None = Field(default=None, ge=0, le=2_073_600_000, exclude_if=lambda value: value is None)
+    anchor_issue: Literal["anchor_missing", "anchor_trimmed", "anchor_source_changed", "anchor_unaligned"] | None = Field(
+        default=None, exclude_if=lambda value: value is None,
+    )
+
+    @model_validator(mode="after")
+    def validate_item_anchor(self) -> MarkerV1:
+        if (self.item_id is None) != (self.item_frame is None):
+            raise ValueError("timeline_marker_requires_item_and_frame")
+        return self
 
 
 class MarkerTrackV1(StudioContract):
@@ -985,11 +1019,57 @@ class MarkerTrackV1(StudioContract):
 TypedMediaTrackV1 = VideoTrackV1 | AudioTrackV1 | CaptionTrackV1 | OverlayTrackV1 | MaskTrackV1 | MarkerTrackV1
 
 
+class TimelineRevealMaskV1(StudioContract):
+    direction: Literal["left_to_right", "right_to_left", "top_to_bottom", "bottom_to_top", "radial"]
+    center: tuple[float, float] | None = Field(default=None, exclude_if=lambda value: value is None)
+    center_end: tuple[float, float] | None = Field(default=None, exclude_if=lambda value: value is None)
+    edge_at_cut: float = Field(default=0.5, ge=0.01, le=0.99, allow_inf_nan=False)
+    feather: float = Field(default=0, ge=0, le=0.2, allow_inf_nan=False)
+
+    @model_validator(mode="after")
+    def radial_target(self):
+        if self.direction == "radial":
+            if self.center is None or any(not 0 <= coordinate <= 1 for point in (self.center, self.center_end)
+                                          if point is not None for coordinate in point):
+                raise ValueError("timeline_reveal_requires_radial_anchor")
+        elif self.center is not None or self.center_end is not None:
+            raise ValueError("timeline_reveal_radial_anchor_unsupported")
+        return self
+
+
+class TimelineTransitionV1(StudioContract):
+    id: str = Field(min_length=1, max_length=120)
+    track_id: str = Field(min_length=1, max_length=120)
+    left_item_id: str = Field(min_length=1, max_length=120)
+    right_item_id: str = Field(min_length=1, max_length=120)
+    kind: Literal["dissolve", "dip_to_black", "reveal"]
+    before_frames: int = Field(ge=0, le=90)
+    after_frames: int = Field(ge=0, le=90)
+    easing: Literal["linear", "ease-in-out"] = "linear"
+    mask: TimelineRevealMaskV1 | None = Field(default=None, exclude_if=lambda value: value is None)
+
+    @model_validator(mode="after")
+    def valid_duration(self):
+        if self.before_frames + self.after_frames < 2:
+            raise ValueError("timeline_transition_too_short")
+        if self.kind == "dip_to_black" and min(self.before_frames, self.after_frames) < 1:
+            raise ValueError("timeline_transition_dip_requires_both_sides")
+        if self.kind == "reveal":
+            if self.mask is None:
+                raise ValueError("timeline_reveal_requires_mask")
+            if self.before_frames < 1 or self.after_frames < 2:
+                raise ValueError("timeline_reveal_requires_frames_around_cut")
+        elif self.mask is not None:
+            raise ValueError("timeline_transition_mask_requires_reveal")
+        return self
+
+
 class MediaTimelineV1(StudioContract):
     schema_version: Literal["studio.media-timeline.v1"] = "studio.media-timeline.v1"
     frame_rate: FrameRateV1 = Field(default_factory=FrameRateV1)
     duration_frames: int = Field(ge=1, le=2_073_600_000)
     tracks: list[TypedMediaTrackV1] = Field(default_factory=list, max_length=100)
+    transitions: list[TimelineTransitionV1] = Field(default_factory=list, max_length=128, exclude_if=lambda value: not value)
 
     @model_validator(mode="after")
     def validate_timeline(self) -> MediaTimelineV1:
@@ -1004,6 +1084,10 @@ class MediaTimelineV1(StudioContract):
             for clip in clips:
                 if clip.timeline.start_frame + clip.timeline.duration_frames > self.duration_frames:
                     raise ValueError("Media clip exceeds timeline duration")
+        if self.transitions:
+            from .timeline_transitions import validate_transitions
+
+            validate_transitions(self)
         return self
 
 
@@ -1654,6 +1738,7 @@ class CreateGenerationJobRequest(StudioContract):
         "scene_generation",
         "craft_render",
         "timeline_render",
+        "scene_blender_render",
         "material_effect",
     ] = "document_snapshot"
     provider: str = Field(default="builtin.snapshot", min_length=1, max_length=240)
@@ -1665,6 +1750,7 @@ class CreateGenerationJobRequest(StudioContract):
         expected = {
             "material_effect": {"local.material-effects-v1", "local.material-generative-v1"},
             "timeline_render": {"ffmpeg.timeline-v1", "moneyprinterturbo"},
+            "scene_blender_render": {"local.blender-scene-v1"},
             "craft_render": {"craft.photocraft", "craft.filmcraft", "craft.effectcraft"},
             "editing_gemini": {"google.gemini-editing"},
             "editing_ai": {

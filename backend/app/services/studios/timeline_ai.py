@@ -131,6 +131,10 @@ def patch_timeline(timeline, updates):
         "gainDb",
         "fadeInFrames",
         "fadeOutFrames",
+        "enabled",
+        "playbackRate",
+        "compositionRevisionId",
+        "style",
     }
     for update in updates:
         if set(update) != {"trackId", "itemId", "changes"}:
@@ -157,8 +161,12 @@ def patch_timeline(timeline, updates):
             raise ValueError("timeline_patch_item_unavailable")
         if not isinstance(changes, dict) or not changes or not set(changes) <= allowed:
             raise ValueError("timeline_patch_changes_invalid")
+        if "compositionRevisionId" in changes:
+            if track["kind"] not in {"video", "overlay"} or not changes["compositionRevisionId"]:
+                raise ValueError("timeline_patch_composition_invalid")
+            item.pop("assetId", None)
         for name, value in changes.items():
-            if name in {"timeline", "source", "transform", "motion"}:
+            if name in {"timeline", "source", "transform", "motion", "style"}:
                 if not isinstance(value, dict):
                     raise ValueError("timeline_patch_object_required")
                 item[name] = {**(item.get(name) or {}), **value}

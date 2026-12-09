@@ -26,10 +26,12 @@ from test_video_frontend_contract import draft
 from test_video_timeline_real import command, setup
 
 
-def project(client, auth):
+def project(client, auth, *, editing_mode=None):
     ws = client.get("/api/v1/studios/v1/bridge/session", headers=auth).json()["workspace"]["id"]
     body = draft(ws)
     body["composition"]["narrative"] = {"assemblyEngine": "moneyprinterturbo"}
+    if editing_mode is not None:
+        body["composition"]["narrative"]["editingMode"] = editing_mode
     response = client.post("/api/v1/studios/v1/documents", headers=auth, json=body)
     assert response.status_code == 201, response.text
     doc = response.json()
@@ -334,6 +336,73 @@ def test_labeled_scene_material_search_keeps_useful_timed_results(monkeypatch, t
                 assert hits == []
 
 
+def test_scene_action_search_uses_current_annotated_intervals(monkeypatch, tmp_path):
+    auth = setup(monkeypatch, tmp_path)
+    clip = tmp_path / "Café e filtro.mp4"
+    command(["-f", "lavfi", "-i", "color=c=black:s=96x96:r=30:d=2", "-pix_fmt", "yuv420p", str(clip)])
+    required = {"subject": "água clara", "action": "cai no filtro", "initialState": "pó seco", "result": "pó escurece"}
+    with TestClient(app) as client:
+        doc, root = project(client, auth)
+        asset, doc = upload(client, auth, doc, root, clip, "video/mp4")
+        path = root + "/direction/scene-cards"
+        prefix = root + "/direction"
+
+        def save(card, status=200):
+            nonlocal doc
+            response = client.put(path, headers=auth, json={"expectedRevision": doc["revision"], "card": card})
+            assert response.status_code == status, response.text
+            if status == 200:
+                doc = response.json()
+                return next(item for item in doc["composition"]["narrative"]["sceneCards"]["items"]
+                            if item["id"] == card["id"])
+            return response.json()
+
+        request_id = str(uuid4())
+        request = {"id": request_id, "title": "Provar o preparo", "editorialRole": "acao", "actionRequirement": required}
+        assert save(request)["actionRequirement"] == required
+        assert save({"id": request_id, "title": "Preparo"})["actionRequirement"] == required
+        rejected = save({"id": str(uuid4()), "title": "Sem vínculo", "observedAction": required}, 422)
+        assert rejected["detail"]["code"] == "scene_observed_action_requires_evidence"
+
+        wrong = {"id": str(uuid4()), "title": "Café no filtro e na xícara", "editorialRole": "contexto",
+                 "visualProof": "Água, filtro e xícara", "evidence": {"assetId": asset, "startMs": 1050, "endMs": 1900},
+                 "observedAction": {"subject": "café extraído", "action": "cai na xícara", "initialState": "xícara vazia"}}
+        save(wrong)
+
+        def search():
+            response = client.get(prefix + "/scene-materials", headers=auth, params={"card_id": request_id})
+            assert response.status_code == 200, response.text
+            return response.json()
+
+        result = search()
+        assert result["actionSearch"]["status"] == "missing_evidence"
+        assert result["items"][0]["actionFit"]["status"] == "context_only"
+        assert client.get(prefix + "/scene-materials", headers=auth, params={"card_id": str(uuid4())}).status_code == 404
+        assert "actionSearch" not in client.get(prefix + "/scene-materials", headers=auth, params={"q": "café"}).json()
+
+        right = {"id": str(uuid4()), "title": "Detalhe", "editorialRole": "acao",
+                 "evidence": {"assetId": asset, "startMs": 100, "endMs": 1000}, "observedAction": required}
+        save(right)
+        unchanged = {key: value for key, value in right.items() if key != "observedAction"}
+        assert save(unchanged)["observedAction"] == required
+        result = search()
+        assert result["actionSearch"]["status"] == "candidate_available"
+        first = result["items"][0]
+        assert first["actionFit"]["missingFields"] == [] and first["window"]["startMs"] == 100
+        assert first["title"] == clip.name and first["access"] == "linked"
+
+        update = {**unchanged, "evidence": {**right["evidence"], "startMs": 200}}
+        assert "observedAction" not in save(update)
+        assert search()["actionSearch"]["status"] == "missing_evidence"
+        save(right)
+        with SessionLocal() as db:
+            db.get(LibraryAsset, asset).checksum_sha256 = "1" * 64
+            db.commit()
+        stale = search()
+        assert stale["actionSearch"]["status"] == "missing_evidence"
+        assert all(item["window"] is None for item in stale["items"])
+
+
 def test_shot_reading_window_and_assembly_position():
     checksum = "1" * 64
     raw = {"id": str(uuid4()), "alternativeId": str(uuid4()), "role": "comparacao", "startMs": 2000, "endMs": 4000,
@@ -351,6 +420,68 @@ def test_shot_reading_window_and_assembly_position():
     assert [(item["startFrame"], item["endFrame"]) for item in result["occurrences"]] == [(39, 69)]
     assert scene_positions.positions(reading, "cut", plan, plan.checksums) == {"status": "cut", "startMs": 2500, "endMs": 3500}
     assert scene_positions.positions(reading, "source", plan, {**plan.checksums, "source": "3" * 64}) == {"status": "stale_media"}
+
+
+def test_scene_coverage_reports_gaps_and_tracks_selected_motion_clip(monkeypatch, tmp_path):
+    auth = setup(monkeypatch, tmp_path)
+    clip = tmp_path / "coverage.mp4"
+    command(["-f", "lavfi", "-i", "color=c=black:s=96x96:r=30:d=2", "-pix_fmt", "yuv420p", str(clip)])
+    with TestClient(app) as client:
+        doc, root = project(client, auth, editing_mode="motion")
+        asset, doc = upload(client, auth, doc, root, clip, "video/mp4")
+        checksum = next(item["checksum"] for item in doc["assets"] if item["id"] == asset)
+        evidence = {"assetId": asset, "checksum": checksum, "startMs": 0, "endMs": 1900}
+        card, alternative = str(uuid4()), str(uuid4())
+        url = root + "/direction/scene-cards"
+        saved = client.put(url, headers=auth, json={"expectedRevision": doc["revision"], "card": {
+            "id": card, "title": "Processo", "alternatives": [{"id": alternative, "evidence": evidence}],
+        }})
+        assert saved.status_code == 200, saved.text
+        shots_url = f"{url}/{card}/shots"
+        base = {"alternativeId": alternative, "expectedEvidence": evidence, "expectedClock": "source"}
+        context = {**base, "id": str(uuid4()), "role": "contexto", "startMs": 0, "endMs": 500}
+        action = {**base, "id": str(uuid4()), "role": "acao", "startMs": 500, "endMs": 1500,
+                  "continuityNote": "Retoma o gesto", "timelineItemId": "second",
+                  "readingWindow": {"startMs": 600, "endMs": 1200}}
+        intent = {"mode": "process", "anchor": "Ordem do preparo", "requiredRoles": ["contexto", "acao"]}
+        first_revision = saved.json()["revision"]
+        saved = client.put(shots_url, headers=auth, json={"expectedRevision": first_revision,
+                                                         "shots": [context], "intent": intent})
+        assert saved.status_code == 200, saved.text
+        report = client.get(shots_url, headers=auth).json()
+        assert report["coverage"]["missingRoles"] == ["acao"]
+        assert report["alternatives"][0]["access"] == "linked"
+        assert report["positions"][context["id"]]["range"]["status"] == "no_match"
+        shots = {"expectedRevision": report["revision"], "shots": [context, action]}
+        assert client.put(shots_url, headers=auth, json={**shots, "expectedRevision": first_revision}).status_code == 409
+        saved = client.put(shots_url, headers=auth, json=shots)
+        assert saved.status_code == 200, saved.text
+        timeline = {"schemaVersion": "studio.media-timeline.v1", "durationFrames": 100,
+                    "frameRate": {"numerator": 30, "denominator": 1}, "tracks": [{
+                        "id": "picture", "kind": "video", "clips": [
+                            {"id": "first", "assetId": asset, "timeline": {"startFrame": 0, "durationFrames": 45}},
+                            {"id": "second", "assetId": asset, "timeline": {"startFrame": 60, "durationFrames": 24},
+                             "source": {"startMicroseconds": 500_000, "durationMicroseconds": 800_000}},
+                        ],
+                    }]}
+        saved = client.put(root + "/timeline", headers={**auth, "Idempotency-Key": "scene-coverage-map"},
+                           json={"expectedRevision": saved.json()["revision"], "timeline": timeline})
+        assert saved.status_code == 200, saved.text
+        report = client.get(shots_url, headers=auth).json()
+        assert report["coverage"] == {"intent": intent, "missingRoles": [], "availableRoles": ["acao", "contexto"],
+                                      "unannotatedJoins": [], "unavailableShotIds": []}
+        positions = report["positions"][action["id"]]
+        assert positions["sourceHandles"] == {"beforeMs": 500, "afterMs": 400}
+        assert positions["range"]["occurrences"] == [{"itemId": "second", "startFrame": 60, "endFrame": 84}]
+        assert positions["reading"]["occurrences"] == [{"itemId": "second", "startFrame": 63, "endFrame": 81}]
+
+        with SessionLocal() as db:
+            db.get(LibraryAsset, asset).checksum_sha256 = "2" * 64
+            db.commit()
+        report = client.get(shots_url, headers=auth).json()
+        assert set(report["coverage"]["unavailableShotIds"]) == {context["id"], action["id"]}
+        assert report["coverage"]["missingRoles"] == ["contexto", "acao"]
+        assert report["alternatives"][0]["access"] == "changed"
 
 
 def test_scene_reference_import_requires_exact_file_and_checked_usage(monkeypatch, tmp_path):

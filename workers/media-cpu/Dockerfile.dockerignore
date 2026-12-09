@@ -12,6 +12,7 @@
 !workers/
 !workers/media-cpu/
 !workers/media-cpu/worker.manifest.json
+!workers/media-cpu/blender.manifest.json
 **/__pycache__/
 **/*.pyc
 **/.env*

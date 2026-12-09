@@ -633,7 +633,10 @@ def create_job(
     trusted_appearance_envelope: bool = False,
     commercial_admission: dict | None = None,
     capture_assembly_checksums: bool = False,
+    trusted_scene_blender: bool = False,
 ) -> tuple[StudioGenerationJob, bool]:
+    if request.job_type == "scene_blender_render" and not trusted_scene_blender:
+        raise ValueError("use_scene_blender_endpoint")
     if request.job_type in {"editing_ai", "editing_gemini"} and not trusted_editing_envelope:
         # Pricing, financial identity and provider bindings are server-owned.
         # A generic job payload is not authority to select them, even in app.main.
@@ -1121,6 +1124,7 @@ def execute_job_once(db: Session, job: StudioGenerationJob) -> str:
             "scene_generation",
             "craft_render",
             "timeline_render",
+            "scene_blender_render",
             "material_effect",
         }
     ):
@@ -1192,6 +1196,10 @@ def execute_job_once(db: Session, job: StudioGenerationJob) -> str:
             result = execute_media_waveform(db, job, progress, is_cancelled)
         elif job.job_type == "timeline_render":
             from .timeline_editor import execute
+
+            result = execute(db, job, progress, is_cancelled)
+        elif job.job_type == "scene_blender_render":
+            from .scene_blender import execute
 
             result = execute(db, job, progress, is_cancelled)
         elif job.job_type == "material_effect":
@@ -1317,7 +1325,7 @@ def execute_job_once(db: Session, job: StudioGenerationJob) -> str:
                 )
             )
         )
-        if job.job_type == "timeline_render" and isinstance(error, ValueError):
+        if job.job_type in {"timeline_render", "scene_blender_render"} and isinstance(error, ValueError):
             editing_terminal = True
         transition(
             job,

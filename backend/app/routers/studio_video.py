@@ -1,20 +1,22 @@
 """Video-only canonical timeline boundary, reusing Clicko's session and jobs."""
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Request
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 from PIL import Image, UnidentifiedImageError
-from pydantic import ValidationError
+from pydantic import UUID4, ValidationError
 from sqlalchemy.orm import Session
 
 from ..config import get_settings
 from ..database import get_db
-from ..domain.studios.timeline_editor import TimelineEditRequest, TimelineRenderRequest
+from ..domain.studios.timeline_editor import (
+    TimelineChangeRequest, TimelineObservationRequest, TimelineRenderRequest, TimelineSimulateRequest,
+)
 from ..domain.studios.video_assembly import AssemblyRenderRequest
 from ..models import User
 from ..providers.studios import assembly_ffmpeg
-from ..providers.studios.timeline_ffmpeg import capability, probe
+from ..providers.studios.timeline_ffmpeg import probe
 from ..security import get_current_user
 from ..services.object_storage import get_object_storage
-from ..services.studios import timeline_editor
+from ..services.studios import scene_exchange, timeline_direction, timeline_editor
 from ..services.studios.media_storage import scoped_asset
 from ..services.studios.jobs import enqueue_job_task, job_out
 from .studios import owned_document
@@ -28,8 +30,23 @@ def failure(error):
 
 
 @router.get("/capabilities")
-def capabilities(user: User = Depends(get_current_user)):
-    return capability()
+def capabilities(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    return {**timeline_direction.capabilities(db), "sceneExchange": {"tools": scene_exchange.tool_transports()}}
+
+
+@router.get("/art-studies/{reference}")
+def art_study(reference: str, decision: str | None = None, at_ms: int | None = Query(None, ge=0),
+              user: User = Depends(get_current_user)):
+    from ..services.studios.sol_art import consult
+    return consult(reference, decision, at_ms)
+
+
+@router.get("/motion-guides")
+def motion_guides(query: str = Query(default="", max_length=300),
+                  guide_id: str | None = Query(default=None, max_length=90),
+                  user: User = Depends(get_current_user)):
+    from ..services.studios.motion_guidance import consult
+    return consult(query, guide_id)
 
 
 @router.get("/library")
@@ -108,16 +125,118 @@ def media_probe(
         raise failure(error) from error
 
 
+@router.get("/documents/{document_id}/timeline")
+def get_timeline(document_id: str, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    try:
+        return timeline_direction.inspect(db, owned_document(db, user.id, document_id))
+    except ValueError as error:
+        raise failure(error) from error
+
+
 @router.put("/documents/{document_id}/timeline")
 def save_timeline(
     document_id: str,
-    request: TimelineEditRequest,
+    request: TimelineChangeRequest,
     key: str = Header(alias="Idempotency-Key", min_length=8, max_length=128),
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
     try:
-        return timeline_editor.save(db, owned_document(db, user.id, document_id), request, user, key)
+        return timeline_editor.apply_edit(db, owned_document(db, user.id, document_id), request, user, key)
+    except ValueError as error:
+        db.rollback()
+        raise failure(error) from error
+
+
+@router.get("/documents/{document_id}/timeline/report")
+def timeline_report(
+    document_id: str,
+    limit: int = Query(default=50, ge=1, le=200),
+    revision: int | None = Query(default=None, ge=1),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    return timeline_direction.report(db, owned_document(db, user.id, document_id), limit, revision)
+
+
+@router.get("/documents/{document_id}/timeline/editorial")
+def timeline_editorial(
+    document_id: str, card_id: UUID4 | None = None,
+    render_job_id: str | None = Query(default=None, min_length=1, max_length=120),
+    guide_id: str | None = Query(default=None, min_length=1, max_length=90),
+    db: Session = Depends(get_db), user: User = Depends(get_current_user),
+):
+    try:
+        record = owned_document(db, user.id, document_id)
+        if guide_id:
+            from ..services.studios.video_repertoire import SOL_EDITORIAL_CARDS, SOL_SOURCE, read_card
+
+            cards = {f"sol/{key}": {**card, "source": SOL_SOURCE, "availability": "guide"}
+                     for key, card in SOL_EDITORIAL_CARDS.items()}
+            guide = read_card(cards, guide_id, 0)
+            if guide.get("status") == "missing":
+                raise HTTPException(404, detail={"code": "editorial_guide_not_found"})
+            return guide
+        return timeline_direction.editorial(db, record, card_id, render_job_id)
+    except ValueError as error:
+        if str(error) in {"editorial_scene_not_found", "timeline_review_render_unavailable"}:
+            raise HTTPException(404, detail={"code": str(error)}) from error
+        raise failure(error) from error
+
+
+@router.post("/documents/{document_id}/timeline/simulate")
+def simulate_timeline(
+    document_id: str, request: TimelineSimulateRequest,
+    db: Session = Depends(get_db), user: User = Depends(get_current_user),
+):
+    try:
+        _, result = timeline_editor.simulate(db, owned_document(db, user.id, document_id), request)
+        return result
+    except ValueError as error:
+        raise failure(error) from error
+
+
+@router.get("/documents/{document_id}/timeline/transition-handles")
+def inspect_transition_handles(
+    document_id: str, revision: int = Query(ge=1),
+    track_id: str = Query(min_length=1, max_length=120),
+    left_item_id: str = Query(min_length=1, max_length=120),
+    right_item_id: str = Query(min_length=1, max_length=120),
+    db: Session = Depends(get_db), user: User = Depends(get_current_user),
+):
+    try:
+        return timeline_editor.transition_handles(
+            db, owned_document(db, user.id, document_id), revision, track_id, left_item_id, right_item_id,
+        )
+    except ValueError as error:
+        raise failure(error) from error
+
+
+@router.get("/documents/{document_id}/timeline/comparisons")
+def list_timeline_comparisons(document_id: str, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    return timeline_direction.comparisons(db, owned_document(db, user.id, document_id))
+
+
+@router.get("/documents/{document_id}/timeline/comparisons/{identifier}")
+def get_timeline_comparison(
+    document_id: str, identifier: str, db: Session = Depends(get_db), user: User = Depends(get_current_user),
+):
+    result = timeline_direction.comparisons(db, owned_document(db, user.id, document_id), identifier)
+    if result is None:
+        raise HTTPException(404, detail={"code": "timeline_comparison_not_found"})
+    return result
+
+
+@router.post("/documents/{document_id}/timeline/report")
+def record_timeline_observation(
+    document_id: str,
+    request: TimelineObservationRequest,
+    key: str = Header(alias="Idempotency-Key", min_length=8, max_length=128),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    try:
+        return timeline_direction.record_observation(db, owned_document(db, user.id, document_id), request, key)
     except ValueError as error:
         db.rollback()
         raise failure(error) from error

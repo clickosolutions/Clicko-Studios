@@ -1,0 +1,55 @@
+# Add to deployments that already run the other isolated Studios worker queues.
+services:
+  studios:
+    environment:
+      STUDIO_ISOLATED_QUEUES_ENABLED: "true"
+      STUDIO_BLENDER_SPOOL: /exchange
+      STUDIO_BLENDER_RUNTIME_DIGEST: ${CLICKO_BLENDER_RENDERER_DIGEST:?Configure o digest do renderizador Blender}
+    volumes:
+      - blender-exchange:/exchange:ro
+    depends_on:
+      blender-renderer: { condition: service_healthy }
+
+  blender-renderer:
+    image: ${CLICKO_BLENDER_RENDERER_IMAGE:?Configure a imagem do renderizador Blender}
+    environment:
+      CLICKO_BLENDER_RUNTIME_DIGEST: ${CLICKO_BLENDER_RENDERER_DIGEST}
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 3g
+    cpus: 2
+    pids_limit: 160
+    tmpfs: [/tmp:rw,nosuid,nodev,size=1900m,mode=1777]
+    volumes: [blender-exchange:/exchange]
+    restart: unless-stopped
+
+  blender-worker:
+    image: ${CLICKO_MEDIA_WORKER_IMAGE:?Configure a imagem do worker de mídia}
+    env_file: .env
+    environment:
+      ENVIRONMENT: production
+      DATABASE_URL: postgresql+psycopg://clicko:${POSTGRES_PASSWORD}@postgres:5432/clicko
+      REDIS_URL: redis://redis:6379/0
+      SECRET_KEY: ${STUDIOS_SECRET_KEY}
+      STUDIO_ISOLATED_QUEUES_ENABLED: "true"
+      CELERY_TASK_ALWAYS_EAGER: "false"
+      STUDIO_WORKER_MANIFEST_PATH: /opt/clicko/blender-worker-manifest.json
+      STUDIO_WORKER_IMAGE_DIGEST: ${CLICKO_MEDIA_WORKER_DIGEST:?Configure o digest do worker de mídia}
+      STUDIO_BLENDER_SPOOL: /exchange
+      STUDIO_BLENDER_RUNTIME_DIGEST: ${CLICKO_BLENDER_RENDERER_DIGEST}
+    command: [celery, -A, "app.celery_app:celery_app", worker, --loglevel=INFO, --queues=studio.media.blender, --concurrency=1, --prefetch-multiplier=1]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs: [/tmp/clicko-media:rw,nosuid,nodev,size=4g,mode=1777]
+    volumes: [blender-exchange:/exchange]
+    depends_on:
+      blender-renderer: { condition: service_healthy }
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    restart: unless-stopped
+
+volumes:
+  blender-exchange:

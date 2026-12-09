@@ -1,5 +1,6 @@
 **
 !backend/requirements.txt
+!backend/requirements-surface-tracking.txt
 !backend/app/
 !backend/app/**
 !backend/alembic/

@@ -7,6 +7,21 @@ import re
 from pathlib import Path
 
 from .scene_reference_search import words
+from . import motion_guidance, sol_art
+
+# Editorial interpretations of the observed cut. Reference IDs resolve in the existing repertoire.
+VISUAL_DIRECTION = {
+    "referenceStudy": sol_art.INDEX,
+    "motionGuides": motion_guidance.INDEX,
+    "brief": {"reference": "sol/gancho", "decision": "Formule a descoberta que a imagem deve provocar. Que objeto familiar abre a pergunta?"},
+    "materials": {"reference": "sol/consequencia-humana", "decision": "Busque materiais com funções distintas. Entre 34 e 43 s, lista, envelopes e pessoa tornam visível o custo do acúmulo."},
+    "design": {"reference": "sol/tipografia-e-hierarquia", "decision": "Compare quadros vizinhos em tamanho de celular. Observe ponto focal, luz, textura, escala e quanto espaço o texto deixa à imagem."},
+    "motion": {"reference": "sol/acumular-prova", "decision": "Defina a força e a consequência do movimento. Aos 38 s a quantidade de envelopes ocupa espaço físico. Identifique o que o gesto transforma na sua cena."},
+    "edit": {"reference": "sol/pausa-e-revelacao", "decision": "Na passagem de 56 a 65 s, frase, símbolo e interface recebem tempos próprios. Escolha o que o olho acompanha no corte e onde pode repousar."},
+    "sound": {"reference": "sol/retomada-sonora", "decision": "Compare a virada muda e com som. Determine o que deve desaparecer, qual gesto merece o primeiro ataque e quanto tempo a resposta precisa para ser reconhecida."},
+    "finish": {"reference": "sol/retorno-final", "decision": "Confronte abertura e fechamento. No museu, o produto entra na série de objetos da abertura. Julgue qual sentido a marca ganha ao voltar na sua peça."},
+}
+
 
 CORE = {
     "voice": ("Voz e leitura", "Marque onde cada fala de fato começa e acaba. Marque separadamente onde o texto fica legível. Reserve tempo para perceber a relação entre imagem e fala. Peça uma escuta sem legenda para conferir nomes e números."),
@@ -25,6 +40,8 @@ AUDIO_CARDS = json.loads(Path(__file__).with_name("audio_direction_cards.json").
 def lookup_catalog():
     cards = {key: {"title": title, "text": text, "source": "Clicko · Segundo Cérebro"}
              for key, (title, text) in CORE.items()}
+    cards.update(sol_art.catalog_cards())
+    cards.update(motion_guidance.catalog_cards())
     cards.update({
         "sol/" + key: {**card, "source": SOL_SOURCE, "availability": "guide"}
         for key, card in SOL_EDITORIAL_CARDS.items()
