@@ -1,7 +1,183 @@
 {
-  "version": "0.22.0",
-  "lastSha": "0120cf89f926f7897329b650b962c9fc3df925fd",
+  "version": "0.23.0",
+  "lastSha": "640adef286c00337c1dbca1325d2b3b6ccd49924",
   "entries": [
+    {
+      "sha": "640adef286c00337c1dbca1325d2b3b6ccd49924",
+      "version": "0.23.0",
+      "previousVersion": "0.22.0",
+      "date": "2026-12-09T10:49:34-03:00",
+      "author": "Codex",
+      "login": "DuduSilvaai",
+      "type": "feat",
+      "scope": "studios",
+      "breaking": false,
+      "subject": "expand motion editing and editorial continuity",
+      "body": "",
+      "fileCount": 105,
+      "files": [
+        {
+          "status": "A",
+          "path": ".claude/skills/clicko-direcao-motion/SKILL.md"
+        },
+        {
+          "status": "M",
+          "path": ".github/workflows/ci.yml"
+        },
+        {
+          "status": "M",
+          "path": "AGENTS.md"
+        },
+        {
+          "status": "A",
+          "path": "Clicko - Desenvolvimento/01 Produto/Auditoria de emendas na Clicko.md"
+        },
+        {
+          "status": "A",
+          "path": "\"Clicko - Desenvolvimento/01 Produto/Dire\\303\\247\\303\\243o de arte a partir da Sol.md\""
+        },
+        {
+          "status": "M",
+          "path": "\"Clicko - Desenvolvimento/01 Produto/Est\\303\\272dio de V\\303\\255deo.md\""
+        },
+        {
+          "status": "M",
+          "path": "Clicko - Desenvolvimento/02 Planejamento/Roadmap.md"
+        },
+        {
+          "status": "M",
+          "path": "\"Clicko - Desenvolvimento/03 Hist\\303\\263rico/Devlog.md\""
+        },
+        {
+          "status": "M",
+          "path": "backend/Dockerfile"
+        },
+        {
+          "status": "M",
+          "path": "backend/Dockerfile.dockerignore"
+        },
+        {
+          "status": "M",
+          "path": "backend/app/config.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/app/domain/studios/contracts.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/app/domain/studios/execution.py"
+        },
+        {
+          "status": "A",
+          "path": "backend/app/domain/studios/layered_scene.py"
+        },
+        {
+          "status": "A",
+          "path": "backend/app/domain/studios/professional_editing.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/app/domain/studios/scene_cards.py"
+        },
+        {
+          "status": "A",
+          "path": "backend/app/domain/studios/scene_exchange.py"
+        },
+        {
+          "status": "A",
+          "path": "backend/app/domain/studios/surface_tracking.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/app/domain/studios/timeline_editor.py"
+        },
+        {
+          "status": "A",
+          "path": "backend/app/domain/studios/timeline_transitions.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/app/domain/studios/video_direction.py"
+        },
+        {
+          "status": "A",
+          "path": "backend/app/providers/studios/blender_render_entry.py"
+        },
+        {
+          "status": "A",
+          "path": "backend/app/providers/studios/blender_runtime.py"
+        },
+        {
+          "status": "A",
+          "path": "backend/app/providers/studios/blender_spool.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/app/providers/studios/direction_media.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/app/providers/studios/direction_scene.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/app/providers/studios/ffmpeg_utility.py"
+        },
+        {
+          "status": "A",
+          "path": "backend/app/providers/studios/layered_scene_worker.py"
+        },
+        {
+          "status": "A",
+          "path": "backend/app/providers/studios/scene_exchange_media.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/app/providers/studios/sequence_review.py"
+        },
+        {
+          "status": "A",
+          "path": "backend/app/providers/studios/surface_tracking.py"
+        },
+        {
+          "status": "A",
+          "path": "backend/app/providers/studios/surface_tracking_runtime.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/app/providers/studios/timeline_ffmpeg.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/app/routers/studio_archive.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/app/routers/studio_direction.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/app/routers/studio_video.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/app/services/studios/craft_blender.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/app/services/studios/jobs.py"
+        },
+        {
+          "status": "A",
+          "path": "backend/app/services/studios/layered_scenes.py"
+        },
+        {
+          "status": "A",
+          "path": "backend/app/services/studios/motion_direction_cards.json"
+        }
+      ]
+    },
     {
       "sha": "0120cf89f926f7897329b650b962c9fc3df925fd",
       "version": "0.22.0",

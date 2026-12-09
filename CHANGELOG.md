@@ -3,6 +3,10 @@
 Versões geradas automaticamente pelo workflow [Devlog e versão](.github/workflows/devlog.yml), seguindo [SemVer](https://semver.org/lang/pt-BR/) e Conventional Commits. Não edite o bloco abaixo à mão.
 
 <!-- versions:start -->
+## [0.23.0] — 09/12/2026
+
+- Funcionalidade · **studios:** expand motion editing and editorial continuity ([`640adef`](https://github.com/vexel-bot/res/commit/640adef286c00337c1dbca1325d2b3b6ccd49924)) — Codex (@DuduSilvaai)
+
 ## [0.22.0] — 07/12/2026
 
 - Funcionalidade · **mcp:** integra direção sonora no Estúdio de Vídeo ([`0120cf8`](https://github.com/vexel-bot/res/commit/0120cf89f926f7897329b650b962c9fc3df925fd)) — Codex (@DuduSilvaai)

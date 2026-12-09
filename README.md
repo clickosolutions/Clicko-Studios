@@ -5,7 +5,7 @@
 ### Estúdios de imagem, vídeo e publicidade com IA, governança comercial e execução local
 
 <!-- version-badge:start -->
-[![Versão](https://img.shields.io/badge/vers%C3%A3o-0.22.0-FF5C5C?style=for-the-badge)](CHANGELOG.md)
+[![Versão](https://img.shields.io/badge/vers%C3%A3o-0.23.0-FF5C5C?style=for-the-badge)](CHANGELOG.md)
 <!-- version-badge:end -->
 
 ![Node](https://img.shields.io/badge/Node-22-5FA04E?style=flat-square&logo=nodedotjs&logoColor=white)
@@ -31,6 +31,60 @@
 Cada commit novo na `main` vira um dropdown com **autor**, versão, tipo, link do commit e arquivos alterados. Clique para abrir. Os 15 mais recentes ficam aqui; o histórico completo por versão está no [CHANGELOG](CHANGELOG.md). Este bloco é regenerado pelo workflow, não edite à mão.
 
 <!-- devlog:start -->
+<details>
+<summary><b>v0.23.0</b> · 09/12/2026 · Funcionalidade(studios): expand motion editing and editorial continuity — <i>Codex (@DuduSilvaai)</i></summary>
+
+- **Autor:** Codex (@DuduSilvaai)
+- **Commit:** [`640adef28`](https://github.com/vexel-bot/res/commit/640adef286c00337c1dbca1325d2b3b6ccd49924)
+- **Versão:** `0.23.0` (antes `0.22.0`)
+- **Tipo:** Funcionalidade · escopo `studios`
+
+**Arquivos (105)**
+
+- adicionado: `.claude/skills/clicko-direcao-motion/SKILL.md`
+- alterado: `.github/workflows/ci.yml`
+- alterado: `AGENTS.md`
+- adicionado: `Clicko - Desenvolvimento/01 Produto/Auditoria de emendas na Clicko.md`
+- adicionado: `"Clicko - Desenvolvimento/01 Produto/Dire\303\247\303\243o de arte a partir da Sol.md"`
+- alterado: `"Clicko - Desenvolvimento/01 Produto/Est\303\272dio de V\303\255deo.md"`
+- alterado: `Clicko - Desenvolvimento/02 Planejamento/Roadmap.md`
+- alterado: `"Clicko - Desenvolvimento/03 Hist\303\263rico/Devlog.md"`
+- alterado: `backend/Dockerfile`
+- alterado: `backend/Dockerfile.dockerignore`
+- alterado: `backend/app/config.py`
+- alterado: `backend/app/domain/studios/contracts.py`
+- alterado: `backend/app/domain/studios/execution.py`
+- adicionado: `backend/app/domain/studios/layered_scene.py`
+- adicionado: `backend/app/domain/studios/professional_editing.py`
+- alterado: `backend/app/domain/studios/scene_cards.py`
+- adicionado: `backend/app/domain/studios/scene_exchange.py`
+- adicionado: `backend/app/domain/studios/surface_tracking.py`
+- alterado: `backend/app/domain/studios/timeline_editor.py`
+- adicionado: `backend/app/domain/studios/timeline_transitions.py`
+- alterado: `backend/app/domain/studios/video_direction.py`
+- adicionado: `backend/app/providers/studios/blender_render_entry.py`
+- adicionado: `backend/app/providers/studios/blender_runtime.py`
+- adicionado: `backend/app/providers/studios/blender_spool.py`
+- alterado: `backend/app/providers/studios/direction_media.py`
+- alterado: `backend/app/providers/studios/direction_scene.py`
+- alterado: `backend/app/providers/studios/ffmpeg_utility.py`
+- adicionado: `backend/app/providers/studios/layered_scene_worker.py`
+- adicionado: `backend/app/providers/studios/scene_exchange_media.py`
+- alterado: `backend/app/providers/studios/sequence_review.py`
+- adicionado: `backend/app/providers/studios/surface_tracking.py`
+- adicionado: `backend/app/providers/studios/surface_tracking_runtime.py`
+- alterado: `backend/app/providers/studios/timeline_ffmpeg.py`
+- alterado: `backend/app/routers/studio_archive.py`
+- alterado: `backend/app/routers/studio_direction.py`
+- alterado: `backend/app/routers/studio_video.py`
+- alterado: `backend/app/services/studios/craft_blender.py`
+- alterado: `backend/app/services/studios/jobs.py`
+- adicionado: `backend/app/services/studios/layered_scenes.py`
+- adicionado: `backend/app/services/studios/motion_direction_cards.json`
+- … e mais 65 arquivos
+
+</details>
+
 <details>
 <summary><b>v0.22.0</b> · 07/12/2026 · Funcionalidade(mcp): integra direção sonora no Estúdio de Vídeo — <i>Codex (@DuduSilvaai)</i></summary>
 
@@ -389,30 +443,6 @@ Cada commit novo na `main` vira um dropdown com **autor**, versão, tipo, link d
 - alterado: `docs/plans/2026-12-05-clicko-roteiro-materiais-prova-visual.md`
 - alterado: `src/studios/video/SceneCoverage.tsx`
 - alterado: `src/studios/video/SceneExternalReferences.tsx`
-- alterado: `src/studios/video/SceneMaterialComparison.tsx`
-- alterado: `src/studios/video/VideoSceneCards.tsx`
-
-</details>
-
-<details>
-<summary><b>v0.18.0</b> · 05/12/2026 · Funcionalidade(video): decupa vários planos por ficha de cena — <i>Codex (@codex)</i></summary>
-
-- **Autor:** Codex (@codex)
-- **Commit:** [`3f4f91aa1`](https://github.com/vexel-bot/res/commit/3f4f91aa16925b659f7c22530c13cc565d8c952e)
-- **Versão:** `0.18.0` (antes `0.17.0`)
-- **Tipo:** Funcionalidade · escopo `video`
-
-**Arquivos (11)**
-
-- alterado: `"Clicko - Desenvolvimento/01 Produto/Est\303\272dio de V\303\255deo.md"`
-- alterado: `Clicko - Desenvolvimento/02 Planejamento/Roadmap.md`
-- alterado: `"Clicko - Desenvolvimento/03 Hist\303\263rico/Devlog.md"`
-- alterado: `backend/app/domain/studios/scene_cards.py`
-- alterado: `backend/app/routers/studio_direction.py`
-- alterado: `backend/app/services/studios/scene_positions.py`
-- alterado: `backend/tests/test_video_direction.py`
-- alterado: `docs/plans/2026-12-05-clicko-roteiro-materiais-prova-visual.md`
-- adicionado: `src/studios/video/SceneCoverage.tsx`
 - alterado: `src/studios/video/SceneMaterialComparison.tsx`
 - alterado: `src/studios/video/VideoSceneCards.tsx`
 
