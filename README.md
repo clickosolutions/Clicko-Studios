@@ -32,6 +32,60 @@ Cada commit novo na `main` vira um dropdown com **autor**, versão, tipo, link d
 
 <!-- devlog:start -->
 <details>
+<summary><b>v0.23.0</b> · 12/12/2026 · Documentação: share both Obsidian vaults with the Clicko team — <i>Codex (@DuduSilvaai)</i></summary>
+
+- **Autor:** Codex (@DuduSilvaai)
+- **Commit:** [`04e2a3785`](https://github.com/vexel-bot/res/commit/04e2a3785f8f688ee8995722c8821a68e2b50629)
+- **Versão:** `0.23.0` (sem mudança de versão)
+- **Tipo:** Documentação
+
+**Arquivos (73)**
+
+- alterado: `AGENTS.md`
+- alterado: `"Clicko - Desenvolvimento/00 In\303\255cio.md"`
+- alterado: `"Clicko - Desenvolvimento/01 Produto/Est\303\272dio de V\303\255deo.md"`
+- alterado: `"Clicko - Desenvolvimento/03 Hist\303\263rico/Devlog.md"`
+- alterado: `Clicko - Desenvolvimento/Como manter o cofre.md`
+- adicionado: `"Clicko - Segundo C\303\251rebro/.gitignore"`
+- adicionado: `"Clicko - Segundo C\303\251rebro/00 In\303\255cio.md"`
+- adicionado: `"Clicko - Segundo C\303\251rebro/01 Dire\303\247\303\243o/Continuidade e dire\303\247\303\243o de motion na Clicko.md"`
+- adicionado: `"Clicko - Segundo C\303\251rebro/01 Dire\303\247\303\243o/Decupagem.md"`
+- adicionado: `"Clicko - Segundo C\303\251rebro/01 Dire\303\247\303\243o/Motion e aha est\303\251tico.md"`
+- adicionado: `"Clicko - Segundo C\303\251rebro/01 Dire\303\247\303\243o/M\303\251todo de roteiro para an\303\272ncios e conte\303\272dos.md"`
+- adicionado: `"Clicko - Segundo C\303\251rebro/01 Dire\303\247\303\243o/Narra\303\247\303\243o.md"`
+- adicionado: `"Clicko - Segundo C\303\251rebro/01 Dire\303\247\303\243o/T\303\251cnicas de decupagem na pr\303\241tica.md"`
+- adicionado: `"Clicko - Segundo C\303\251rebro/02 Som/Efeitos sonoros.md"`
+- adicionado: `"Clicko - Segundo C\303\251rebro/02 Som/Fontes locais para narra\303\247\303\243o, trilha e efeitos.md"`
+- adicionado: `"Clicko - Segundo C\303\251rebro/02 Som/Sons de fundo.md"`
+- adicionado: `"Clicko - Segundo C\303\251rebro/02 Som/Trilha sonora.md"`
+- adicionado: `"Clicko - Segundo C\303\251rebro/02 Som/Voz.md"`
+- adicionado: `"Clicko - Segundo C\303\251rebro/03 Fluxo/Como a Clicko aprende com os cortes.md"`
+- adicionado: `"Clicko - Segundo C\303\251rebro/03 Fluxo/Dirigir motion por camadas no MCP.md"`
+- adicionado: `"Clicko - Segundo C\303\251rebro/03 Fluxo/Entrega para Claude.md"`
+- adicionado: `"Clicko - Segundo C\303\251rebro/03 Fluxo/Hotspot Meu ISP - plano de produ\303\247\303\243o Cheguei.md"`
+- adicionado: `"Clicko - Segundo C\303\251rebro/03 Fluxo/Laborat\303\263rio Clicko sem API - 2026-12-01.md"`
+- adicionado: `"Clicko - Segundo C\303\251rebro/03 Fluxo/Laborat\303\263rio de dire\303\247\303\243o audiovisual.md"`
+- adicionado: `"Clicko - Segundo C\303\251rebro/03 Fluxo/Pr\303\263ximo salto audiovisual - investiga\303\247\303\243o e decis\303\265es adiadas.md"`
+- adicionado: `"Clicko - Segundo C\303\251rebro/03 Fluxo/Pr\303\263ximos experimentos.md"`
+- adicionado: `"Clicko - Segundo C\303\251rebro/03 Fluxo/Revis\303\243o de corte.md"`
+- adicionado: `"Clicko - Segundo C\303\251rebro/03 Fluxo/Revis\303\243o de dire\303\247\303\243o no laborat\303\263rio - 2026-12-03.md"`
+- adicionado: `"Clicko - Segundo C\303\251rebro/04 Refer\303\252ncias/24 fichas de dire\303\247\303\243o sonora para a Clicko.md"`
+- adicionado: `"Clicko - Segundo C\303\251rebro/04 Refer\303\252ncias/Auditoria est\303\251tica da produ\303\247\303\243o Clicko.md"`
+- adicionado: `"Clicko - Segundo C\303\251rebro/04 Refer\303\252ncias/Ciclo da startup enxuta.md"`
+- adicionado: `"Clicko - Segundo C\303\251rebro/04 Refer\303\252ncias/Cobertura de a\303\247\303\243o e linguagem visual na Clicko.md"`
+- adicionado: `"Clicko - Segundo C\303\251rebro/04 Refer\303\252ncias/Decis\303\265es editoriais da Sol/Sol - acumular-prova.md"`
+- adicionado: `"Clicko - Segundo C\303\251rebro/04 Refer\303\252ncias/Decis\303\265es editoriais da Sol/Sol - consequencia-humana.md"`
+- adicionado: `"Clicko - Segundo C\303\251rebro/04 Refer\303\252ncias/Decis\303\265es editoriais da Sol/Sol - efeito-na-prova.md"`
+- adicionado: `"Clicko - Segundo C\303\251rebro/04 Refer\303\252ncias/Decis\303\265es editoriais da Sol/Sol - gancho.md"`
+- adicionado: `"Clicko - Segundo C\303\251rebro/04 Refer\303\252ncias/Decis\303\265es editoriais da Sol/Sol - pausa-e-revelacao.md"`
+- adicionado: `"Clicko - Segundo C\303\251rebro/04 Refer\303\252ncias/Decis\303\265es editoriais da Sol/Sol - retomada-sonora.md"`
+- adicionado: `"Clicko - Segundo C\303\251rebro/04 Refer\303\252ncias/Decis\303\265es editoriais da Sol/Sol - retorno-final.md"`
+- adicionado: `"Clicko - Segundo C\303\251rebro/04 Refer\303\252ncias/Decis\303\265es editoriais da Sol/Sol - tipografia-e-hierarquia.md"`
+- … e mais 33 arquivos
+
+</details>
+
+<details>
 <summary><b>v0.23.0</b> · 09/12/2026 · Funcionalidade(studios): expand motion editing and editorial continuity — <i>Codex (@DuduSilvaai)</i></summary>
 
 - **Autor:** Codex (@DuduSilvaai)
@@ -415,35 +469,6 @@ Cada commit novo na `main` vira um dropdown com **autor**, versão, tipo, link d
 - adicionado: `benchmarks/studios/editing/scene-material-search-pt-br.v1.json`
 - alterado: `docs/plans/2026-12-05-clicko-roteiro-materiais-prova-visual.md`
 - removido: `src/studios/video/SceneCoverage.tsx`
-- alterado: `src/studios/video/VideoSceneCards.tsx`
-
-</details>
-
-<details>
-<summary><b>v0.19.0</b> · 05/12/2026 · Funcionalidade(video): mantém decupagem na direção e importa referências autorizadas — <i>Codex</i></summary>
-
-- **Autor:** Codex
-- **Commit:** [`c6579b826`](https://github.com/vexel-bot/res/commit/c6579b826ac26e37cc89f667a318fbb106c7ac7c)
-- **Versão:** `0.19.0` (antes `0.18.0`)
-- **Tipo:** Funcionalidade · escopo `video`
-
-**Arquivos (16)**
-
-- alterado: `"Clicko - Desenvolvimento/01 Produto/Est\303\272dio de V\303\255deo.md"`
-- alterado: `Clicko - Desenvolvimento/02 Planejamento/Roadmap.md`
-- alterado: `"Clicko - Desenvolvimento/03 Hist\303\263rico/Devlog.md"`
-- alterado: `backend/app/domain/studios/scene_cards.py`
-- alterado: `backend/app/routers/studio_direction.py`
-- alterado: `backend/app/services/studios/craft_material_search.py`
-- alterado: `backend/app/services/studios/scene_materials.py`
-- adicionado: `backend/app/services/studios/scene_reference_intake.py`
-- alterado: `backend/app/services/studios/scene_reference_search.py`
-- alterado: `backend/app/services/studios/timeline_editor.py`
-- alterado: `backend/tests/test_video_direction.py`
-- alterado: `docs/plans/2026-12-05-clicko-roteiro-materiais-prova-visual.md`
-- alterado: `src/studios/video/SceneCoverage.tsx`
-- alterado: `src/studios/video/SceneExternalReferences.tsx`
-- alterado: `src/studios/video/SceneMaterialComparison.tsx`
 - alterado: `src/studios/video/VideoSceneCards.tsx`
 
 </details>

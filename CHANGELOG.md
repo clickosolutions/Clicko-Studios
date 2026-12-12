@@ -3,8 +3,9 @@
 Versões geradas automaticamente pelo workflow [Devlog e versão](.github/workflows/devlog.yml), seguindo [SemVer](https://semver.org/lang/pt-BR/) e Conventional Commits. Não edite o bloco abaixo à mão.
 
 <!-- versions:start -->
-## [0.23.0] — 09/12/2026
+## [0.23.0] — 12/12/2026
 
+- Documentação · share both Obsidian vaults with the Clicko team ([`04e2a37`](https://github.com/vexel-bot/res/commit/04e2a3785f8f688ee8995722c8821a68e2b50629)) — Codex (@DuduSilvaai)
 - Funcionalidade · **studios:** expand motion editing and editorial continuity ([`640adef`](https://github.com/vexel-bot/res/commit/640adef286c00337c1dbca1325d2b3b6ccd49924)) — Codex (@DuduSilvaai)
 
 ## [0.22.0] — 07/12/2026
