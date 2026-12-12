@@ -2,6 +2,12 @@
 
 Adicione a entrada mais recente no topo. Quando uma mudança afetar um fluxo, atualize também a nota correspondente e o [[Roadmap]].
 
+## 12/12/2026 · Acesso compartilhado aos cofres
+
+- **Mudança.** O cofre audiovisual **Clicko - Segundo Cérebro** passa a acompanhar o cofre **Clicko - Desenvolvimento** na `main`. O README aponta aos dois índices e o [guia dos cofres](../Como%20manter%20o%20cofre.md) descreve a abertura e atualização no Obsidian.
+- **Motivo.** A equipe recebia o cofre técnico pelo Git, enquanto as notas audiovisuais ficavam numa pasta pessoal. Agora as duas coleções acompanham o mesmo histórico.
+- **Verificação.** Conferidos no clone local os índices, destinos relativos e as 66 notas importadas. Referências de mídia local mantêm o nome no texto e apontam conceitualmente para o acervo da produção.
+
 ## 09/12/2026 · Direção visual compartilhada
 
 A consulta de timeline reúne as pendências de direção por ficha. O catálogo orienta sete decisões com a Sol e o parecer diferencia descrição e evidência vinculada. Veja [[Direção de arte a partir da Sol]].

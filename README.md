@@ -502,8 +502,11 @@ feat(api)!: remove rota legada de edição de imagem
 - [Etapa 6](docs/plans/2026-12-04-etapa-6-limpeza-clicko.md)
 - [Documentação central do sistema](docs/evolution/2026-10-29-documentacao-sistema.md) — áreas, arquitetura, fluxos, operação e pendências
 - [Cofre Clicko — Desenvolvimento](Clicko%20-%20Desenvolvimento/00%20In%C3%ADcio.md) — mapa do produto, roadmap e devlog (abra como cofre no Obsidian)
+- [Cofre Clicko — Segundo Cérebro](Clicko%20-%20Segundo%20C%C3%A9rebro/00%20In%C3%ADcio.md) — roteiro, direção audiovisual, som e aprendizados de produção
 - [README histórico](docs/historico/README-anterior.md) — Motion Gemini experimental, revisão dos Studios, auditorias, Craft, governança financeira e relatórios de etapas anteriores
 - [Regras de marca](CLICKO-BRAND.md) · [Autenticação](docs/AUTHENTICATION.md) · [Governança e persistência](docs/GOVERNANCE-PERSISTENCE.md)
+
+Os dois cofres acompanham a branch `main`. Para ler no Obsidian, atualize o clone e abra cada pasta do repositório como um cofre separado. Para ler no navegador, use os links acima com uma conta que tenha acesso ao repositório. [Como manter os dois cofres](Clicko%20-%20Desenvolvimento/Como%20manter%20o%20cofre.md)
 
 ## Verificação do Estúdio
 

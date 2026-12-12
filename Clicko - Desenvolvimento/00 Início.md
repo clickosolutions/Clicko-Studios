@@ -10,6 +10,6 @@ Use este cofre para encontrar o código de um fluxo, conferir o que já foi vali
 
 ## Produção audiovisual
 
-O cofre **Clicko - Segundo Cérebro** fica separado. Ele guarda referências, critérios de edição, notas de voz e som e modelos de produção. Use-o para preparar a direção do Claude. Volte ao [[Estúdio de Vídeo]] para consultar o contrato de montagem e a entrega do arquivo final.
+O cofre **Clicko - Segundo Cérebro** guarda referências, critérios de edição, notas de voz e som e modelos de produção. Ele é uma pasta irmã neste repositório. Use-o para preparar a direção do Claude. Volte ao [[Estúdio de Vídeo]] para consultar o contrato de montagem e a entrega do arquivo final.
 
-[Alternar para o cofre audiovisual nesta máquina](obsidian://open?vault=Clicko%20-%20Segundo%20C%C3%A9rebro&file=00%20In%C3%ADcio)
+[Abrir o cofre audiovisual no GitHub](https://github.com/vexel-bot/res/blob/main/Clicko%20-%20Segundo%20C%C3%A9rebro/00%20In%C3%ADcio.md) · [Como abrir os dois cofres no Obsidian](Como%20manter%20o%20cofre.md)

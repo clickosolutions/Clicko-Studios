@@ -240,6 +240,6 @@ Use `npm run verify:studios` para rodar as suítes Node e Python e a montagem re
 
 O fluxo local foi validado em navegador e API. Fases da Lua também passou pela fila Redis e Celery, com o worker Linux da Clicko e download pela API no laboratório isolado. A instalação no ambiente publicado segue no [[Roadmap]]. Veja o [[Devlog]] e o [guia operacional](https://github.com/vexel-bot/res/blob/main/docs/studios/MONEYPRINTERTURBO.md).
 
-Para voz, narração, decupagem, trilha, ambiência e efeitos, consulte o [cofre audiovisual](obsidian://open?vault=Clicko%20-%20Segundo%20C%C3%A9rebro&file=00%20In%C3%ADcio).
+Para voz, narração, decupagem, trilha, ambiência e efeitos, consulte o [cofre audiovisual compartilhado](https://github.com/vexel-bot/res/blob/main/Clicko%20-%20Segundo%20C%C3%A9rebro/00%20In%C3%ADcio.md).
 
 Consulte [[Direção de arte a partir da Sol]] para o fluxo de revisão visual e a leitura dos casos de Hotspot.
