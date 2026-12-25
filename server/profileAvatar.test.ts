@@ -15,6 +15,9 @@ test('profile photo survives upload, new login and repository reload; rejects in
   const folder = mkdtempSync(path.join(tmpdir(), 'clicko-avatar-'));
   const filename = path.join(folder, 'governance.json');
   const app = express(); app.use(express.json());
+  // This fixture pauses its event loop during the repository reload in spawnSync.
+  // Avoid racing the idle socket timeout on the first request after that pause.
+  app.use((_req, res, next) => { res.setHeader('Connection', 'close'); next(); });
   app.use('/api/governance', createGovernanceRouter({ dataFile: filename }));
   const server = app.listen(0, '127.0.0.1');
   await new Promise<void>(resolve => server.once('listening', resolve));

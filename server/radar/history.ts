@@ -26,18 +26,8 @@ export class RadarHistoryStore {
       const connectionString = process.env.SOCIAL_DATABASE_URL;
       if (!connectionString) throw new Error('RADAR_DATABASE_REQUIRED');
       this.pool = new Pool({ connectionString, ssl: process.env.SOCIAL_DATABASE_SSL === 'disable' ? undefined : { rejectUnauthorized: true }, max: 3, connectionTimeoutMillis: 10000 });
-      this.ready = this.pool.query(`CREATE TABLE IF NOT EXISTS clicko_radar_history (
-        scope text NOT NULL, region text NOT NULL, trend_id text NOT NULL,
-        observed_at timestamptz NOT NULL, score smallint NOT NULL,
-        observed_value double precision, metric_kind text,
-        PRIMARY KEY (scope, region, trend_id, observed_at)
-      );
-      ALTER TABLE clicko_radar_history ADD COLUMN IF NOT EXISTS observed_value double precision;
-      ALTER TABLE clicko_radar_history ADD COLUMN IF NOT EXISTS metric_kind text;
-      CREATE TABLE IF NOT EXISTS clicko_radar_saved (
-        scope text NOT NULL, trend_id text NOT NULL, data jsonb NOT NULL,
-        saved_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY (scope, trend_id)
-      );`).then(() => undefined);
+      // DDL is applied by migrate:social; the runtime only needs DML.
+      this.ready = Promise.resolve();
     } else {
       const resolved = path.resolve(filename);
       for (const root of ['public', 'dist']) {

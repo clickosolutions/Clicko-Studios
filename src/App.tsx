@@ -11,6 +11,7 @@ import { Header } from './components/Header';
 import { SpotlightModal } from './components/SpotlightModal';
 import { ClickoLoader } from './components/ClickoLoader';
 import { LoginView } from './components/LoginView';
+import {AcceptTeamInvite} from './components/AcceptTeamInvite';
 import { SubscriptionGateView } from './components/SubscriptionGateView';
 import { AccessDeniedView } from './components/AccessDeniedView';
 import { GovernanceFeedback } from './components/GovernanceFeedback';
@@ -154,7 +155,7 @@ export default function App() {
   }, [showSplash]);
 
   React.useEffect(() => {
-    if (auth.authenticated && ['/login', '/signup', '/forgot-password', '/reset-password', '/verify-email'].includes(window.location.pathname.replace(/\/+$/, '') || '/')) {
+    if (auth.authenticated && ['/login', '/signup', '/forgot-password'].includes(window.location.pathname.replace(/\/+$/, '') || '/')) {
       const destination = subscriptionAccessAllowed ? '/dashboard' : '/plans';
       window.history.replaceState({}, '', destination);
       if (destination === '/dashboard') { setKlicActiveModule('dashboard'); setCurrentTab('dashboard'); }
@@ -223,12 +224,13 @@ export default function App() {
   }
 
   if (window.location.pathname === '/client-portal') return <ClientPortalView />;
+  if (window.location.pathname === '/accept-invite') return <AcceptTeamInvite />;
 
   if (auth.loading) {
     return <main data-theme={theme} className="clicko-session-loading grid min-h-screen place-items-center bg-black text-white"><ClickoLoader size="large" tone={appearance.isAuthPath(location.pathname) ? 'dark' : 'auto'} label="Verificando sessão" /></main>;
   }
 
-  if (!auth.authenticated) {
+  if (!auth.authenticated || ['/reset-password','/verify-email'].includes(location.pathname)) {
     return <LoginView />;
   }
 

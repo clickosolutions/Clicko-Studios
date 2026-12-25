@@ -1,5 +1,9 @@
 # Devlog
 
+## 25/12/2026 · Estabilização local 03
+
+Na branch integracao/homologacao-02, sobre 1abd100: identidade PostgreSQL, preferências revisionadas, fila de e-mail, migração do Radar e atualizações pontuais de dependências. Evidências e limitações em [[Homologação pública 03]]. Sem publicação.
+
 ## 25/12/2026 · Preparação da homologação 02
 
 Base oficial 4916a08. Integração seletiva, sem publicação. Ver [[Homologação pública 02]] para os contratos divergentes, testes Chrome, PostgreSQL 18, build, TypeScript e pendências.

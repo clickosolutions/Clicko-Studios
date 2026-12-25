@@ -51,6 +51,11 @@ try{
   await device.goto(origin);
   await call(device,'/auth/session',undefined,401);
   await call(device,'/auth/login',{email,password});
+  const value={homePage:'library',autoWorkspace:'last',defaultView:'cards',calendarView:'month',contentSort:'recent',persistentFilters:true,openLastPage:false,restoreContext:true,aiLanguage:'pt-BR'};
+  await call(one,'/auth/preferences',{revision:0,value});
+  await call(two,'/auth/preferences',{revision:0,value},409);
+  assert.equal((await call(device,'/auth/preferences')).home,'library');
+  assert.equal((await call(other,'/auth/preferences')).revision,0);
   assert.equal((await call(device,'/auth/session')).workspace,personal);
   await call(one,'/workspaces/register',{name:'Empresa Teste',type:'company'},201);
   const workspaceId=(await call(two,'/auth/session')).workspace;
@@ -61,11 +66,31 @@ try{
   await call(one,'/auth/session/workspace',{workspaceId:personal});
   await stop();
   server=await start(address.port);
+  assert.equal((await call(two,'/auth/preferences')).revision,1);
   assert.equal((await call(device,'/auth/session')).workspace,workspaceId);
   assert.equal((await call(two,'/auth/session')).workspace,personal);
   await call(two,'/auth/logout',{},204);
   await call(one,'/auth/session',undefined,401);
   assert.equal((await call(device,'/auth/session')).workspace,workspaceId);
+  await call(one,'/auth/login',{email,password});
+  await call(device,'/auth/session/revoke-others',{},204);
+  await call(two,'/auth/session',undefined,401);
   await call(device,'/auth/logout',{},204);
+  // Only the isolated test router permits the seeded company identity.
+  const invite=async(path,body,expected)=>{
+    const response=await fetch(origin+path,{method:'POST',headers:{origin,'Content-Type':'application/json',
+      'x-workspace-id':'ws-1','x-user-id':'usr-master'},body:JSON.stringify(body)});
+    assert.equal(response.status,expected,path+' status '+response.status);
+    return response.json();
+  };
+  const first=await invite('/invites',{name:signup.name,email,modules:['calendar'],reserveSeat:true},201);
+  const next=await invite('/users/'+first.id+'/resend-invite',{},200);
+  assert.ok(next.developmentInviteToken && next.developmentInviteToken!==first.developmentInviteToken);
+  const accept='/invites/accept';
+  const token=next.developmentInviteToken;
+  await call(device,accept,{token:first.developmentInviteToken,password},404);
+  await call(device,accept,{token,password:password+'x'},403);
+  await call(device,accept,{token,password});
+  await call(device,accept,{token,password},404);
   console.log('PASS Chrome: isolated accounts, independent workspace sessions, restart and logout');
 }finally{await browser.close();await stop();}

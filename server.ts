@@ -1,4 +1,8 @@
 import express from 'express';
+import {Pool} from 'pg';
+import {identityConfig} from './server/security/identity';
+import {startMailWorker,mailSettings} from './server/security/authMail';
+import {closeIdentity,identityHealthy} from './server/governance';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import type { ViteDevServer } from 'vite';
@@ -53,6 +57,7 @@ async function startServer() {
   app.use(devNetworkBoundary);
   app.use('/api', (_req, res, next) => {
     res.setHeader('Cache-Control', 'private, no-store');
+    if(!identityHealthy())return res.status(503).json({code:'IDENTITY_UNAVAILABLE'});
     next();
   });
   // Stream uploads and native project responses before the JSON middleware.
@@ -125,7 +130,19 @@ async function startServer() {
     return assertKlicText(response.text, Boolean(response.promptFeedback?.blockReason));
   } });
   app.use(klic.observe);
-  app.use('/api/governance', createGovernanceRouter());
+  const postgres=isProduction?identityConfig(process.env.AUTH_DATABASE_URL || ''):undefined;
+  const identityPool=postgres?new Pool({...postgres,max:3,connectionTimeoutMillis:4000,statement_timeout:8000}):undefined;
+  identityPool?.on('error',()=>console.warn('AUTH_POOL_DISCONNECTED'));
+  const lease=await identityPool?.connect();
+  if(lease){
+    lease.on('error',()=>{console.error('IDENTITY_LEASE_LOST');process.exit(1);});
+    if(!(await lease.query('SELECT pg_try_advisory_lock(51082241) AS locked')).rows[0].locked)
+      throw Error('IDENTITY_SERVER_ALREADY_RUNNING');
+    if((await lease.query('SELECT rolsuper FROM pg_roles WHERE rolname=current_user')).rows[0]?.rolsuper)
+      throw Error('IDENTITY_SUPERUSER_FORBIDDEN');
+    if(process.env.AUTH_EMAIL_VERIFICATION_REQUIRED==='true'&&!mailSettings())throw Error('AUTH_MAIL_NOT_VALIDATED');
+  }
+  app.use('/api/governance', createGovernanceRouter({postgres}));
   app.use('/api/v1/product-evolution', createEvolutionRouter());
   app.use('/api/integrations', createIntegrationsRouter());
   app.use('/api/development', createDevelopmentRouter());
@@ -141,6 +158,7 @@ async function startServer() {
   app.get('/api/ready', async (_req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     try {
+      await identityPool?.query('SELECT revision FROM identity_state WHERE singleton');
       const [, studios] = await Promise.all([socialIntegrationReadiness(), studiosReadiness()]);
       const development = await devBridgeStatus();
       const ready = studios.status === 'ready' && (!development || development.bridge);
@@ -737,6 +755,7 @@ Monte automaticamente o planejamento completo com cronograma, lista de conteúdo
   }
 
   if (isProduction) await socialIntegrationReadiness();
+  const stopMail=identityPool && mailSettings()?startMailWorker(identityPool):undefined;
   const server = app.listen(PORT, process.env.CLICKO_PREVIEW_HOST || '0.0.0.0', () => {
     console.log(`Clicko Studio Server running on http://${process.env.CLICKO_PREVIEW_HOST || '0.0.0.0'}:${PORT}`);
   });
@@ -752,6 +771,10 @@ Monte automaticamente o planejamento completo com cronograma, lista de conteúdo
     await developmentVite?.close();
     await stopLocalStudios(studiosProcess);
     await closeSocialIntegrationRepository().catch(() => undefined);
+    await stopMail?.();
+    await closeIdentity();
+    lease?.release();
+    await identityPool?.end();
     clearTimeout(deadline);
     process.exit(exitCode);
   };

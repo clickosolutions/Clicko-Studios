@@ -9,7 +9,7 @@ if (process.env.NODE_ENV === 'production' && [...new URL(connectionString).searc
 if (process.env.NODE_ENV === 'production' && process.env.SOCIAL_DATABASE_SSL === 'disable') throw new Error('SOCIAL_DATABASE_SSL_REQUIRED');
 
 const versions = ['001_social_integrations', '002_social_analytics_snapshots',
-  '003_social_connection_identity', '004_social_scheduled_publications'];
+  '003_social_connection_identity', '004_social_scheduled_publications','005_radar'];
 const pool = new pg.Pool({
   connectionString,
   ssl: process.env.SOCIAL_DATABASE_SSL === 'disable' ? undefined : { rejectUnauthorized: true },

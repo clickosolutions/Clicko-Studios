@@ -20,6 +20,7 @@
     }
   ],
   "rewrites": [
+    {"source":"/accept-invite","destination":"/index.html"},
     {
       "source": "/klic",
       "destination": "/index.html"

@@ -1,6 +1,6 @@
 # Mapa do produto
 
-Infraestrutura e separação de ambientes: [[Homologação pública 02]].
+Infraestrutura e separação de ambientes: [[Homologação pública 02]]. Identidade, permissões do banco, entrega de e-mail e critérios de liberação: [[Homologação pública 03]].
 
 A Clicko reúne contexto de marca, planejamento, criação de conteúdo e acompanhamento da operação. Consulte o estado de cada entrega no [[Roadmap]].
 

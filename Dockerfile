@@ -11,6 +11,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 COPY --from=build /app/dist ./dist
+COPY --from=build /app/server/security/governance-worker.cjs /app/server/security/governance.v1.sql ./server/security/
 COPY --from=build /app/scripts/migrate-social.mjs ./scripts/migrate-social.mjs
 COPY --from=build /app/server/integrations/migrations ./server/integrations/migrations
 # Product evolution catalog, read from process.cwd()/docs/evolution by server/evolution.ts.

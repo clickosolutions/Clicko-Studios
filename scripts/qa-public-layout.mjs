@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { chromium } from '@playwright/test';
 
 const origin = 'http://127.0.0.1:'+Number(process.env.CLICKO_LAYOUT_PORT || 3036);
-const routes = ['about','privacy','terms','data-deletion','support','integrations','client-portal','login','signup','forgot-password','reset-password','verify-email'];
+const routes = ['about','privacy','terms','data-deletion','support','integrations','client-portal','login','signup','forgot-password','reset-password','verify-email','accept-invite'];
 const browser = await chromium.launch({ channel: 'chrome' });
 const page = await browser.newPage({ reducedMotion: 'reduce' });
 const errors = [];

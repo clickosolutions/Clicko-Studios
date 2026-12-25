@@ -2,6 +2,10 @@ import { Router, raw, type NextFunction, type Request, type Response } from 'exp
 import { AVATAR_TYPES, MAX_AVATAR_BYTES, normalizeProfileAvatar, profileAvatarUrl, type StoredProfileAvatar } from './profileAvatar';
 import path from 'node:path';
 import { createHash, createHmac, randomBytes, randomUUID, scryptSync, timingSafeEqual } from 'node:crypto';
+import type { PoolConfig } from 'pg';
+import { IdentityStore } from './security/identity';
+import { deliverAfterCommit, mailSettings } from './security/authMail';
+import { validPreferences } from '../src/operations/accountPreferences';
 import { AtomicJsonStore } from './atomicJsonStore';
 import { devConfiguration, isLocalDevRequest, issueDevSession, resolveDevSession, revokeDevSession } from './devMode';
 import { DEV_WORKSPACE_ID, DEV_USER_ID, DEV_CLIENT_ID } from '../src/development/contracts';
@@ -43,6 +47,7 @@ export type AuthContext = { workspaceId: string; user: WorkspaceMember };
 type AuthenticatedRequest = Request & { auth?: AuthContext };
 
 type AuthCredential = {
+  preferences?: { revision:number; value:Record<string,string|boolean> };
   id: string;
   email: string;
   passwordHash: string;
@@ -449,7 +454,7 @@ function restore(value: StoredGovernanceSnapshot) {
   subscriptions.splice(0, subscriptions.length, ...value.subscriptions);
   approvals.splice(0, approvals.length, ...value.approvals);
   auditLogs.splice(0, auditLogs.length, ...value.auditLogs);
-  inviteTokens.clear(); value.inviteTokens.forEach(([token, userId]) => inviteTokens.set(token, userId));
+  inviteTokens.clear(); value.inviteTokens.forEach(([token, userId]) => inviteTokens.set(token.startsWith('sha256:') ? token : 'sha256:'+sha256(token), userId));
   authCredentials.splice(0, authCredentials.length, ...('authCredentials' in value ? value.authCredentials : []));
   authSessions.splice(0, authSessions.length, ...('authSessions' in value ? value.authSessions : []));
   authActionTokens.splice(0, authActionTokens.length, ...('authActionTokens' in value ? value.authActionTokens : []));
@@ -489,7 +494,14 @@ function validSnapshot(value: unknown): value is StoredGovernanceSnapshot {
     && (state.version < 3 || (scoped((state as GovernanceSnapshotV3 | GovernanceSnapshot).licenses) && (state as GovernanceSnapshotV3 | GovernanceSnapshot).usagePools.every(pool => ids.has(pool.workspaceId) && usageResources.every(resource => pool.resources?.[resource]))))
     && (state.version !== 4 || (state.billingCheckoutSessions.every(item => ids.has(item.workspaceId) && plans.some(plan => plan.id === item.planId)) && state.processedBillingEvents.every(item => typeof item.eventId === 'string')));
 }
-let repository: AtomicJsonStore<StoredGovernanceSnapshot> | undefined;
+let repository: AtomicJsonStore<StoredGovernanceSnapshot> | IdentityStore<StoredGovernanceSnapshot> | undefined;
+export function identityHealthy(){return !(repository instanceof IdentityStore) || repository.healthy();}
+export function closeIdentity(){if(repository instanceof IdentityStore)return repository.close();}
+export function initialIdentity(){
+  const empty=snapshot();
+  for(const list of Object.values(empty))if(Array.isArray(list))list.length=0;
+  return empty;
+}
 let repositoryFile: string | null | undefined;
 
 function configurePersistence(filename: string | null) {
@@ -603,10 +615,15 @@ function persistMutation(req: Request, res: Response, next: NextFunction) {
   const commit = () => {
     if (committed) return true;
     committed = true;
-    try { repository!.save(snapshot()); return true; }
+    try {
+      if (repository instanceof IdentityStore) repository.save(snapshot(),res.locals.identityMail);
+      else repository!.save(snapshot());
+      return true;
+    }
     catch {
       restore(before);
       res.statusCode = 503;
+      res.removeHeader('Set-Cookie');
       res.removeHeader('Content-Length');
       res.setHeader('Content-Type', 'application/json; charset=utf-8');
       originalEnd(JSON.stringify({ error: 'Não foi possível salvar a alteração. O estado anterior foi preservado. Verifique o armazenamento do servidor.' }));
@@ -1168,12 +1185,21 @@ async function createStripeCheckout(req: Request, checkout: BillingCheckoutSessi
   return payload;
 }
 
-export function createGovernanceRouter(options: { dataFile?: string | null } = {}) {
+export function createGovernanceRouter(options: { dataFile?: string | null; postgres?: PoolConfig } = {}) {
   const dev = devConfiguration();
   if (dev && options.dataFile !== undefined && path.resolve(options.dataFile || '') !== path.join(dev.root, 'governance.json'))
     throw new Error('DEV_GOVERNANCE_STORE_MUST_BE_ISOLATED');
   prepareDevGovernance();
-  configurePersistence(options.dataFile === undefined ? process.env.CLICKO_GOVERNANCE_DATA_FILE || path.resolve('.clicko-data', 'governance.json') : options.dataFile);
+  if(options.postgres){
+    if(dev || repositoryFile!==undefined || options.dataFile!==undefined || process.env.CLICKO_DEV_AUTH_BYPASS==='true')throw Error('IDENTITY_STORE_CONFLICT');
+    const store=new IdentityStore(options.postgres,validSnapshot);
+    restore(store.load());
+    repository=store;
+    repositoryFile='postgres';
+  }else{
+    configurePersistence(options.dataFile === undefined ? process.env.CLICKO_GOVERNANCE_DATA_FILE || path.resolve('.clicko-data', 'governance.json') : options.dataFile);
+  }
+  const canDeliver=()=>!!options.postgres && !!mailSettings();
   if (dev && (workspaces.some(item => item.id !== DEV_WORKSPACE_ID)
       || !workspaces.some(item => item.id === DEV_WORKSPACE_ID && item.planId === 'development')
       || !registeredClients.some(item => item.id === DEV_CLIENT_ID && item.workspaceId === DEV_WORKSPACE_ID)))
@@ -1391,7 +1417,32 @@ export function createGovernanceRouter(options: { dataFile?: string | null } = {
     return res.json(authPayload(current.credential, current.record.workspaceId));
   });
 
+  router.get('/auth/preferences',(req,res)=>{
+    const current=resolveBrowserSession(req);
+    if(!current)return res.status(401).json({code:'SESSION_REQUIRED'});
+    res.json(current.credential.preferences ?? {revision:0,value:null});
+  });
+  router.post('/auth/preferences',requireSameOrigin,(req,res)=>{
+    const current=resolveBrowserSession(req);
+    if(!current)return res.status(401).json({code:'SESSION_REQUIRED'});
+    const revision=current.credential.preferences?.revision ?? 0;
+    if(req.body?.revision!==revision)return res.status(409).json({error:'Preferências atualizadas em outro dispositivo. Reabra as configurações.'});
+    if(!validPreferences(req.body.value))return res.status(422).json({error:'Preferências inválidas.'});
+    current.credential.preferences={revision:revision+1,value:req.body.value};
+    res.json(current.credential.preferences);
+  });
+  router.post('/auth/session/revoke-others',requireSameOrigin,(req,res)=>{
+    const current=resolveBrowserSession(req);
+    if(!current)return res.status(401).json({code:'SESSION_REQUIRED'});
+    for(let i=authSessions.length-1;i>=0;i--){
+      const row=authSessions[i];
+      if(row.credentialId===current.credential.id && row.id!==current.record.id)authSessions.splice(i,1);
+    }
+    return res.sendStatus(204);
+  });
   router.post('/auth/signup', requireSameOrigin, (req, res) => {
+    if(process.env.NODE_ENV==='production' && process.env.AUTH_EMAIL_VERIFICATION_REQUIRED==='true' && !canDeliver())
+      return res.status(503).json({error:'Confirmação por e-mail indisponível. Tente novamente mais tarde.'});
     const name = normalizeFullName(req.body?.name);
     const email = normalizeEmail(req.body?.email);
     const password = String(req.body?.password || '');
@@ -1425,7 +1476,8 @@ export function createGovernanceRouter(options: { dataFile?: string | null } = {
       const token = randomBytes(32).toString('base64url');
       authActionTokens.push({ tokenHash: sha256(token), credentialId: credential.id, kind: 'verify', expiresAt: new Date(Date.now() + 24 * 3_600_000).toISOString() });
       if (process.env.NODE_ENV !== 'production' && process.env.AUTH_DEV_EXPOSE_TOKENS === 'true') developmentToken = token;
-      return res.status(201).json({ verificationRequired: true, deliveryConfigured: false, ...(developmentToken ? { developmentToken } : {}) });
+      if(canDeliver())deliverAfterCommit(res,'verify',email,token);
+      return res.status(canDeliver()?202:201).json({ verificationRequired: true, deliveryConfigured: canDeliver(), ...(developmentToken ? { developmentToken } : {}) });
     }
     const session = createBrowserSession(credential, workspaceId, Boolean(req.body?.remember));
     res.setHeader('Set-Cookie', sessionCookie(session.token, session.maxAgeSeconds));
@@ -1471,7 +1523,8 @@ export function createGovernanceRouter(options: { dataFile?: string | null } = {
 
   router.post('/auth/forgot-password', requireSameOrigin, (req, res) => {
     const email = normalizeEmail(req.body?.email);
-    const generic = { message: 'Se o e-mail estiver cadastrado, as instruções de recuperação serão enviadas.', deliveryConfigured: false };
+    if(process.env.NODE_ENV==='production' && !canDeliver())return res.status(503).json({error:'Recuperação por e-mail indisponível.'});
+    const generic = { message: 'Se o e-mail estiver cadastrado, a solicitação de recuperação será processada.', deliveryConfigured: canDeliver() };
     if (!checkLoginThrottle(`recovery:${req.ip}:${email}`)) return res.status(202).json(generic);
     let credential = isValidEmail(email) ? authCredentials.find(item => item.email === email) : undefined;
     // Legacy workspaces predate credentials. Recovery is the only claim path:
@@ -1488,6 +1541,7 @@ export function createGovernanceRouter(options: { dataFile?: string | null } = {
       for (let index = authActionTokens.length - 1; index >= 0; index -= 1) if (authActionTokens[index].credentialId === credential.id && authActionTokens[index].kind === 'reset') authActionTokens.splice(index, 1);
       const token = randomBytes(32).toString('base64url');
       authActionTokens.push({ tokenHash: sha256(token), credentialId: credential.id, kind: 'reset', expiresAt: new Date(Date.now() + 30 * 60_000).toISOString() });
+      if(canDeliver())deliverAfterCommit(res,'reset',email,token);
       if (process.env.NODE_ENV !== 'production' && process.env.AUTH_DEV_EXPOSE_TOKENS === 'true') developmentToken = token;
     }
     return res.status(202).json({ ...generic, ...(developmentToken ? { developmentToken } : {}) });
@@ -1503,7 +1557,7 @@ export function createGovernanceRouter(options: { dataFile?: string | null } = {
     credential.passwordHash = hashPassword(password);
     credential.verifiedAt = nowIso();
     for (let index = authSessions.length - 1; index >= 0; index -= 1) if (authSessions[index].credentialId === credential.id) authSessions.splice(index, 1);
-    authActionTokens.splice(authActionTokens.indexOf(actionToken), 1);
+    for(let i=authActionTokens.length-1;i>=0;i--)if(authActionTokens[i].credentialId===credential.id)authActionTokens.splice(i,1);
     const session = createBrowserSession(credential, credential.memberships[0].workspaceId, true);
     res.setHeader('Set-Cookie', sessionCookie(session.token, session.maxAgeSeconds));
     return res.json(authPayload(credential, session.record.workspaceId));
@@ -1552,13 +1606,18 @@ export function createGovernanceRouter(options: { dataFile?: string | null } = {
   router.post('/invites/accept', requireSameOrigin, (req, res) => {
     const token = String(req.body?.token || '');
     const password = String(req.body?.password || '');
-    const userId = inviteTokens.get(token);
+    const inviteDigest='sha256:'+sha256(token);
+    const userId = inviteTokens.get(inviteDigest);
     const member = users.find((item) => item.id === userId && item.status === 'invited');
     if (!member) return res.status(404).json({ error: 'Convite inválido ou já utilizado.' });
     if (member.inviteExpiresAt && new Date(member.inviteExpiresAt).getTime() < Date.now()) return res.status(410).json({ error: 'Este convite expirou. Solicite um novo convite ao administrador.' });
     // Same rule as signup and password reset.
     if (!isValidPassword(password)) return res.status(400).json({ error: 'Use ao menos 8 caracteres, com letra maiúscula, minúscula e número.' });
     const memberWorkspace = workspaces.find(item => item.id === member.workspaceId)!;
+    const email = normalizeEmail(member.email);
+    const existingCredential = authCredentials.find(item => item.email === email);
+    if(existingCredential && (!existingCredential.verifiedAt || !passwordMatches(password,existingCredential.passwordHash)))
+      return res.status(403).json({error:'Confirme a senha da conta verificada para aceitar o convite.'});
     if (!subscriptionAccessAllowed(subscriptionForWorkspace(member.workspaceId))) return res.status(402).json({ error: 'A assinatura deste ambiente precisa estar ativa antes do aceite do convite.', code: 'SUBSCRIPTION_REQUIRED' });
     if (memberWorkspace.kind === 'organization') {
       let license = licenses.find(item => item.workspaceId === member.workspaceId && item.status === 'reserved' && item.reservedEmail === member.email);
@@ -1568,9 +1627,7 @@ export function createGovernanceRouter(options: { dataFile?: string | null } = {
     }
     member.status = 'active';
     member.lastAccess = nowIso();
-    inviteTokens.delete(token);
-    const email = normalizeEmail(member.email);
-    const existingCredential = authCredentials.find(item => item.email === email);
+    inviteTokens.delete(inviteDigest);
     if (existingCredential) {
       if (!existingCredential.memberships.some(item => item.workspaceId === member.workspaceId)) existingCredential.memberships.push({ userId: member.id, workspaceId: member.workspaceId });
     } else {
@@ -1811,6 +1868,7 @@ export function createGovernanceRouter(options: { dataFile?: string | null } = {
   });
 
   router.post('/invites', permissionOnly('members.manage'), (req: AuthenticatedRequest, res) => {
+    if(process.env.NODE_ENV==='production' && !canDeliver())return res.status(503).json({error:'Entrega de convites indisponível.'});
     const auth = req.auth!;
     const workspace = workspaces.find((item) => item.id === auth.workspaceId)!;
     if (workspace.kind !== 'organization') return res.status(409).json({ error: 'Contas pessoais não possuem equipe ou licenças.', code: 'PERSONAL_ACCOUNT_NO_TEAM' });
@@ -1832,8 +1890,9 @@ export function createGovernanceRouter(options: { dataFile?: string | null } = {
     const member: WorkspaceMember = { id: id('usr'), workspaceId: auth.workspaceId, name, email, avatar: '', role, status: 'invited', modules: validModules(req.body?.modules), permissions, scope: normalizeScope(req.body?.scope), ...(reserveSeat && availableLicense ? { licenseId: availableLicense.id } : {}), lastAccess: 'Convite pendente', createdAt: invitedAt, invitedAt, inviteExpiresAt };
     users.push(member);
     if (reserveSeat && availableLicense) { availableLicense.status = 'reserved'; availableLicense.reservedEmail = email; availableLicense.updatedAt = nowIso(); }
-    const inviteToken = id('invite');
-    inviteTokens.set(inviteToken, member.id);
+    const inviteToken = randomBytes(32).toString('base64url');
+    inviteTokens.set('sha256:'+sha256(inviteToken), member.id);
+    if(canDeliver())deliverAfterCommit(res,'invite',email,inviteToken);
     addAudit(auth, 'invite.created', 'user:' + member.id, `Convite registrado para ${email}; entrega externa pendente`);
     res.status(201).json({ ...member, ...(process.env.NODE_ENV === 'test' ? { developmentInviteToken: inviteToken } : {}) });
   });
@@ -1866,14 +1925,19 @@ export function createGovernanceRouter(options: { dataFile?: string | null } = {
   });
 
   router.post('/users/:userId/resend-invite', permissionOnly('members.manage'), (req: AuthenticatedRequest, res) => {
+    if(process.env.NODE_ENV==='production' && !canDeliver())return res.status(503).json({error:'Entrega de convites indisponível.'});
     const auth = req.auth!;
     const member = users.find((item) => item.id === req.params.userId && item.workspaceId === auth.workspaceId && item.status === 'invited');
     if (!member) return res.status(404).json({ error: 'Convite pendente não encontrado.' });
     const days = workspaces.find((item) => item.id === auth.workspaceId)!.settings.inviteExpiryDays;
     member.invitedAt = nowIso();
     member.inviteExpiresAt = new Date(Date.now() + days * 86_400_000).toISOString();
+    for(const [digest,memberId] of inviteTokens)if(memberId===member.id)inviteTokens.delete(digest);
+    const replacement=randomBytes(32).toString('base64url');
+    inviteTokens.set('sha256:'+sha256(replacement),member.id);
+    if(canDeliver())deliverAfterCommit(res,'invite',member.email,replacement);
     addAudit(auth, 'invite.resent', 'user:' + member.id, `Prazo do convite renovado para ${member.email}; entrega externa pendente`);
-    res.json(member);
+    res.json({...member,...(process.env.NODE_ENV==='test'?{developmentInviteToken:replacement}:{})});
   });
 
   router.delete('/users/:userId', permissionOnly('members.manage'), (req: AuthenticatedRequest, res) => {
