@@ -40,6 +40,7 @@ async function startServer() {
   const app = express();
   const PORT = Number(process.env.PORT) || 3000;
   const isProduction = process.env.NODE_ENV === 'production' || path.basename(__dirname).toLowerCase() === 'dist';
+  if (isProduction && process.env.NODE_ENV !== 'production') throw new Error('BUNDLED_SERVER_REQUIRES_PRODUCTION');
   devConfiguration(process.env, isProduction);
   const studiosProcess = isProduction ? undefined : await startLocalStudios();
   ownedStudiosProcess = studiosProcess;
@@ -50,6 +51,10 @@ async function startServer() {
   app.use(financialContext);
   app.use(securityHeaders);
   app.use(devNetworkBoundary);
+  app.use('/api', (_req, res, next) => {
+    res.setHeader('Cache-Control', 'private, no-store');
+    next();
+  });
   // Stream uploads and native project responses before the JSON middleware.
   app.use(['/api/v1/studios/v1', '/api/v1/assets'], createStudiosProxy());
   app.use(express.json({
@@ -724,7 +729,7 @@ Monte automaticamente o planejamento completo com cronograma, lista de conteúdo
     developmentVite = vite;
     app.use(vite.middlewares);
   } else {
-    const distPath = path.join(process.cwd(), 'dist');
+    const distPath = path.join(process.cwd(), 'dist', 'web');
     app.use(express.static(distPath));
     app.get('*', (_req, res) => {
       res.sendFile(path.join(distPath, 'index.html'));

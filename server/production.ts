@@ -19,6 +19,8 @@ export function validateProductionEnvironment() {
   if (process.env.NODE_ENV !== 'production') return;
 
   const failures: string[] = [];
+  if (process.env.VERCEL === '1') failures.push('PERSISTENT_BACKEND_REQUIRED');
+  if (process.env.CLICKO_DEV_AUTH_BYPASS === 'true' || process.env.AUTH_DEV_EXPOSE_TOKENS === 'true') failures.push('DEV_AUTH_FORBIDDEN');
   const publicUrlValue = process.env.PUBLIC_APP_URL?.trim();
   let publicUrl: URL | undefined;
 
@@ -26,6 +28,7 @@ export function validateProductionEnvironment() {
   else {
     try {
       publicUrl = new URL(publicUrlValue);
+      if (publicUrl.username || publicUrl.password || publicUrl.hostname === '[::1]') failures.push('PUBLIC_APP_URL_INVALID');
       if (publicUrl.protocol !== 'https:') failures.push('PUBLIC_APP_URL_HTTPS_REQUIRED');
       if (['localhost', '127.0.0.1', '::1'].includes(publicUrl.hostname)) failures.push('PUBLIC_APP_URL_PUBLIC_HOST_REQUIRED');
       if (publicUrl.pathname !== '/' || publicUrl.search || publicUrl.hash) failures.push('PUBLIC_APP_URL_ORIGIN_REQUIRED');
@@ -34,6 +37,13 @@ export function validateProductionEnvironment() {
 
   if (process.env.SOCIAL_STORAGE_DRIVER !== 'postgres') failures.push('SOCIAL_STORAGE_DRIVER_POSTGRES_REQUIRED');
   if (!configured('SOCIAL_DATABASE_URL')) failures.push('SOCIAL_DATABASE_URL_REQUIRED');
+  else {
+    try {
+      const db = new URL(process.env.SOCIAL_DATABASE_URL!);
+      if (!['postgres:', 'postgresql:'].includes(db.protocol) || [...db.searchParams.keys()].some(key => /^(ssl|uselibpqcompat)/i.test(key)))
+        failures.push('SOCIAL_DATABASE_TLS_OVERRIDE_FORBIDDEN');
+    } catch { failures.push('SOCIAL_DATABASE_URL_INVALID'); }
+  }
   if (!configured('SOCIAL_DATABASE_SSL') || process.env.SOCIAL_DATABASE_SSL === 'disable') failures.push('SOCIAL_DATABASE_SSL_REQUIRED');
   try { createTokenCipherFromEnvironment(); } catch { failures.push('SOCIAL_TOKEN_ENCRYPTION_KEY_INVALID'); }
 

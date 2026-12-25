@@ -1,5 +1,9 @@
 # Devlog
 
+## 25/12/2026 · Preparação da homologação 02
+
+Base oficial 4916a08. Integração seletiva, sem publicação. Ver [[Homologação pública 02]] para os contratos divergentes, testes Chrome, PostgreSQL 18, build, TypeScript e pendências.
+
 Adicione a entrada mais recente no topo. Quando uma mudança afetar um fluxo, atualize também a nota correspondente e o [[Roadmap]].
 
 ## 12/12/2026 · Acesso compartilhado aos cofres

@@ -1,5 +1,7 @@
 # Mapa do produto
 
+Infraestrutura e separação de ambientes: [[Homologação pública 02]].
+
 A Clicko reúne contexto de marca, planejamento, criação de conteúdo e acompanhamento da operação. Consulte o estado de cada entrega no [[Roadmap]].
 
 | Área | O que faz | Onde começar |

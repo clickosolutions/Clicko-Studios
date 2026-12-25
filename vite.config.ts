@@ -22,6 +22,7 @@ function checkPublicDocuments(directory: string) {
 export default defineConfig(() => {
   let root: string;
   return {
+    build: { outDir: 'dist/web' },
     plugins: [
       {
         name: 'clicko-public-files',

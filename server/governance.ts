@@ -755,10 +755,16 @@ function checkLoginThrottle(key: string, limit = 8) {
 // Compared when the e-mail has no credential, so a missing account costs the same scrypt work.
 const UNKNOWN_ACCOUNT_PASSWORD_HASH = hashPassword(randomBytes(16).toString('base64url'));
 
-function requireSameOrigin(req: Request, res: Response, next: NextFunction) {
+export function requireSameOrigin(req: Request, res: Response, next: NextFunction) {
   const origin = req.header('origin');
+  if (req.header('sec-fetch-site') === 'cross-site') return res.status(403).json({ code: 'ORIGIN_DENIED' });
   if (origin) {
-    try { if (new URL(origin).host !== req.header('host')) return res.status(403).json({ error: 'Origem da solicitação não autorizada.' }); }
+    try {
+      const expected = process.env.NODE_ENV === 'production'
+        ? new URL(process.env.PUBLIC_APP_URL || '').origin
+        : `${req.protocol}://${req.get('host')}`;
+      if (origin !== expected) return res.status(403).json({ error: 'Origem da solicitação não autorizada.' });
+    }
     catch { return res.status(403).json({ error: 'Origem da solicitação inválida.' }); }
   }
   next();

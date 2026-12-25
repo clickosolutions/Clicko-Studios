@@ -93,7 +93,8 @@ function trustedMutationOrigin(req: Request, origin: string) {
 
 function safeReturnTo(value: unknown) {
   const candidate = String(value || '/connected-accounts');
-  return candidate.startsWith('/') && !candidate.startsWith('//') ? candidate : '/connected-accounts';
+  if (!candidate.startsWith('/') || candidate.startsWith('//') || /[\\\u0000-\u0020\u007f]/.test(candidate)) return '/connected-accounts';
+  return candidate;
 }
 
 function isoDateTimestamp(value: string, endOfDay = false) {
@@ -120,7 +121,7 @@ function providerContext(provider: SocialProvider, fetcher: FetchLike) {
 function validRedirectUri(value: string) {
   try {
     const url = new URL(value);
-    if (url.pathname !== '/api/integrations/oauth/callback') return false;
+    if (url.pathname !== '/api/integrations/oauth/callback' || url.username || url.password || url.search || url.hash) return false;
     if (process.env.NODE_ENV === 'production') return url.protocol === 'https:';
     return url.protocol === 'https:' || (url.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(url.hostname));
   } catch { return false; }
@@ -359,10 +360,10 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
     const state = await repository.consumeState(stateHash, now());
     if (!state) return res.status(400).send('Autorização expirada ou inválida. Volte à Clicko e tente novamente.');
     res.setHeader('Set-Cookie', clearOauthBindingCookie());
-    const destination = new URL(state.returnTo, applicationOrigin(req));
+    const destination = new URL(safeReturnTo(state.returnTo), applicationOrigin(req));
     destination.searchParams.set('integration', state.provider);
     if (req.query.error) {
-      await repository.audit({ ownerType: state.ownerType, ownerId: state.ownerId, actorId: state.actorId, provider: state.provider, action: 'oauth_cancelled', outcome: 'failure', code: String(req.query.error).slice(0, 80) }, new Date(now()).toISOString());
+      await repository.audit({ ownerType: state.ownerType, ownerId: state.ownerId, actorId: state.actorId, provider: state.provider, action: 'oauth_cancelled', outcome: 'failure', code: req.query.error === 'access_denied' ? 'access_denied' : 'provider_error' }, new Date(now()).toISOString());
       destination.searchParams.set('status', 'error');
       destination.searchParams.set('reason', 'authorization_denied');
       return res.redirect(destination.toString());
@@ -396,7 +397,8 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
         }, now());
         await repository.audit({ ownerType: state.ownerType, ownerId: state.ownerId, actorId: state.actorId, provider: state.provider, action: 'resources_discovered', outcome: 'success' }, timestamp);
         destination.searchParams.set('status', 'selection_required');
-        destination.searchParams.set('selection', selectionToken);
+        // Keep the one-time selector out of proxy request URLs and referrers.
+        destination.hash = new URLSearchParams({ selection: selectionToken }).toString();
         destination.searchParams.set('count', String(pendingAccounts.length));
         return res.redirect(destination.toString());
       }
@@ -427,9 +429,9 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
     return next();
   });
 
-  router.get('/oauth/selections/:selectionToken', permissionOnly('connections.manage'), async (req: AuthenticatedRequest, res) => {
+  router.get('/oauth/selections', permissionOnly('connections.manage'), async (req: AuthenticatedRequest, res) => {
     try {
-      const token = String(req.params.selectionToken || '');
+      const token = req.get('X-Clicko-Selection') || '';
       if (!/^[A-Za-z0-9_-]{32,256}$/.test(token)) throw new SocialIntegrationError('SOCIAL_SELECTION_INVALID', 400, 'A seleção de contas expirou ou é inválida.');
       const selection = await repository.selection(sha256(token), ownerFor(req), req.auth!.user.id, now());
       if (!selection) throw new SocialIntegrationError('SOCIAL_SELECTION_INVALID', 404, 'A seleção de contas expirou ou é inválida.');
@@ -438,9 +440,9 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
     } catch (error) { return respondError(res, error); }
   });
 
-  router.post('/oauth/selections/:selectionToken', permissionOnly('connections.manage'), async (req: AuthenticatedRequest, res) => {
+  router.post('/oauth/selections', permissionOnly('connections.manage'), async (req: AuthenticatedRequest, res) => {
     try {
-      const token = String(req.params.selectionToken || '');
+      const token = req.get('X-Clicko-Selection') || '';
       if (!/^[A-Za-z0-9_-]{32,256}$/.test(token)) throw new SocialIntegrationError('SOCIAL_SELECTION_INVALID', 400, 'A seleção de contas expirou ou é inválida.');
       const owner = ownerFor(req);
       const pending = await repository.selection(sha256(token), owner, req.auth!.user.id, now());

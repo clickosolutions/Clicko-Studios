@@ -4,6 +4,7 @@ Atualizado em 05/12/2026. Cada item precisa de uma evidência de conclusão. Qua
 
 | Entrega | Estado | Evidência ou critério de aceite |
 |---|---|---|
+| Homologação pública 02 | Parcial, somente local | [[Homologação pública 02]] — validar a origem publicada, a persistência e o proxy antes de publicar |
 | Ancoragem de motion a superfície filmada | Preparo por chroma integrado ao MCP | Cantos e matte saem do mesmo vídeo e preservam a versão de origem. O fluxo manual continua disponível para tomadas sem marcador. Veja [[Estúdio de Vídeo#Ancoragem a uma superfície filmada]] |
 | Composição de motion no corte e acabamento de imagem | Implementada e validada localmente | Referência de composição versionada, grupos e máscaras, acabamento na resolução de saída e A/B de seis segundos no MCP com acervo. A avaliação estética em filme segue aberta. Veja [[Estúdio de Vídeo#Composição visual editável]] |
 | Guias de motion | Catálogo validado localmente | 75 guias instalados. A API disponibiliza 71 guias das revisões verificadas, 10 fichas do inventário e cinco cartões internos. Pendente seleção pelo Claude real. Veja [[Estúdio de Vídeo]] |

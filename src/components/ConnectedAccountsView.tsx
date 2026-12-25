@@ -236,14 +236,21 @@ export function ConnectedAccountsView() {
     const integration = params.get('integration') as VisiblePlatform | null;
     const status = params.get('status');
     if (!integration || !socialPlatforms.some((platform) => platform.id === integration)) return;
+    const token = new URLSearchParams(window.location.hash.slice(1)).get('selection') || '';
     window.history.replaceState({}, '', '/connected-accounts');
     const account = ensureAccount(integration);
     if (status === 'selection_required') {
-      const token = params.get('selection') || '';
-      fetch(`/api/integrations/oauth/selections/${encodeURIComponent(token)}`, { headers: integrationHeaders })
+      if (!/^[A-Za-z0-9_-]{32,256}$/.test(token)) {
+        setFeedback({ tone: 'error', message: 'Seleção inválida. Inicie a conexão novamente.' });
+        return;
+      }
+      const requestedWorkspace = activeWorkspace.id;
+      fetch('/api/integrations/oauth/selections', { headers: { ...integrationHeaders, 'X-Clicko-Selection': token } })
         .then(async response => {
           const data = await response.json().catch(() => ({}));
           if (!response.ok || !Array.isArray(data.accounts)) throw new Error(data.error || 'A seleção de contas expirou. Inicie a conexão novamente.');
+          if (scopeRef.current !== requestedWorkspace) return;
+          if (data.provider !== integration) throw new Error('A rede retornada não corresponde à autorização.');
           const available = data.accounts as PendingOAuthAccount[];
           setPendingSelection({ token, provider: integration, accounts: available });
           setSelectedPendingIds(available.map(item => item.providerAccountId));
@@ -280,8 +287,8 @@ export function ConnectedAccountsView() {
     const requestedWorkspace = activeWorkspace.id;
     setSelectingAccounts(true);
     try {
-      const response = await fetch(`/api/integrations/oauth/selections/${encodeURIComponent(pendingSelection.token)}`, {
-        method: 'POST', headers: integrationHeaders, body: JSON.stringify({ providerAccountIds: selectedPendingIds }),
+      const response = await fetch('/api/integrations/oauth/selections', {
+        method: 'POST', headers: { ...integrationHeaders, 'X-Clicko-Selection': pendingSelection.token }, body: JSON.stringify({ providerAccountIds: selectedPendingIds }),
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || 'Não foi possível concluir a seleção.');
