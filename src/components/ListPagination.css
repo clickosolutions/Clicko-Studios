@@ -1,0 +1,8 @@
+.clicko-list-pagination { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; margin-top:16px; color:inherit; font-size:12px; }
+.clicko-list-pagination > span { opacity:.75; }
+.clicko-list-pagination > div { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
+.clicko-list-pagination button { display:inline-flex; align-items:center; justify-content:center; gap:4px; min-height:40px; padding:7px 9px; border:1px solid #80808045; border-radius:8px; color:inherit; background:transparent; }
+.clicko-list-pagination button:hover:not(:disabled) { background:#80808018; }
+.clicko-list-pagination button:disabled { opacity:.4; cursor:not-allowed; }
+.clicko-list-pagination button:focus-visible { outline:2px solid var(--clicko-accent,#ff7f50); outline-offset:2px; }
+@media(max-width:480px) { .clicko-list-pagination { align-items:flex-start; flex-direction:column; } }

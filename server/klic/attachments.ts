@@ -1,10 +1,12 @@
 import { randomUUID } from 'node:crypto';
+import { createRequire } from 'node:module';
+import path from 'node:path';
 import { Readable } from 'node:stream';
-import { PDFParse } from 'pdf-parse';
-import ExcelJS from 'exceljs';
-import mammoth from 'mammoth';
 import { unzipSync } from 'fflate';
 import { ATTACHMENT_LIMITS, validateFile, type ChatFile } from '../../src/klic/conversation';
+
+// Match the CJS worker in both environments without loading unrelated parsers.
+const loadParser = createRequire(path.resolve('package.json'));
 
 const MAX_EXTRACTED = 500000;
 function utf8(buffer: Buffer) {
@@ -46,8 +48,12 @@ export async function prepareFiles(input: unknown): Promise<ChatFile[]> {
     let text: string | undefined;
     if (['xlsx','docx'].includes(extension)) checkZip(bytes);
     if (extension === 'txt') text = utf8(bytes);
-    if (extension === 'docx') text = (await mammoth.extractRawText({ buffer: bytes })).value;
+    if (extension === 'docx') {
+      const mammoth = loadParser('mammoth') as typeof import('mammoth');
+      text = (await mammoth.extractRawText({ buffer: bytes })).value;
+    }
     if (extension === 'pdf') {
+      const { PDFParse } = loadParser('pdf-parse') as typeof import('pdf-parse');
       const parser = new PDFParse({ data: new Uint8Array(bytes) });
       try {
         const info = await parser.getInfo();
@@ -58,6 +64,7 @@ export async function prepareFiles(input: unknown): Promise<ChatFile[]> {
       } finally { await parser.destroy(); }
     }
     if (extension === 'xlsx' || extension === 'csv') {
+      const ExcelJS = loadParser('exceljs') as typeof import('exceljs');
       const book = new ExcelJS.Workbook();
       if (extension === 'xlsx') await book.xlsx.load(bytes as any);
       else {

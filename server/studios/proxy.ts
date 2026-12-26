@@ -50,6 +50,11 @@ export function createStudiosProxy(options: { origin?: string; secret?: string; 
   const origin = new URL(options.origin || process.env.CLICKO_STUDIOS_ORIGIN || 'http://127.0.0.1:8000');
   const secret = options.secret || studioBridgeSecret();
   const upstreamFetch = options.fetch || fetch;
+  const libraryRoute = (req: express.Request) => {
+    try {
+      return /^\/library\/(?:folders(?:\/[^/]+)?|(?:creations\/(image|video)|uploads)(?:\/[^/]+\/(content|folder|details|trash|duplicate|purge))?)\/?$/.exec(decodeURIComponent(req.path));
+    } catch { return null; }
+  };
   const imageJobRoute = (req: express.Request) => {
     if (req.method !== 'POST' || req.header('x-clicko-studio-module') !== 'create-image') return null;
     // FastAPI matches decoded paths too; encoded static segments must not bypass metering.
@@ -74,6 +79,7 @@ export function createStudiosProxy(options: { origin?: string; secret?: string; 
   const canonicalJsonRoute = (req: express.Request) => {
     try {
       const path = decodeURIComponent(req.path);
+      if (libraryRoute(req)) return ['POST','PUT'].includes(req.method) && path.replace(/\/$/, '') !== '/library/uploads';
       return (req.method === 'PUT' && /^\/copy\/(?:project|document)\/[^/]+\/?$/.test(path))
         || (['PUT', 'POST'].includes(req.method) && /^\/materials\/(?:project|document)\/[^/]+\/(?:kits\/[^/]+|binding|preview|apply|cutout|import|effects)\/?$/.test(path))
         || (req.method === 'POST' && /^\/documents\/?$/.test(path))
@@ -91,8 +97,9 @@ export function createStudiosProxy(options: { origin?: string; secret?: string; 
   // Media elements cannot attach custom headers. Only this read-only, scoped
   // video delivery route accepts equivalent query context; session checks remain mandatory.
   router.use((req, _res, next) => {
-    if (req.method === 'GET' && /^\/video\/library\/[^/]+\/content$/.test(req.path)) {
-      req.headers['x-clicko-studio-module'] = 'create-video';
+    const library = libraryRoute(req);
+    if (req.method === 'GET' && (library?.[2] === 'content' || /^\/video\/library\/[^/]+\/content$/.test(req.path))) {
+      req.headers['x-clicko-studio-module'] = library ? (library[1] ? 'create-'+library[1] : 'library') : 'create-video';
       if (typeof req.query.workspaceId === 'string') req.headers['x-workspace-id'] = req.query.workspaceId;
       if (typeof req.query.clientId === 'string') req.headers['x-clicko-client-id'] = req.query.clientId;
     }
@@ -116,10 +123,16 @@ export function createStudiosProxy(options: { origin?: string; secret?: string; 
     const auth = (req as express.Request & { auth: AuthContext }).auth;
     const module = req.header('x-clicko-studio-module');
     const clientId = req.header('x-clicko-client-id') || null;
-    if (module !== 'create-image' && module !== 'create-video') return res.status(400).json({ detail: 'Selecione a aba Imagem ou Vídeo.', code: 'STUDIOS_MODULE_REQUIRED' });
+    const library = libraryRoute(req);
+    if (module !== 'create-image' && module !== 'create-video' && !(module === 'library' && library && !library[1])) return res.status(400).json({ detail: 'Selecione a aba Imagem ou Vídeo.', code: 'STUDIOS_MODULE_REQUIRED' });
     try {
+      if (library) {
+        assertGovernanceAccess(auth, { module: 'library', clientId });
+        res.setHeader('X-Content-Type-Options','nosniff');
+      }
       const permission = /\/decisions$/.test(req.path) ? 'content.approve'
         : ['GET', 'HEAD'].includes(req.method) ? undefined
+          : library && req.method === 'POST' && (library[2] === 'duplicate' || /^\/library\/uploads\/?$/.test(req.path)) ? 'content.create'
           : req.method === 'POST' && /\/projects$|\/documents$|\/upload$/.test(req.path) ? 'content.create' : 'content.edit';
       assertGovernanceAccess(auth, { module, clientId, permission });
       readStudioWorkspace(auth, clientId);

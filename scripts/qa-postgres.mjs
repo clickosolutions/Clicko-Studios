@@ -29,11 +29,48 @@ try {
     await admin.query('REVOKE INSERT,UPDATE,DELETE ON clicko_schema_migrations FROM clicko_runtime');
   }finally{await admin.end();}
   process.env.CLICKO_QA_IDENTITY_PG=process.env.SOCIAL_DATABASE_URL;
+  process.env.CLICKO_QA_IDENTITY_BACKUP=join(dir,'identity.dump');
   process.env.SOCIAL_DATABASE_URL='postgresql://clicko_runtime:'+runtimePassword+'@127.0.0.1:56439/postgres';
   run(process.execPath,['--import','tsx','--test','server/security/identity.postgres.ts']);
   run(process.execPath,['--import','tsx','scripts/qa-social-store.mjs']);
   const env={...process.env,PGHOST:'127.0.0.1',PGPORT:'56439',PGUSER:'qa',PGPASSWORD:password,PGDATABASE:'postgres'};
   const pg=(bin,args)=>execFileSync(bin,args,{env,encoding:'utf8',windowsHide:true});
+  function verifyMediaMigrations(){
+    if(pg('psql',['-X','-w','-At','-c',"SELECT count(*) FROM pg_available_extensions WHERE name='vector'"]).trim()!=='1')
+      throw Error('MEDIA_MIGRATIONS_REQUIRE_PGVECTOR');
+    for(const [database,revision] of [['qa_library','0029_studio_library_parents'],['qa_delivery','0029_timeline_delivery_lookup']]){
+      pg('createdb',['-w',database]);
+      const url='postgresql+psycopg://qa@127.0.0.1:56439/'+database;
+      const program=[
+        'from app.config import get_settings',
+        'from os import environ',
+        'assert get_settings().database_url == environ["QA_EXPECTED_URL"]',
+        'from alembic.config import Config',
+        'from alembic import command',
+        'cfg=Config("alembic.ini")',
+        'command.upgrade(cfg,"'+revision+'")',
+        'command.upgrade(cfg,"head")',
+        'command.upgrade(cfg,"head")'
+      ].join('\n');
+      execFileSync(process.env.CLICKO_QA_PYTHON,['-B','-c',program],{
+        cwd:join(process.cwd(),'backend'),windowsHide:true,stdio:'inherit',
+        env:{...env,DATABASE_URL:url,QA_EXPECTED_URL:url}
+      });
+      const head=pg('psql',['-X','-w','-At','-d',database,'-c','SELECT version_num FROM alembic_version']).trim();
+      if(head!=='0030_merge_library_delivery')throw Error('CATALOG_HEAD_MISMATCH');
+      console.info('PASS Alembic',revision,'->',head);
+    }
+  }
+  pg('createdb',['-w','qa_identity_restore']);
+  pg('pg_restore',['-w','--single-transaction','--no-owner','-d','qa_identity_restore',process.env.CLICKO_QA_IDENTITY_BACKUP]);
+  const query=sql=>pg('psql',['-X','-w','-At','-d','qa_identity_restore','-c',sql]).trim();
+  const schema=query("SELECT nspname FROM pg_namespace WHERE nspname LIKE 'auth_test_%'");
+  if(!/^auth_test_[0-9a-f]{32}$/.test(schema))throw Error('IDENTITY_RESTORE_SCHEMA');
+  if(query('SELECT count(*) FROM '+schema+'.identity_account')!=='1' ||
+     query('SELECT count(*) FROM '+schema+'.identity_session')!=='1' ||
+     query("SELECT document#>>'{authCredentials,0,preferences,revision}' FROM "+schema+".identity_state")!=='1')
+    throw Error('IDENTITY_RESTORE_INCOMPLETE');
+  console.info('PASS identity restore: account, session and preference revision');
   const backup=join(dir,'social.dump');
   pg('pg_dump',['-w','-Fc','-f',backup]);
   pg('createdb',['-w','qa_restore']);
@@ -44,6 +81,7 @@ try {
   if(pg('psql',['-X','-w','-At','-d','qa_restore','-c','SELECT count(*) FROM clicko_social_connections']).trim()!=='1')
     throw Error('RESTORE_CONNECTION_MISSING');
   console.info('PASS isolated restore, social migration marker found');
+  if(process.env.CLICKO_QA_PYTHON)verifyMediaMigrations();
 } finally {
   run('pg_ctl',['-D',db,'-m','fast','-w','stop']);
   // Only the newly created isolated cluster, once shutdown has succeeded.

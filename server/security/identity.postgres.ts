@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID,randomBytes} from 'node:crypto';
 import {Pool} from 'pg';
+import {execFileSync} from 'node:child_process';
 import express from 'express';
 import {initialIdentity,createGovernanceRouter,closeIdentity} from '../governance';
 import {IdentityStore,identityConfig,migrateIdentity} from './identity';
@@ -107,4 +108,10 @@ test('identity PostgreSQL: migration, HTTP signup, encrypted outbox, commit, res
   assert.equal(rejected.status,503);
   assert.equal(rejected.headers.get('set-cookie'),null);
   assert.equal((await pool.query('SELECT FROM identity_session')).rowCount,1);
+  if(process.env.CLICKO_QA_IDENTITY_BACKUP){
+    const pg=new URL(url!);
+    execFileSync('pg_dump',['-w','-Fc','-n',schema,'-f',process.env.CLICKO_QA_IDENTITY_BACKUP],{
+      env:{...process.env,PGHOST:pg.hostname,PGUSER:pg.username,PGPASSWORD:pg.password,PGPORT:pg.port,PGDATABASE:pg.pathname.slice(1)}
+    });
+  }
 });

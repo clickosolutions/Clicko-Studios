@@ -604,6 +604,7 @@ export interface StrategyCampaign {
 }
 
 export interface LibraryAsset {
+  libraryFolderId?: string | null;
   id: string;
   workspaceId: string;
   title: string;

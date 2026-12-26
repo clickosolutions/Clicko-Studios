@@ -237,6 +237,7 @@ test('social OAuth persists encrypted tokens, isolates owners, refreshes, valida
   const scheduleId = (await scheduled.json()).publication.id;
   assert.equal((await request('/publications/schedule', { method: 'POST', body: scheduleBody })).status, 200);
   const rescheduledAt = new Date(currentTime + 120_000).toISOString();
+  assert.equal((await request(`/publications/scheduled/${scheduleId}`, {method:'PATCH',body:JSON.stringify({scheduledAt:rescheduledAt.slice(0,-1)})})).status,400);
   assert.equal((await request(`/publications/scheduled/${scheduleId}`, { method: 'PATCH', body: JSON.stringify({ scheduledAt: new Date(currentTime - 1).toISOString() }) })).status, 400);
   assert.equal((await fetch(`${base}/publications/scheduled/${scheduleId}`, { method: 'PATCH', headers: personal, body: JSON.stringify({ scheduledAt: rescheduledAt }) })).status, 404);
   const rescheduled = await request(`/publications/scheduled/${scheduleId}`, { method: 'PATCH', body: JSON.stringify({ scheduledAt: rescheduledAt }) });
@@ -418,6 +419,17 @@ test('token encryption authenticates ciphertext and provider capabilities follow
 
   const providers = socialProviderRegistry();
   assert.deepEqual([...providers.keys()], ['instagram', 'facebook', 'tiktok', 'youtube', 'linkedin', 'threads', 'pinterest', 'x']);
+  for(const [name,provider] of providers){
+    const redirectUri='https://app.example.test/api/integrations/oauth/callback';
+    const url=new URL(provider.authorizationUrl({credentials:{clientId:'fixture',clientSecret:'fixture-private',redirectUri},
+      state:'one-time-test',redirectUri,codeChallenge:'test-challenge'}));
+    assert.equal(url.protocol,'https:',name);
+    assert.equal(url.searchParams.get('state'),'one-time-test',name);
+    assert.equal(url.searchParams.get('redirect_uri'),redirectUri,name);
+    assert.ok(!url.href.includes('fixture-private'),name);
+    const caps=provider.capabilities([]);
+    assert.ok(!caps.canPublishImage && !caps.canPublishVideo && !caps.canPublishText,name);
+  }
   assert.equal(providers.get('youtube')!.capabilities(['https://www.googleapis.com/auth/youtube.upload']).canPublishVideo, false);
   assert.equal(providers.get('youtube')!.capabilities(['https://www.googleapis.com/auth/youtube.readonly']).canPublishVideo, false);
   assert.equal(providers.get('youtube')!.capabilities(['https://www.googleapis.com/auth/youtube.readonly']).canReadAnalytics, true);

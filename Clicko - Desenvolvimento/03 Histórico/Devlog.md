@@ -1,5 +1,9 @@
 # Devlog
 
+## 26/12/2026 — [[Estabilização 04]]
+
+Reintegração seletiva da Biblioteca, testes da ponte privada, recuperação PostgreSQL de identidade, limites de voz e anexos, agendamentos e contratos sociais. Sem publicação, DNS, cobrança ou alteração dos editores.
+
 ## 25/12/2026 · Estabilização local 03
 
 Na branch integracao/homologacao-02, sobre 1abd100: identidade PostgreSQL, preferências revisionadas, fila de e-mail, migração do Radar e atualizações pontuais de dependências. Evidências e limitações em [[Homologação pública 03]]. Sem publicação.

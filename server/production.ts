@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import type { NextFunction, Request, Response } from 'express';
 import { createTokenCipherFromEnvironment } from './integrations/crypto';
+import { identityConfig } from './security/identity';
+import { mailSettings } from './security/authMail';
 
 const providerVariables = [
   ['META', 'META_APP_ID', 'META_APP_SECRET', 'META_REDIRECT_URI'],
@@ -19,6 +21,23 @@ export function validateProductionEnvironment() {
   if (process.env.NODE_ENV !== 'production') return;
 
   const failures: string[] = [];
+  try {
+    const dsn=process.env.AUTH_DATABASE_URL || '';
+    identityConfig(dsn);
+    const identity=new URL(dsn);
+    const social=process.env.SOCIAL_DATABASE_URL;
+    if(!identity.hostname || identity.pathname.length<2)failures.push('IDENTITY_DATABASE_REQUIRED');
+    if(social && URL.canParse(social)){
+      const other=new URL(social);
+      if(identity.hostname.toLowerCase()===other.hostname.toLowerCase() &&
+        (identity.port||'5432')===(other.port||'5432') &&
+        decodeURIComponent(identity.pathname)===decodeURIComponent(other.pathname))
+        failures.push('IDENTITY_DATABASE_SEPARATION_REQUIRED');
+    }
+  } catch { failures.push('AUTH_DATABASE_URL_INVALID'); }
+  if(configured('AUTH_MIGRATION_DATABASE_URL')) failures.push('MIGRATION_ROLE_FORBIDDEN_IN_RUNTIME');
+  if((process.env.AUTH_EMAIL_VERIFICATION_REQUIRED==='true'||process.env.AUTH_MAIL_VALIDATED==='true')&&!mailSettings())
+    failures.push('AUTH_MAIL_NOT_VALIDATED');
   if (process.env.VERCEL === '1') failures.push('PERSISTENT_BACKEND_REQUIRED');
   if (process.env.CLICKO_DEV_AUTH_BYPASS === 'true' || process.env.AUTH_DEV_EXPOSE_TOKENS === 'true') failures.push('DEV_AUTH_FORBIDDEN');
   const publicUrlValue = process.env.PUBLIC_APP_URL?.trim();

@@ -158,7 +158,8 @@ async function startServer() {
   app.get('/api/ready', async (_req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     try {
-      await identityPool?.query('SELECT revision FROM identity_state WHERE singleton');
+      if(identityPool && (await identityPool.query('SELECT revision FROM identity_state WHERE singleton')).rowCount!==1)
+        throw Error('IDENTITY_STATE_MISSING');
       const [, studios] = await Promise.all([socialIntegrationReadiness(), studiosReadiness()]);
       const development = await devBridgeStatus();
       const ready = studios.status === 'ready' && (!development || development.bridge);

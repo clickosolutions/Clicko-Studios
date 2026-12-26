@@ -35,7 +35,7 @@ def bridge_claims(credentials: HTTPAuthorizationCredentials | None):
             issuer="clicko-governance",
             options={"require": ["exp", "iat", "sub", "workspaceId", "module"]},
         )
-        if payload.get("type") != "studio_bridge" or payload["module"] not in {"create-image", "create-video"}:
+        if payload.get("type") != "studio_bridge" or payload["module"] not in {"create-image", "create-video", "library"}:
             raise ValueError("Invalid studio context")
         return payload
     except (jwt.InvalidTokenError, ValueError, KeyError) as exc:
@@ -58,6 +58,15 @@ def bridge_user(
     )
     request.state.studio_media_admission = claims.get("mediaAdmission")
     workspace_id, user_id = scoped_ids(claims)
+    library = "/api/v1/studios/v1/library/"
+    if request.url.path.startswith(library):
+        request.state.studio_workspace_id = workspace_id
+        request.state.library_video_access = "create-video" in claims.get("allowedModules", [])
+        route = request.url.path.removeprefix(library).split("/")
+        if route[0] == "creations" and claims["module"] != "create-" + route[1]:
+            raise HTTPException(403, "Formato indisponível nesta sessão.")
+    elif claims["module"] == "library":
+        raise HTTPException(403, "Esta sessão é exclusiva da Biblioteca.")
     if request.url.path.startswith("/api/v1/studios/v1/video/") and claims["module"] != "create-video":
         raise HTTPException(403, "Abra o Studio de Vídeo para esta operação.")
     # Format and engine selection cannot escalate an image-only account into Video.
@@ -207,6 +216,8 @@ async def studio_body_context(request: Request, call_next):
 
 
 include_studio_routes(app)
+from .routers import studio_library
+app.include_router(studio_library.router, prefix="/api/v1")
 app.include_router(assets.router, prefix="/api/v1")
 app.include_router(health.router)
 app.include_router(internal_finance.router)
