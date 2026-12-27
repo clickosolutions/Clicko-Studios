@@ -41,7 +41,7 @@ Valores indicativos em USD/mês, sem impostos, tráfego adicional, processamento
 - Alternativa: [VPS Linux](https://www.digitalocean.com/pricing/droplets) 2 GiB/1 vCPU cerca de US$ 12, com [PG gerenciado](https://www.digitalocean.com/pricing/managed-databases) a partir de cerca de US$ 15, total de referência US$ 27+; armazenamento, snapshots e máquinas para workers à parte. Dimensionar por carga, não assumir que a máquina básica suporta mídia. Caddy/TLS, firewall, atualizações, supervisão, backups e capacidade ficam sob responsabilidade da equipe. PG na própria VPS reduz a conta mas compartilha falhas.
 - [Render Free](https://render.com/docs/free): US$ 0, suspensão por inatividade, disco efêmero e limitações do banco gratuito. Descartado para operação contínua; plano pago precisa de banco, armazenamento e workers dimensionados separadamente.
 
-Dockerfile: build Node 22, worker e SQL incluídos na imagem, processo node não root, montar /app/.clicko-data gravável e persistente. NODE_ENV=production, PORT=3000, PUBLIC_APP_URL=https://clicko-studios.vercel.app, SOCIAL_STORAGE_DRIVER=postgres, SOCIAL_DATABASE_SSL=require, SOCIAL_TOKEN_ENCRYPTION_KEY e, na rotação, SOCIAL_TOKEN_ENCRYPTION_PREVIOUS_KEYS. CLICKO_KLIC_DATA_FILE e CLICKO_CONVERSATIONS_DIR no volume, chaves de IA somente no servidor, nenhum bypass DEV. CLICKO_STUDIOS_ORIGIN e CLICKO_STUDIOS_BRIDGE_SECRET na rede privada da ponte já existente. Verificar /api/health e /api/ready (inclui Studios), reinício, 401 e logs sem dados confidenciais. Docker indisponível aqui; validar imagem e permissões no host antes de usar.
+Dockerfile: build Node 22, worker e SQL incluídos na imagem, processo node não root, montar /app/.clicko-data gravável e persistente. NODE_ENV=production, PORT=3000, PUBLIC_APP_URL={PUBLIC_APP_URL}, SOCIAL_STORAGE_DRIVER=postgres, SOCIAL_DATABASE_SSL=require, SOCIAL_TOKEN_ENCRYPTION_KEY e, na rotação, SOCIAL_TOKEN_ENCRYPTION_PREVIOUS_KEYS. CLICKO_KLIC_DATA_FILE e CLICKO_CONVERSATIONS_DIR no volume, chaves de IA somente no servidor, nenhum bypass DEV. CLICKO_STUDIOS_ORIGIN e CLICKO_STUDIOS_BRIDGE_SECRET na rede privada da ponte já existente. Verificar /api/health e /api/ready (inclui Studios), reinício, 401 e logs sem dados confidenciais. Docker indisponível aqui; validar imagem e permissões no host antes de usar.
 
 ## Biblioteca — PARCIAL
 
@@ -53,7 +53,7 @@ Vite local não é proxy de produção. Preservar deploy/homologacao.json e usar
 
 ## OAuth — IMPLEMENTADO, AGUARDANDO CONFIGURAÇÃO; 0/8 homologadas
 
-Callback de todas as variáveis de retorno e do painel do app: https://clicko-studios.vercel.app/api/integrations/oauth/callback. Escopos padrão solicitados, não prova de aprovação. Verificar por rede domínio, termos e políticas, testadores, consentimento, retorno, cancelamento, expiração, renovação se disponível, desconexão, negação entre workspaces e permissões concedidas. Não registrar códigos, cookies ou tokens. Escrita somente com autorização separada.
+Callback de todas as variáveis de retorno e do painel do app: {PUBLIC_APP_URL}/api/integrations/oauth/callback. Escopos padrão solicitados, não prova de aprovação. Verificar por rede domínio, termos e políticas, testadores, consentimento, retorno, cancelamento, expiração, renovação se disponível, desconexão, negação entre workspaces e permissões concedidas. Não registrar códigos, cookies ou tokens. Escrita somente com autorização separada.
 
 | Rede | Variáveis | Escopos | Configuração e teste |
 |---|---|---|---|

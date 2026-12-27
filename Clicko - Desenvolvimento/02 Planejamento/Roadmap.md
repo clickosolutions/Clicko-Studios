@@ -4,6 +4,7 @@ Atualizado em 05/12/2026. Cada item precisa de uma evidência de conclusão. Qua
 
 | Entrega | Estado | Evidência ou critério de aceite |
 |---|---|---|
+| Nova origem pública | Aguardando vínculo | Importar main oficial sem clonagem e validar URL, rotas e callback antes do uso. |
 | Estabilização 04 | Local, bloqueios públicos | [[Estabilização 04]]: restaurar roteamento, validar ponte persistente, executor e provedores antes de liberar. |
 | Homologação 03 | Parcial | [[Homologação pública 03]] · validar origem Express, entrega real, armazenamento privado e OAuth antes da liberação. |
 | Homologação pública 02 | Parcial, somente local | [[Homologação pública 02]] — validar a origem publicada, a persistência e o proxy antes de publicar |

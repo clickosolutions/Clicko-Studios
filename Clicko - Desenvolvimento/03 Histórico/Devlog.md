@@ -1,5 +1,9 @@
 # Devlog
 
+## Retirada da origem pública anterior
+
+Endereço desativado removido dos padrões de homologação e dos exemplos. Exigir PUBLIC_APP_URL explícita antes de verificar o frontend e os callbacks. Vincular o novo projeto diretamente à main oficial, sem cópia.
+
 ## Repositório exclusivo
 
 Por decisão do proprietário, somente clickosolutions/Clicko-Studios pode servir de origem e destino Git e fonte de implantação. A vinculação da Vercel ao repositório oficial ainda precisa ser confirmada.

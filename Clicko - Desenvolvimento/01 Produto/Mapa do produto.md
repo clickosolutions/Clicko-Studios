@@ -1,5 +1,7 @@
 # Mapa do produto
 
+Frontend público: a origem anterior foi retirada. A homologação exige PUBLIC_APP_URL HTTPS explícita e a origem privada do proxy é configurada separadamente.
+
 [[Estabilização 04]] — Biblioteca privada e acervo local coexistem; agendamentos exigem instante com fuso; identidade e social em bancos separados. Não publicado.
 
 Infraestrutura e separação de ambientes: [[Homologação pública 02]]. Identidade, permissões do banco, entrega de e-mail e critérios de liberação: [[Homologação pública 03]].
