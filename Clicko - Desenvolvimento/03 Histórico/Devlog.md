@@ -1,5 +1,9 @@
 # Devlog
 
+## Repositório exclusivo
+
+Por decisão do proprietário, somente clickosolutions/Clicko-Studios pode servir de origem e destino Git e fonte de implantação. A vinculação da Vercel ao repositório oficial ainda precisa ser confirmada.
+
 ## 26/12/2026 — [[Estabilização 04]]
 
 Reintegração seletiva da Biblioteca, testes da ponte privada, recuperação PostgreSQL de identidade, limites de voz e anexos, agendamentos e contratos sociais. Sem publicação, DNS, cobrança ou alteração dos editores.
