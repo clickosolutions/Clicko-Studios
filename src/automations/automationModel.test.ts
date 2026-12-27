@@ -2,6 +2,18 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fromTemplate, makeStep, newFlow, parseSuggestion, templates, validateFlow } from './automationModel';
 
+test('manual automation waits use the same integer bounds as KLIC suggestions',()=>{
+  const flow=fromTemplate(templates[0]);
+  const step=makeStep('wait','Pausa','Antes da ação');
+  flow.nodes.splice(1,0,step);
+  for(const minutes of [0,1.2,525601,Infinity]){
+    step.minutes=minutes;
+    assert.equal(validateFlow(flow,true).status,'blocked');
+  }
+  step.minutes=525600;
+  assert.equal(validateFlow(flow,true).status,'valid');
+});
+
 test('all six templates are valid configurations with a connection, never executions', () => {
   assert.equal(templates.length, 6);
   for (const template of templates) {

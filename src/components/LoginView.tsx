@@ -25,7 +25,7 @@ const titles = {
   forgot: ['Recuperação de acesso', 'Redefina sua senha', 'Informe o e-mail cadastrado para receber as instruções.'],
   reset: ['Novo acesso', 'Crie uma nova senha', 'Escolha uma senha segura e diferente da anterior.'],
   verify: ['Confirmação de identidade', 'Verifique seu e-mail', 'Confirme o endereço para ativar seu acesso à Clicko.'],
-  'check-email': ['Cadastro concluído', 'Confira seu e-mail', 'Use o link de confirmação para fazer sua primeira entrada.'],
+  'check-email': ['Confirmação pendente', 'Confira seu e-mail', 'Use o link de confirmação para fazer sua primeira entrada.'],
 } satisfies Record<Exclude<Mode, 'login' | 'signup'>, [string, string, string]>;
 
 export const LoginView: React.FC = () => {
@@ -42,7 +42,10 @@ export const LoginView: React.FC = () => {
   const [signupErrors, setSignupErrors] = React.useState<SignupFieldErrors>({});
   const [specialErrors, setSpecialErrors] = React.useState<SpecialFieldErrors>({});
   const [specialMessage, setSpecialMessage] = React.useState<FeedbackState>();
-  const [actionToken, setActionToken] = React.useState(() => new URLSearchParams(window.location.search).get('token') || '');
+  const [actionToken, setActionToken] = React.useState(() => new URLSearchParams(location.hash.slice(1)).get('token') || new URLSearchParams(location.search).get('token') || '');
+  React.useEffect(()=>{
+    if((mode==='reset'||mode==='verify') && actionToken) history.replaceState({},'',location.pathname);
+  },[mode,actionToken]);
   const submissionLock = React.useRef(false);
   const isInitial = mode === 'login' || mode === 'signup';
   const setMode = (next: Mode) => {
@@ -110,7 +113,7 @@ export const LoginView: React.FC = () => {
       if (response.verificationRequired) {
         if (response.developmentToken) setActionToken(response.developmentToken);
         setModeState('check-email');
-        setSpecialMessage({ tone: 'success', text: response.deliveryConfigured ? 'Enviamos o link de confirmação para seu e-mail.' : 'Conta criada. A entrega de e-mail precisa ser configurada pelo administrador.' });
+        setSpecialMessage({ tone: 'success', text: response.deliveryConfigured ? 'A solicitação de envio está na fila. Seu acesso depende da confirmação.' : 'O administrador precisa configurar a entrega de e-mail.' });
       } else enterPlatform();
     } catch (error) {
       const details = (error as Error & { details?: { fieldErrors?: SignupFieldErrors } }).details;

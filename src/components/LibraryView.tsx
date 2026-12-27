@@ -49,7 +49,19 @@ function AssetPreview({ asset }: { asset: LibraryAsset }) {
   return <span className="cx-library-file-placeholder"><Icon /><small>{asset.type === 'template' ? 'Modelo' : asset.mimeType || 'Arquivo'}</small></span>;
 }
 
-export function LibraryView({ onOpenStudio }: { onOpenStudio?: () => void }) {
+import { LibraryGallery } from './library/StudioCreations';
+
+export function LibraryView(props: { onOpenStudio?: () => void }) {
+  const [local, setLocal] = React.useState(false);
+  return <>
+    <button type="button" className="mb-3 rounded-lg border px-3 py-2 text-sm" onClick={()=>setLocal(!local)}>
+      {local ? 'Voltar à galeria' : 'Acervo local e modelos'}
+    </button>
+    {local ? <LocalLibrary {...props}/> : <LibraryGallery {...props}/>}
+  </>;
+}
+
+function LocalLibrary({ onOpenStudio }: { onOpenStudio?: () => void }) {
   const { assets, addAsset, updateAsset, removeAsset, activeWorkspace, activeClient } = useOperations();
   const workspaceRef = React.useRef(activeWorkspace.id);
   workspaceRef.current = activeWorkspace.id;

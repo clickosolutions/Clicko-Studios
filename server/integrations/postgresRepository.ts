@@ -18,6 +18,15 @@ export class PostgresSocialIntegrationRepository implements SocialIntegrationRep
   }
 
   private async ensureSchema() {
+    if(process.env.NODE_ENV==='production'){
+      const access=await this.pool.query(`SELECT rolsuper FROM pg_roles WHERE rolname=current_user`);
+      if(access.rows[0]?.rolsuper!==false)throw Error('SOCIAL_RUNTIME_ROLE_INVALID');
+      const versions=await this.pool.query('SELECT version FROM clicko_schema_migrations WHERE version=ANY($1::text[])',[
+        ['001_social_integrations','002_social_analytics_snapshots','003_social_connection_identity','004_social_scheduled_publications','005_radar']
+      ]);
+      if(versions.rowCount!==5)throw Error('SOCIAL_MIGRATIONS_REQUIRED');
+      return;
+    }
     await this.pool.query(`
       CREATE TABLE IF NOT EXISTS clicko_social_connections (
         id text PRIMARY KEY,

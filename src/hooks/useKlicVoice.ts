@@ -1,4 +1,5 @@
 import React from 'react';
+import { captureError, voiceAudio } from '../klic/voiceTransport';
 import { analyseKlicAudio, startKlicPlaybackAnalysis } from '../klic/audioAnalysis';
 import { SILENT_AUDIO, type KlicAudioSignal } from '../klic/hologramDynamics';
 import { useKlicClient } from '../klic/useKlicClient';
@@ -237,6 +238,7 @@ export function useKlicVoice({ onInterim, onFinal, processing = false }: UseKlic
 
   const clearRecognition = React.useCallback(() => {
     captureGeneration.current++;
+    startInProgressRef.current=false;
     transcriptionRef.current?.abort(); transcriptionRef.current=null;
     const recorder=recorderRef.current; recorderRef.current=null;
     if(recorder){recorder.ondataavailable=null;recorder.onstop=null;recorder.onerror=null;if(recorder.state!=='inactive')recorder.stop();}
@@ -342,10 +344,9 @@ export function useKlicVoice({ onInterim, onFinal, processing = false }: UseKlic
       };
       recorder.start(250);setPhase('listening');feedbackRef.current?.listeningStarted();measure();
     }catch(error){
-      const denied=error instanceof DOMException&&['NotAllowedError','SecurityError'].includes(error.name);
-      showError(denied?'Permita o acesso ao microfone para conversar com a KLIC.':'Não foi possível iniciar o microfone.');
-    }finally{startInProgressRef.current=false;}
-  },[clearRestartTimer,setPhase,showError,stopAudioAnalysis]);
+      if(generation===captureGeneration.current && sessionActiveRef.current && !pausedRef.current)showError(captureError(error));
+    }finally{if(generation===captureGeneration.current)startInProgressRef.current=false;}
+  },[clearRecognition,clearRestartTimer,setPhase,showError,stopAudioAnalysis]);
   restartListeningRef.current=()=>{void startListening();};
 
   const interruptSpeech = React.useCallback(() => {
@@ -432,17 +433,8 @@ export function useKlicVoice({ onInterim, onFinal, processing = false }: UseKlic
 
           const abortController = new AbortController();
           synthesisAbortRef.current = abortController;
-          const response = await fetch('/api/klic/voice/synthesize', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ text: chunks[chunkIndex], voice: voiceProfile }),
-            signal: abortController.signal,
-          });
-          synthesisAbortRef.current = null;
-          if (!response.ok) throw new Error(`KLIC_TTS_HTTP_${response.status}`);
-
-          const audioBlob = await response.blob();
-          if (!audioBlob.size) throw new Error('KLIC_TTS_EMPTY_AUDIO');
+          const audioBlob = await voiceAudio(chunks[chunkIndex],voiceProfile,abortController);
+          if (synthesisAbortRef.current===abortController) synthesisAbortRef.current = null;
           if (!sessionActiveRef.current || generation !== playbackGenerationRef.current) return;
 
           const audioUrl = URL.createObjectURL(audioBlob);
@@ -592,16 +584,9 @@ export function useKlicVoice({ onInterim, onFinal, processing = false }: UseKlic
     try {
       const abortController = new AbortController();
       synthesisAbortRef.current = abortController;
-      const response = await fetch('/api/klic/voice/synthesize', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: previewText, voice: profile }),
-        signal: abortController.signal,
-      });
-      synthesisAbortRef.current = null;
-      if (!response.ok) throw new Error(`KLIC_TTS_HTTP_${response.status}`);
-      const audioBlob = await response.blob();
-      if (!audioBlob.size || generation !== playbackGenerationRef.current) return;
+      const audioBlob = await voiceAudio(previewText,profile,abortController);
+      if (synthesisAbortRef.current===abortController) synthesisAbortRef.current = null;
+      if (generation !== playbackGenerationRef.current) return;
 
       const audioUrl = URL.createObjectURL(audioBlob);
       serverAudioUrlRef.current = audioUrl;

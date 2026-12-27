@@ -237,6 +237,7 @@ test('social OAuth persists encrypted tokens, isolates owners, refreshes, valida
   const scheduleId = (await scheduled.json()).publication.id;
   assert.equal((await request('/publications/schedule', { method: 'POST', body: scheduleBody })).status, 200);
   const rescheduledAt = new Date(currentTime + 120_000).toISOString();
+  assert.equal((await request(`/publications/scheduled/${scheduleId}`, {method:'PATCH',body:JSON.stringify({scheduledAt:rescheduledAt.slice(0,-1)})})).status,400);
   assert.equal((await request(`/publications/scheduled/${scheduleId}`, { method: 'PATCH', body: JSON.stringify({ scheduledAt: new Date(currentTime - 1).toISOString() }) })).status, 400);
   assert.equal((await fetch(`${base}/publications/scheduled/${scheduleId}`, { method: 'PATCH', headers: personal, body: JSON.stringify({ scheduledAt: rescheduledAt }) })).status, 404);
   const rescheduled = await request(`/publications/scheduled/${scheduleId}`, { method: 'PATCH', body: JSON.stringify({ scheduledAt: rescheduledAt }) });
@@ -379,17 +380,21 @@ test('OAuth cancellation is explicit and multi-resource selection is one-time an
   assert.equal(callback.status, 302);
   const location = new URL(callback.headers.get('location')!);
   assert.equal(location.searchParams.get('status'), 'selection_required');
-  const selectionToken = location.searchParams.get('selection')!;
+  assert.equal(location.searchParams.has('selection'), false);
+  const selectionToken = new URLSearchParams(location.hash.slice(1)).get('selection')!;
+  assert.match(selectionToken, /^[A-Za-z0-9_-]{43}$/);
+  const selectionHeaders = { ...company, 'X-Clicko-Selection': selectionToken };
   assert.equal((await (await fetch(`${base}/connections`, { headers: company })).json()).connections.length, 0);
-  assert.equal((await fetch(`${base}/oauth/selections/${selectionToken}`, { headers: personal })).status, 404);
-  const available = await (await fetch(`${base}/oauth/selections/${selectionToken}`, { headers: company })).json();
+  assert.equal((await fetch(`${base}/oauth/selections`, { headers: company })).status, 400);
+  assert.equal((await fetch(`${base}/oauth/selections`, { headers: { ...personal, 'X-Clicko-Selection': selectionToken } })).status, 404);
+  const available = await (await fetch(`${base}/oauth/selections`, { headers: selectionHeaders })).json();
   assert.deepEqual(available.accounts.map((item: { providerAccountId: string }) => item.providerAccountId), ['page-one', 'page-two']);
   assert.equal(JSON.stringify(available).includes('page-token'), false);
-  const selected = await fetch(`${base}/oauth/selections/${selectionToken}`, { method: 'POST', headers: company, body: JSON.stringify({ providerAccountIds: ['page-two'] }) });
+  const selected = await fetch(`${base}/oauth/selections`, { method: 'POST', headers: selectionHeaders, body: JSON.stringify({ providerAccountIds: ['page-two'] }) });
   assert.equal(selected.status, 201);
   const connections = await (await fetch(`${base}/connections`, { headers: company })).json();
   assert.deepEqual(connections.connections.map((item: { providerAccountId: string }) => item.providerAccountId), ['page-two']);
-  assert.equal((await fetch(`${base}/oauth/selections/${selectionToken}`, { method: 'POST', headers: company, body: JSON.stringify({ providerAccountIds: ['page-two'] }) })).status, 404);
+  assert.equal((await fetch(`${base}/oauth/selections`, { method: 'POST', headers: selectionHeaders, body: JSON.stringify({ providerAccountIds: ['page-two'] }) })).status, 404);
   const persisted = readFileSync(dataFile, 'utf8');
   for (const secret of ['short-user-token', 'long-user-token', 'page-token-one', 'page-token-two', 'meta-secret']) assert.equal(persisted.includes(secret), false);
 });
@@ -414,6 +419,17 @@ test('token encryption authenticates ciphertext and provider capabilities follow
 
   const providers = socialProviderRegistry();
   assert.deepEqual([...providers.keys()], ['instagram', 'facebook', 'tiktok', 'youtube', 'linkedin', 'threads', 'pinterest', 'x']);
+  for(const [name,provider] of providers){
+    const redirectUri='https://app.example.test/api/integrations/oauth/callback';
+    const url=new URL(provider.authorizationUrl({credentials:{clientId:'fixture',clientSecret:'fixture-private',redirectUri},
+      state:'one-time-test',redirectUri,codeChallenge:'test-challenge'}));
+    assert.equal(url.protocol,'https:',name);
+    assert.equal(url.searchParams.get('state'),'one-time-test',name);
+    assert.equal(url.searchParams.get('redirect_uri'),redirectUri,name);
+    assert.ok(!url.href.includes('fixture-private'),name);
+    const caps=provider.capabilities([]);
+    assert.ok(!caps.canPublishImage && !caps.canPublishVideo && !caps.canPublishText,name);
+  }
   assert.equal(providers.get('youtube')!.capabilities(['https://www.googleapis.com/auth/youtube.upload']).canPublishVideo, false);
   assert.equal(providers.get('youtube')!.capabilities(['https://www.googleapis.com/auth/youtube.readonly']).canPublishVideo, false);
   assert.equal(providers.get('youtube')!.capabilities(['https://www.googleapis.com/auth/youtube.readonly']).canReadAnalytics, true);

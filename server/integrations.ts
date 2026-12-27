@@ -34,6 +34,13 @@ export async function closeSocialIntegrationRepository() {
 }
 
 const sha256 = (value: string) => createHash('sha256').update(value).digest('base64url');
+function scheduleInstant(value:string) {
+  // Do not infer a server timezone or normalize an impossible calendar date.
+  if(!/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})$/.test(value))return NaN;
+  const date=value.slice(0,10);
+  const utc=Date.parse(date+'T00:00:00Z');
+  return Number.isFinite(utc)&&new Date(utc).toISOString().startsWith(date)?Date.parse(value):NaN;
+}
 const OAUTH_BINDING_COOKIE = 'clicko_social_oauth';
 const cookieValue = (req: Request, name: string) => String(req.headers.cookie || '').split(';').map(part => part.trim()).find(part => part.startsWith(`${name}=`))?.slice(name.length + 1) || '';
 const oauthBindingCookie = (value: string, maxAgeSeconds: number) => `${OAUTH_BINDING_COOKIE}=${value}; Path=/api/integrations/oauth/callback; HttpOnly; SameSite=Lax; Max-Age=${maxAgeSeconds}${process.env.NODE_ENV === 'production' ? '; Secure' : ''}`;
@@ -93,7 +100,8 @@ function trustedMutationOrigin(req: Request, origin: string) {
 
 function safeReturnTo(value: unknown) {
   const candidate = String(value || '/connected-accounts');
-  return candidate.startsWith('/') && !candidate.startsWith('//') ? candidate : '/connected-accounts';
+  if (!candidate.startsWith('/') || candidate.startsWith('//') || /[\\\u0000-\u0020\u007f]/.test(candidate)) return '/connected-accounts';
+  return candidate;
 }
 
 function isoDateTimestamp(value: string, endOfDay = false) {
@@ -120,7 +128,7 @@ function providerContext(provider: SocialProvider, fetcher: FetchLike) {
 function validRedirectUri(value: string) {
   try {
     const url = new URL(value);
-    if (url.pathname !== '/api/integrations/oauth/callback') return false;
+    if (url.pathname !== '/api/integrations/oauth/callback' || url.username || url.password || url.search || url.hash) return false;
     if (process.env.NODE_ENV === 'production') return url.protocol === 'https:';
     return url.protocol === 'https:' || (url.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(url.hostname));
   } catch { return false; }
@@ -278,7 +286,7 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
         try {
           const connection = (await repository.list(owner)).find(item => item.id === job.connectionId);
           if (!connection || connection.status !== 'connected') throw new SocialIntegrationError('ACCOUNT_DISCONNECTED', 409, 'A conta social não está conectada.');
-          if (job.clientId && (connection.clientId !== job.clientId || !workspaceOwnsClient(job.ownerId, job.clientId))) {
+          if ((connection.clientId || null) !== (job.clientId || null) || (job.clientId && !workspaceOwnsClient(job.ownerId, job.clientId))) {
             throw new SocialIntegrationError('SOCIAL_CLIENT_MISMATCH', 409, 'A conta social não pertence ao cliente selecionado.');
           }
           const approval = publicationApprovalStage(job.ownerId, job.contentId);
@@ -316,11 +324,12 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
             console.warn('SOCIAL_SCHEDULE_EVENT', { publicationId: job.id, socialAccountId: job.connectionId, workspaceId: job.ownerId, status: 'provider_confirmed_store_recovered' });
             continue;
           }
-          await repository.updateScheduled(owner, job.id, { status: claimed ? 'indeterminate' : 'failed', errorCode: failure.code }, new Date(now()).toISOString());
+          const uncertain = claimed || failure.code === 'SOCIAL_PUBLICATION_INDETERMINATE';
+          await repository.updateScheduled(owner, job.id, { status: uncertain ? 'indeterminate' : 'failed', errorCode: failure.code }, new Date(now()).toISOString());
           if (claimed) {
             if (operation) await repository.updatePublication(owner, operation.id, { status: 'indeterminate', errorCode: failure.code }, new Date(now()).toISOString());
           }
-          console.warn('SOCIAL_SCHEDULE_EVENT', { publicationId: job.id, socialAccountId: job.connectionId, workspaceId: job.ownerId, status: claimed ? 'indeterminate' : 'failed', code: failure.code });
+          console.warn('SOCIAL_SCHEDULE_EVENT', { publicationId: job.id, socialAccountId: job.connectionId, workspaceId: job.ownerId, status: uncertain ? 'indeterminate' : 'failed', code: failure.code });
         }
       }
     } catch (error) {
@@ -359,10 +368,10 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
     const state = await repository.consumeState(stateHash, now());
     if (!state) return res.status(400).send('Autorização expirada ou inválida. Volte à Clicko e tente novamente.');
     res.setHeader('Set-Cookie', clearOauthBindingCookie());
-    const destination = new URL(state.returnTo, applicationOrigin(req));
+    const destination = new URL(safeReturnTo(state.returnTo), applicationOrigin(req));
     destination.searchParams.set('integration', state.provider);
     if (req.query.error) {
-      await repository.audit({ ownerType: state.ownerType, ownerId: state.ownerId, actorId: state.actorId, provider: state.provider, action: 'oauth_cancelled', outcome: 'failure', code: String(req.query.error).slice(0, 80) }, new Date(now()).toISOString());
+      await repository.audit({ ownerType: state.ownerType, ownerId: state.ownerId, actorId: state.actorId, provider: state.provider, action: 'oauth_cancelled', outcome: 'failure', code: req.query.error === 'access_denied' ? 'access_denied' : 'provider_error' }, new Date(now()).toISOString());
       destination.searchParams.set('status', 'error');
       destination.searchParams.set('reason', 'authorization_denied');
       return res.redirect(destination.toString());
@@ -396,7 +405,8 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
         }, now());
         await repository.audit({ ownerType: state.ownerType, ownerId: state.ownerId, actorId: state.actorId, provider: state.provider, action: 'resources_discovered', outcome: 'success' }, timestamp);
         destination.searchParams.set('status', 'selection_required');
-        destination.searchParams.set('selection', selectionToken);
+        // Keep the one-time selector out of proxy request URLs and referrers.
+        destination.hash = new URLSearchParams({ selection: selectionToken }).toString();
         destination.searchParams.set('count', String(pendingAccounts.length));
         return res.redirect(destination.toString());
       }
@@ -427,9 +437,9 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
     return next();
   });
 
-  router.get('/oauth/selections/:selectionToken', permissionOnly('connections.manage'), async (req: AuthenticatedRequest, res) => {
+  router.get('/oauth/selections', permissionOnly('connections.manage'), async (req: AuthenticatedRequest, res) => {
     try {
-      const token = String(req.params.selectionToken || '');
+      const token = req.get('X-Clicko-Selection') || '';
       if (!/^[A-Za-z0-9_-]{32,256}$/.test(token)) throw new SocialIntegrationError('SOCIAL_SELECTION_INVALID', 400, 'A seleção de contas expirou ou é inválida.');
       const selection = await repository.selection(sha256(token), ownerFor(req), req.auth!.user.id, now());
       if (!selection) throw new SocialIntegrationError('SOCIAL_SELECTION_INVALID', 404, 'A seleção de contas expirou ou é inválida.');
@@ -438,9 +448,9 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
     } catch (error) { return respondError(res, error); }
   });
 
-  router.post('/oauth/selections/:selectionToken', permissionOnly('connections.manage'), async (req: AuthenticatedRequest, res) => {
+  router.post('/oauth/selections', permissionOnly('connections.manage'), async (req: AuthenticatedRequest, res) => {
     try {
-      const token = String(req.params.selectionToken || '');
+      const token = req.get('X-Clicko-Selection') || '';
       if (!/^[A-Za-z0-9_-]{32,256}$/.test(token)) throw new SocialIntegrationError('SOCIAL_SELECTION_INVALID', 400, 'A seleção de contas expirou ou é inválida.');
       const owner = ownerFor(req);
       const pending = await repository.selection(sha256(token), owner, req.auth!.user.id, now());
@@ -489,7 +499,7 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
       const connectionId = String(req.body?.connectionId || '').trim();
       const clientId = req.body?.clientId == null ? undefined : String(req.body.clientId);
       const scheduledAt = String(req.body?.scheduledAt || '');
-      const scheduleTime = Date.parse(scheduledAt);
+      const scheduleTime = scheduleInstant(scheduledAt);
       if (!/^[A-Za-z0-9_-]{3,120}$/.test(contentId) || !connectionId) throw new SocialIntegrationError('SOCIAL_SCHEDULE_INVALID', 400, 'Informe o conteúdo e a conta social.');
       if (!Number.isFinite(scheduleTime) || scheduleTime <= now() || scheduleTime > now() + 366 * 24 * 60 * 60_000) {
         throw new SocialIntegrationError('SOCIAL_SCHEDULE_INVALID', 400, 'Escolha uma data futura de até um ano.');
@@ -539,7 +549,7 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
       if (!job) throw new SocialIntegrationError('SOCIAL_SCHEDULE_CONFLICT', 404, 'Agendamento não encontrado neste ambiente.');
       assertSocialScope(req, { clientId: job.clientId, connectionId: job.connectionId });
       const scheduledAt = String(req.body?.scheduledAt || '');
-      const scheduleTime = Date.parse(scheduledAt);
+      const scheduleTime = scheduleInstant(scheduledAt);
       if (!Number.isFinite(scheduleTime) || scheduleTime <= now() || scheduleTime > now() + 366 * 24 * 60 * 60_000) {
         throw new SocialIntegrationError('SOCIAL_SCHEDULE_INVALID', 400, 'Escolha uma data futura de até um ano.');
       }

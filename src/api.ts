@@ -23,7 +23,7 @@ export class APIError extends Error {
 }
 
 export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const headers = studioRequestHeaders(new Headers(init.headers));
+  const headers = path.startsWith('/api/v1/studios/v1/library/') ? new Headers(init.headers) : studioRequestHeaders(new Headers(init.headers));
   if (init.body && !(init.body instanceof FormData)) headers.set('Content-Type', 'application/json');
   headers.set('X-Correlation-ID', crypto.randomUUID());
   const response = await fetch(path, { ...init, credentials: 'same-origin', headers });

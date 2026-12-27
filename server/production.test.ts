@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { validateProductionEnvironment } from './production';
 
 const keys = [
+  'AUTH_DATABASE_URL','AUTH_MIGRATION_DATABASE_URL','AUTH_EMAIL_VERIFICATION_REQUIRED','AUTH_MAIL_VALIDATED',
   'NODE_ENV', 'PUBLIC_APP_URL', 'SOCIAL_STORAGE_DRIVER', 'SOCIAL_DATABASE_URL',
   'SOCIAL_DATABASE_SSL', 'SOCIAL_TOKEN_ENCRYPTION_KEY', 'META_APP_ID',
   'META_APP_SECRET', 'META_REDIRECT_URI',
@@ -21,6 +22,7 @@ function withEnvironment(values: Record<string, string | undefined>, action: () 
 }
 
 const valid = {
+  AUTH_DATABASE_URL: 'postgresql://database.example.test/identity',
   NODE_ENV: 'production',
   PUBLIC_APP_URL: 'https://app.example.test',
   SOCIAL_STORAGE_DRIVER: 'postgres',
@@ -31,6 +33,12 @@ const valid = {
 
 test('production environment accepts a secure PostgreSQL configuration', () => {
   withEnvironment(valid, () => assert.doesNotThrow(validateProductionEnvironment));
+});
+
+test('identity requires a distinct database, runtime credentials and validated delivery when required',()=>{
+  withEnvironment({...valid,AUTH_DATABASE_URL:'postgresql://other@database.example.test:5432/clicko'},()=>assert.throws(validateProductionEnvironment,/SEPARATION_REQUIRED/));
+  withEnvironment({...valid,AUTH_MIGRATION_DATABASE_URL:valid.AUTH_DATABASE_URL},()=>assert.throws(validateProductionEnvironment,/MIGRATION_ROLE_FORBIDDEN/));
+  withEnvironment({...valid,AUTH_EMAIL_VERIFICATION_REQUIRED:'true'},()=>assert.throws(validateProductionEnvironment,/AUTH_MAIL_NOT_VALIDATED/));
 });
 
 test('production environment rejects localhost and a non-PostgreSQL store', () => {

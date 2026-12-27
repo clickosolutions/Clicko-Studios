@@ -1,5 +1,21 @@
 # Devlog
 
+## Repositório exclusivo
+
+Por decisão do proprietário, somente clickosolutions/Clicko-Studios pode servir de origem e destino Git e fonte de implantação. A vinculação da Vercel ao repositório oficial ainda precisa ser confirmada.
+
+## 26/12/2026 — [[Estabilização 04]]
+
+Reintegração seletiva da Biblioteca, testes da ponte privada, recuperação PostgreSQL de identidade, limites de voz e anexos, agendamentos e contratos sociais. Sem publicação, DNS, cobrança ou alteração dos editores.
+
+## 25/12/2026 · Estabilização local 03
+
+Na branch integracao/homologacao-02, sobre 1abd100: identidade PostgreSQL, preferências revisionadas, fila de e-mail, migração do Radar e atualizações pontuais de dependências. Evidências e limitações em [[Homologação pública 03]]. Sem publicação.
+
+## 25/12/2026 · Preparação da homologação 02
+
+Base oficial 4916a08. Integração seletiva, sem publicação. Ver [[Homologação pública 02]] para os contratos divergentes, testes Chrome, PostgreSQL 18, build, TypeScript e pendências.
+
 Adicione a entrada mais recente no topo. Quando uma mudança afetar um fluxo, atualize também a nota correspondente e o [[Roadmap]].
 
 ## 12/12/2026 · Acesso compartilhado aos cofres

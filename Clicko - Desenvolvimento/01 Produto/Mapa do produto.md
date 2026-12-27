@@ -1,5 +1,9 @@
 # Mapa do produto
 
+[[Estabilização 04]] — Biblioteca privada e acervo local coexistem; agendamentos exigem instante com fuso; identidade e social em bancos separados. Não publicado.
+
+Infraestrutura e separação de ambientes: [[Homologação pública 02]]. Identidade, permissões do banco, entrega de e-mail e critérios de liberação: [[Homologação pública 03]].
+
 A Clicko reúne contexto de marca, planejamento, criação de conteúdo e acompanhamento da operação. Consulte o estado de cada entrega no [[Roadmap]].
 
 | Área | O que faz | Onde começar |

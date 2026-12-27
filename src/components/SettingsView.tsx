@@ -227,7 +227,8 @@ export const SettingsView: React.FC = () => {
   const { environmentMode, activeAccount, currentUser } = useGovernance();
   const { activeWorkspace, activeClient } = useOperations();
   const { theme, setTheme } = useTheme();
-  const { uploadAvatar } = useAuth();
+  const { uploadAvatar, development } = useAuth();
+  const localPreferences = Boolean(development);
   const [avatarFile, setAvatarFile] = React.useState<File>();
   const [avatarPreview, setAvatarPreview] = React.useState('');
   const [saving, setSaving] = React.useState(false);
@@ -240,6 +241,26 @@ export const SettingsView: React.FC = () => {
   const [value, setValue] = React.useState(() => loadSettings(activeAccount));
   const [auxiliary, setAuxiliary] = React.useState(() => loadAuxiliary(activeAccount.id));
   const [savedValue, setSavedValue] = React.useState(value);
+  const prefRevision=React.useRef<number|undefined>(undefined);
+  const prefEdited=React.useRef(false);
+  React.useEffect(()=>{
+    const controller=new AbortController();
+    prefRevision.current=undefined;
+    prefEdited.current=false;
+    if(localPreferences)return;
+    fetch('/api/governance/auth/preferences',{signal:controller.signal,cache:'no-store'})
+      .then(async r=>{
+        if(!r.ok)return;
+        const data=await r.json();
+        if(controller.signal.aborted || !Number.isInteger(data.revision))return;
+        prefRevision.current=data.revision;
+        if(data.value){
+          setValue(old=>prefEdited.current?old:{...old,preferences:data.value});
+          setSavedValue(old=>({...old,preferences:data.value}));
+        }
+      }).catch(()=>{ /* Never overwrite unknown revisions. */ });
+    return ()=>controller.abort();
+  },[activeAccount.id,localPreferences]);
   const [savedAuxiliary, setSavedAuxiliary] = React.useState(auxiliary);
   const [dirty, setDirty] = React.useState(false);
   const [feedback, setFeedback] = React.useState<'saved' | 'error' | null>(null);
@@ -298,7 +319,7 @@ export const SettingsView: React.FC = () => {
   }, []);
   React.useEffect(() => { void refreshCapabilities(); }, [refreshCapabilities]);
 
-  const patch = <K extends keyof SettingsState>(group: K, next: Partial<SettingsState[K]>) => { setValue((current) => ({ ...current, [group]: { ...current[group], ...next } })); setDirty(true); setFeedback(null); };
+  const patch = <K extends keyof SettingsState>(group: K, next: Partial<SettingsState[K]>) => { if(group==='preferences')prefEdited.current=true; setValue((current) => ({ ...current, [group]: { ...current[group], ...next } })); setDirty(true); setFeedback(null); };
   const chooseTheme = (next: ThemeMode) => {
     setTheme(next);
     setValue((current) => ({ ...current, appearance: { ...current.appearance, theme: next } }));
@@ -337,6 +358,15 @@ export const SettingsView: React.FC = () => {
       if (controller.signal.aborted) return;
       const account = { ...value.account, avatar, name: `${value.account.firstName} ${value.account.lastName}`.trim() };
       const next = { ...value, account };
+      if(!localPreferences && JSON.stringify(value.preferences)!==JSON.stringify(savedValue.preferences)){
+        if(prefRevision.current===undefined)throw Error('Reabra as configurações para sincronizar as preferências.');
+        const response=await fetch('/api/governance/auth/preferences',{method:'POST',signal:controller.signal,
+          headers:{'Content-Type':'application/json'},body:JSON.stringify({revision:prefRevision.current,value:value.preferences})});
+        if(!response.ok)throw Error(response.status===409?'As preferências mudaram em outro dispositivo. Reabra as configurações.':'Falha ao salvar preferências.');
+        const result=await response.json();
+        if(controller.signal.aborted)return;
+        prefRevision.current=result.revision;
+      }
       localStorage.setItem(`${STORAGE_KEY}:${activeAccount.id}`, JSON.stringify({ ...next, auxiliary }));
       setValue(next); setSavedValue(next); setSavedAuxiliary(auxiliary);
       setAvatarFile(undefined); setAvatarPreview(''); setDirty(false); setFeedback('saved');

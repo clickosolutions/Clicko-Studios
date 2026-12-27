@@ -1,5 +1,9 @@
 # Instruções da Clicko
 
+## Repositório exclusivo
+
+Use exclusivamente https://github.com/clickosolutions/Clicko-Studios para todo trabalho Git e como origem de implantação. Não consulte, sincronize, publique ou configure projetos alternativos. Antes de transferir dados, confira os destinos de leitura e escrita de origin; o alias SSH github-clicko para o mesmo proprietário e repositório é válido. Se houver divergência, interrompa a transferência. Esta regra não autoriza push nem deploy por si só.
+
 ## Conhecimento do projeto
 
 - Em tarefas de produto ou engenharia, consulte a nota relevante em `Clicko - Desenvolvimento/`. Use o mapa do produto para localizar o código, o roadmap para entender o estado da entrega e o devlog para retomar mudanças anteriores. Confirme o comportamento no código e nos testes antes de tratar uma nota histórica como atual.
