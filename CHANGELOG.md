@@ -3,148 +3,164 @@
 Versões geradas automaticamente pelo workflow [Devlog e versão](.github/workflows/devlog.yml), seguindo [SemVer](https://semver.org/lang/pt-BR/) e Conventional Commits. Não edite o bloco abaixo à mão.
 
 <!-- versions:start -->
+## [0.23.4] — 27/12/2026
+
+- Alteração · Registra clickosolutions/Clicko-Studios como repositório exclusivo ([`cb0b737`](https://github.com/clickosolutions/Clicko-Studios/commit/cb0b737be2ecbcdf5592037fa876f3f2d37a31f2)) — loursice-boop (@loursice-boop)
+
+## [0.23.3] — 26/12/2026
+
+- Alteração · Reintegra Biblioteca privada e estabiliza KLIC, agendamentos e validações de persistência ([`974fa90`](https://github.com/clickosolutions/Clicko-Studios/commit/974fa9031dcbbd20dca30811ba882e5c28dbf0b6)) — loursice-boop (@loursice-boop)
+
+## [0.23.2] — 25/12/2026
+
+- Alteração · Estabiliza identidade PostgreSQL, fila de e-mail, dependências e homologação local 03 ([`cab523a`](https://github.com/clickosolutions/Clicko-Studios/commit/cab523af8b7be8e28dc7e987cab401e6b5d66c65)) — loursice-boop (@loursice-boop)
+
+## [0.23.1] — 25/12/2026
+
+- Alteração · Prepara homologação isolada, proxy e migrações sociais na base oficial ([`1abd100`](https://github.com/clickosolutions/Clicko-Studios/commit/1abd10053e67242e03496880f0770a4c4dbd5ea6)) — loursice-boop (@loursice-boop)
+
 ## [0.23.0] — 12/12/2026
 
-- Documentação · share both Obsidian vaults with the Clicko team ([`04e2a37`](https://github.com/vexel-bot/res/commit/04e2a3785f8f688ee8995722c8821a68e2b50629)) — Codex (@DuduSilvaai)
-- Funcionalidade · **studios:** expand motion editing and editorial continuity ([`640adef`](https://github.com/vexel-bot/res/commit/640adef286c00337c1dbca1325d2b3b6ccd49924)) — Codex (@DuduSilvaai)
+- Documentação · share both Obsidian vaults with the Clicko team ([`04e2a37`](https://github.com/clickosolutions/Clicko-Studios/commit/04e2a3785f8f688ee8995722c8821a68e2b50629)) — Codex (@DuduSilvaai)
+- Funcionalidade · **studios:** expand motion editing and editorial continuity ([`640adef`](https://github.com/clickosolutions/Clicko-Studios/commit/640adef286c00337c1dbca1325d2b3b6ccd49924)) — Codex (@DuduSilvaai)
 
 ## [0.22.0] — 07/12/2026
 
-- Funcionalidade · **mcp:** integra direção sonora no Estúdio de Vídeo ([`0120cf8`](https://github.com/vexel-bot/res/commit/0120cf89f926f7897329b650b962c9fc3df925fd)) — Codex (@DuduSilvaai)
+- Funcionalidade · **mcp:** integra direção sonora no Estúdio de Vídeo ([`0120cf8`](https://github.com/clickosolutions/Clicko-Studios/commit/0120cf89f926f7897329b650b962c9fc3df925fd)) — Codex (@DuduSilvaai)
 
 ## [0.21.0] — 05/12/2026
 
-- Documentação · registra correções da auditoria, MCP, CI e Docker no README e no cofre ([`3737995`](https://github.com/vexel-bot/res/commit/3737995d63fcc18ad406963a7a907ad66a0b4d12)) — Raphael Sparda
-- CI · roda lint, testes, build e pytest em todo PR e push na main ([`4178666`](https://github.com/vexel-bot/res/commit/4178666f80f1df4b2b1ad811aa445b7293bbd5f4)) — Raphael Sparda
-- Funcionalidade · **mcp:** servidor MCP do Estúdio de Vídeo para editar sem API paga ([`77b7363`](https://github.com/vexel-bot/res/commit/77b73636b139f81c9a89e825a332677ed258adb4)) — Raphael Sparda
+- Documentação · registra correções da auditoria, MCP, CI e Docker no README e no cofre ([`3737995`](https://github.com/clickosolutions/Clicko-Studios/commit/3737995d63fcc18ad406963a7a907ad66a0b4d12)) — Raphael Sparda
+- CI · roda lint, testes, build e pytest em todo PR e push na main ([`4178666`](https://github.com/clickosolutions/Clicko-Studios/commit/4178666f80f1df4b2b1ad811aa445b7293bbd5f4)) — Raphael Sparda
+- Funcionalidade · **mcp:** servidor MCP do Estúdio de Vídeo para editar sem API paga ([`77b7363`](https://github.com/clickosolutions/Clicko-Studios/commit/77b73636b139f81c9a89e825a332677ed258adb4)) — Raphael Sparda
 
 ## [0.20.3] — 05/12/2026
 
-- Build · **deploy:** imagem da API dos Studios, compose e catálogo de evolução na web ([`86fe379`](https://github.com/vexel-bot/res/commit/86fe3792171c4debdad0acff7974fb9f1c04f9b4)) — Raphael Sparda
-- Correção · **video:** restringe cena programática a gestores, com cota e runtime isolado ([`61cef70`](https://github.com/vexel-bot/res/commit/61cef70fc94d01b8c2f7cba3e4b08062d90662dc)) — Raphael Sparda
+- Build · **deploy:** imagem da API dos Studios, compose e catálogo de evolução na web ([`86fe379`](https://github.com/clickosolutions/Clicko-Studios/commit/86fe3792171c4debdad0acff7974fb9f1c04f9b4)) — Raphael Sparda
+- Correção · **video:** restringe cena programática a gestores, com cota e runtime isolado ([`61cef70`](https://github.com/clickosolutions/Clicko-Studios/commit/61cef70fc94d01b8c2f7cba3e4b08062d90662dc)) — Raphael Sparda
 
 ## [0.20.2] — 05/12/2026
 
-- Correção · **api:** protege proxy dos Studios, contexto do ambiente e prompts legados ([`6c4b03b`](https://github.com/vexel-bot/res/commit/6c4b03bd5893ceccdb049b31c8a1f88304b2cc79)) — Raphael Sparda
+- Correção · **api:** protege proxy dos Studios, contexto do ambiente e prompts legados ([`6c4b03b`](https://github.com/clickosolutions/Clicko-Studios/commit/6c4b03bd5893ceccdb049b31c8a1f88304b2cc79)) — Raphael Sparda
 
 ## [0.20.1] — 05/12/2026
 
-- Correção · **governanca:** fecha registro por IDs do cliente, ordena eventos do Stripe e endurece login ([`07cfc52`](https://github.com/vexel-bot/res/commit/07cfc529a2fbb764cf61a8b50e1d91eea94e1146)) — Raphael Sparda
+- Correção · **governanca:** fecha registro por IDs do cliente, ordena eventos do Stripe e endurece login ([`07cfc52`](https://github.com/clickosolutions/Clicko-Studios/commit/07cfc529a2fbb764cf61a8b50e1d91eea94e1146)) — Raphael Sparda
 
 ## [0.20.0] — 05/12/2026
 
-- Documentação · **video:** distingue a prévia da restauração em Volta ([`b1c25b5`](https://github.com/vexel-bot/res/commit/b1c25b56edaa9e82346548b91b0f12edc2a1c2a6)) — Codex (@codex)
-- Testes · **video:** esclarece pergunta após a primeira exibição ([`e0a4273`](https://github.com/vexel-bot/res/commit/e0a42730a64d6194a3eaf555129171b6cf1c87ae)) — Codex (@codex)
-- Testes · **video:** prepara consolidação cega da primeira exibição ([`08a26ba`](https://github.com/vexel-bot/res/commit/08a26ba058b9b12a0dad6812e75a3fc9e0fda2e1)) — Codex (@codex)
-- Testes · **video:** prepara coleta de primeira exibição dos cortes ([`5b004e2`](https://github.com/vexel-bot/res/commit/5b004e2d1cc9876a0ca69c89cb10329d94582538)) — Codex (@codex)
-- Funcionalidade · **video:** consulta decupagem no backend e mede busca editorial ([`c405a16`](https://github.com/vexel-bot/res/commit/c405a16e0d4cb1676bbd694f372137c725f60aa8)) — Codex (@codex)
+- Documentação · **video:** distingue a prévia da restauração em Volta ([`b1c25b5`](https://github.com/clickosolutions/Clicko-Studios/commit/b1c25b56edaa9e82346548b91b0f12edc2a1c2a6)) — Codex (@codex)
+- Testes · **video:** esclarece pergunta após a primeira exibição ([`e0a4273`](https://github.com/clickosolutions/Clicko-Studios/commit/e0a42730a64d6194a3eaf555129171b6cf1c87ae)) — Codex (@codex)
+- Testes · **video:** prepara consolidação cega da primeira exibição ([`08a26ba`](https://github.com/clickosolutions/Clicko-Studios/commit/08a26ba058b9b12a0dad6812e75a3fc9e0fda2e1)) — Codex (@codex)
+- Testes · **video:** prepara coleta de primeira exibição dos cortes ([`5b004e2`](https://github.com/clickosolutions/Clicko-Studios/commit/5b004e2d1cc9876a0ca69c89cb10329d94582538)) — Codex (@codex)
+- Funcionalidade · **video:** consulta decupagem no backend e mede busca editorial ([`c405a16`](https://github.com/clickosolutions/Clicko-Studios/commit/c405a16e0d4cb1676bbd694f372137c725f60aa8)) — Codex (@codex)
 
 ## [0.19.0] — 05/12/2026
 
-- Funcionalidade · **video:** mantém decupagem na direção e importa referências autorizadas ([`c6579b8`](https://github.com/vexel-bot/res/commit/c6579b826ac26e37cc89f667a318fbb106c7ac7c)) — Codex
+- Funcionalidade · **video:** mantém decupagem na direção e importa referências autorizadas ([`c6579b8`](https://github.com/clickosolutions/Clicko-Studios/commit/c6579b826ac26e37cc89f667a318fbb106c7ac7c)) — Codex
 
 ## [0.18.0] — 05/12/2026
 
-- Funcionalidade · **video:** decupa vários planos por ficha de cena ([`3f4f91a`](https://github.com/vexel-bot/res/commit/3f4f91aa16925b659f7c22530c13cc565d8c952e)) — Codex (@codex)
+- Funcionalidade · **video:** decupa vários planos por ficha de cena ([`3f4f91a`](https://github.com/clickosolutions/Clicko-Studios/commit/3f4f91aa16925b659f7c22530c13cc565d8c952e)) — Codex (@codex)
 
 ## [0.17.0] — 05/12/2026
 
-- Funcionalidade · **video:** compara alternativas na ficha de cena ([`d7771e9`](https://github.com/vexel-bot/res/commit/d7771e98730dea0f35f290288531e0158faf6a53)) — Codex (@codex)
+- Funcionalidade · **video:** compara alternativas na ficha de cena ([`d7771e9`](https://github.com/clickosolutions/Clicko-Studios/commit/d7771e98730dea0f35f290288531e0158faf6a53)) — Codex (@codex)
 
 ## [0.16.0] — 05/12/2026
 
-- Funcionalidade · **video:** marca momentos editoriais na revisão de cena ([`599111b`](https://github.com/vexel-bot/res/commit/599111b93606f15ff343511dee50613790e4fe39)) — Codex (@codex)
+- Funcionalidade · **video:** marca momentos editoriais na revisão de cena ([`599111b`](https://github.com/clickosolutions/Clicko-Studios/commit/599111b93606f15ff343511dee50613790e4fe39)) — Codex (@codex)
 
 ## [0.15.0] — 05/12/2026
 
-- Funcionalidade · **video:** busca referências externas pela lacuna da ficha ([`a8de15a`](https://github.com/vexel-bot/res/commit/a8de15ad789c580060cda99375879f2737922a36)) — Codex (@codex)
+- Funcionalidade · **video:** busca referências externas pela lacuna da ficha ([`a8de15a`](https://github.com/clickosolutions/Clicko-Studios/commit/a8de15ad789c580060cda99375879f2737922a36)) — Codex (@codex)
 
 ## [0.14.0] — 05/12/2026
 
-- Funcionalidade · **video:** cadastra referências externas nas fichas de cena ([`2964fd8`](https://github.com/vexel-bot/res/commit/2964fd8e031958c00c326f04955bf2c430a69582)) — Codex (@codex)
+- Funcionalidade · **video:** cadastra referências externas nas fichas de cena ([`2964fd8`](https://github.com/clickosolutions/Clicko-Studios/commit/2964fd8e031958c00c326f04955bf2c430a69582)) — Codex (@codex)
 
 ## [0.13.0] — 05/12/2026
 
-- Funcionalidade · **video:** registra observações da revisão por versão do material ([`a3c856f`](https://github.com/vexel-bot/res/commit/a3c856faef590b3bba6ff040e95df039902ef5bb)) — Codex (@codex)
+- Funcionalidade · **video:** registra observações da revisão por versão do material ([`a3c856f`](https://github.com/clickosolutions/Clicko-Studios/commit/a3c856faef590b3bba6ff040e95df039902ef5bb)) — Codex (@codex)
 
 ## [0.12.0] — 05/12/2026
 
-- Funcionalidade · **video:** liga fichas ao roteiro e às posições da montagem ([`294bddd`](https://github.com/vexel-bot/res/commit/294bddd50b4863e30c81091bb904a8bd12384d05)) — Codex (@codex)
+- Funcionalidade · **video:** liga fichas ao roteiro e às posições da montagem ([`294bddd`](https://github.com/clickosolutions/Clicko-Studios/commit/294bddd50b4863e30c81091bb904a8bd12384d05)) — Codex (@codex)
 
 ## [0.11.0] — 05/12/2026
 
-- Funcionalidade · **video:** busca materiais por função editorial ([`c97e050`](https://github.com/vexel-bot/res/commit/c97e050b93c5e30ab883f841520e57b71edfee24)) — Codex (@codex)
+- Funcionalidade · **video:** busca materiais por função editorial ([`c97e050`](https://github.com/clickosolutions/Clicko-Studios/commit/c97e050b93c5e30ab883f841520e57b71edfee24)) — Codex (@codex)
 
 ## [0.10.0] — 05/12/2026
 
-- Funcionalidade · **video:** vincula fichas de cena à revisão do original ([`9c1f139`](https://github.com/vexel-bot/res/commit/9c1f1399eafa75e3f37abb9b59f504573a24642b)) — Codex (@codex)
+- Funcionalidade · **video:** vincula fichas de cena à revisão do original ([`9c1f139`](https://github.com/clickosolutions/Clicko-Studios/commit/9c1f1399eafa75e3f37abb9b59f504573a24642b)) — Codex (@codex)
 
 ## [0.9.0] — 05/12/2026
 
-- Funcionalidade · **video:** revisa imagem, texto e som na mesma sequência ([`8199a8b`](https://github.com/vexel-bot/res/commit/8199a8ba3f26668333e0874c4a0341be4654b792)) — Codex (@codex)
+- Funcionalidade · **video:** revisa imagem, texto e som na mesma sequência ([`8199a8b`](https://github.com/clickosolutions/Clicko-Studios/commit/8199a8ba3f26668333e0874c4a0341be4654b792)) — Codex (@codex)
 
 ## [0.8.0] — 04/12/2026
 
-- Funcionalidade · **video:** disponibiliza decisões editoriais da Sol ([`15ac31d`](https://github.com/vexel-bot/res/commit/15ac31d57b8332874caad01a5e0b7fe3ce1b2148)) — Codex (@codex)
+- Funcionalidade · **video:** disponibiliza decisões editoriais da Sol ([`15ac31d`](https://github.com/clickosolutions/Clicko-Studios/commit/15ac31d57b8332874caad01a5e0b7fe3ce1b2148)) — Codex (@codex)
 
 ## [0.7.1] — 04/12/2026
 
-- Documentação · **video:** mede interpolação em três planos de produção ([`2d76cc3`](https://github.com/vexel-bot/res/commit/2d76cc3f7c834aa4a9b2a62ea1fb4427d0f53c2d)) — Codex (@codex)
-- Documentação · **video:** registra o teste sonoro com material de produção ([`6e5b17a`](https://github.com/vexel-bot/res/commit/6e5b17ab6ed5a547e72bb97d687cfc8105171791)) — Codex (@codex)
-- Correção · **video:** sincroniza as faixas na redução da trilha ([`bf7cc38`](https://github.com/vexel-bot/res/commit/bf7cc38cc141a814473f2541db13284915958bb3)) — Codex (@codex)
+- Documentação · **video:** mede interpolação em três planos de produção ([`2d76cc3`](https://github.com/clickosolutions/Clicko-Studios/commit/2d76cc3f7c834aa4a9b2a62ea1fb4427d0f53c2d)) — Codex (@codex)
+- Documentação · **video:** registra o teste sonoro com material de produção ([`6e5b17a`](https://github.com/clickosolutions/Clicko-Studios/commit/6e5b17ab6ed5a547e72bb97d687cfc8105171791)) — Codex (@codex)
+- Correção · **video:** sincroniza as faixas na redução da trilha ([`bf7cc38`](https://github.com/clickosolutions/Clicko-Studios/commit/bf7cc38cc141a814473f2541db13284915958bb3)) — Codex (@codex)
 
 ## [0.7.0] — 04/12/2026
 
-- Testes · **video:** mede o nível da trilha sem depender da fase ([`473512a`](https://github.com/vexel-bot/res/commit/473512a792568891834e3b656cd603b6face2328)) — Codex (@codex)
-- Funcionalidade · **video:** cartelas de marca e trilha sob a fala ([`7315da0`](https://github.com/vexel-bot/res/commit/7315da0857cd6978cdf6d5fd881cfd7e32701f08)) — Codex (@codex)
+- Testes · **video:** mede o nível da trilha sem depender da fase ([`473512a`](https://github.com/clickosolutions/Clicko-Studios/commit/473512a792568891834e3b656cd603b6face2328)) — Codex (@codex)
+- Funcionalidade · **video:** cartelas de marca e trilha sob a fala ([`7315da0`](https://github.com/clickosolutions/Clicko-Studios/commit/7315da0857cd6978cdf6d5fd881cfd7e32701f08)) — Codex (@codex)
 
 ## [0.6.1] — 04/12/2026
 
-- Testes · **studios:** usa perfil curto no navegador Linux ([`f20699b`](https://github.com/vexel-bot/res/commit/f20699b5aa3eed3717cd49730c1df14bd61cd9ac)) — Codex (@codex)
-- Testes · **studios:** verifica a face da KLIC no portal ([`2f4515d`](https://github.com/vexel-bot/res/commit/2f4515d8a2d3ca3805359fedbe8f7dcc7378683a)) — Codex (@codex)
-- Refatoração · **studios:** organiza acervo e valida a montagem ([`ed01f93`](https://github.com/vexel-bot/res/commit/ed01f93500fb7663250b2c34d374f78f5307a6d1)) — Codex (@codex)
+- Testes · **studios:** usa perfil curto no navegador Linux ([`f20699b`](https://github.com/clickosolutions/Clicko-Studios/commit/f20699b5aa3eed3717cd49730c1df14bd61cd9ac)) — Codex (@codex)
+- Testes · **studios:** verifica a face da KLIC no portal ([`2f4515d`](https://github.com/clickosolutions/Clicko-Studios/commit/2f4515d8a2d3ca3805359fedbe8f7dcc7378683a)) — Codex (@codex)
+- Refatoração · **studios:** organiza acervo e valida a montagem ([`ed01f93`](https://github.com/clickosolutions/Clicko-Studios/commit/ed01f93500fb7663250b2c34d374f78f5307a6d1)) — Codex (@codex)
 
 ## [0.6.0] — 04/12/2026
 
-- Funcionalidade · **video:** acabamento e exportação editável ([`974cbd0`](https://github.com/vexel-bot/res/commit/974cbd0fbf4c57c6f9a626fe22fe57cd091b5683)) — Codex (@codex)
+- Funcionalidade · **video:** acabamento e exportação editável ([`974cbd0`](https://github.com/clickosolutions/Clicko-Studios/commit/974cbd0fbf4c57c6f9a626fe22fe57cd091b5683)) — Codex (@codex)
 
 ## [0.5.0] — 04/12/2026
 
-- Funcionalidade · **video:** analisa cenas, palavras e pausas para decupagem ([`f0e8bce`](https://github.com/vexel-bot/res/commit/f0e8bce4e4056fa50a6f70328314881ba338b47d)) — Codex (@codex)
+- Funcionalidade · **video:** analisa cenas, palavras e pausas para decupagem ([`f0e8bce`](https://github.com/clickosolutions/Clicko-Studios/commit/f0e8bce4e4056fa50a6f70328314881ba338b47d)) — Codex (@codex)
 
 ## [0.4.0] — 04/12/2026
 
-- Funcionalidade · **video:** melhora entrada e recuperação de materiais ([`5d5abcb`](https://github.com/vexel-bot/res/commit/5d5abcbdca7f5491bd81852ecc7e1e68491e76bc)) — Codex (@codex)
+- Funcionalidade · **video:** melhora entrada e recuperação de materiais ([`5d5abcb`](https://github.com/clickosolutions/Clicko-Studios/commit/5d5abcbdca7f5491bd81852ecc7e1e68491e76bc)) — Codex (@codex)
 
 ## [0.3.1] — 04/12/2026
 
-- Correção · **build:** sincroniza dependências opcionais no Linux ([`047cb3b`](https://github.com/vexel-bot/res/commit/047cb3b873e675d0a6c466a1b108ffdde4c8bb4a)) — Codex (@codex)
+- Correção · **build:** sincroniza dependências opcionais no Linux ([`047cb3b`](https://github.com/clickosolutions/Clicko-Studios/commit/047cb3b873e675d0a6c466a1b108ffdde4c8bb4a)) — Codex (@codex)
 
 ## [0.3.0] — 04/12/2026
 
-- Funcionalidade · **video:** monta cortes com o motor FFmpeg da Clicko ([`893e929`](https://github.com/vexel-bot/res/commit/893e9297fecc2e3cf2f507b3b710f9e0bcbcc9d6)) — Codex (@codex)
+- Funcionalidade · **video:** monta cortes com o motor FFmpeg da Clicko ([`893e929`](https://github.com/clickosolutions/Clicko-Studios/commit/893e9297fecc2e3cf2f507b3b710f9e0bcbcc9d6)) — Codex (@codex)
 
 ## [0.2.2] — 04/12/2026
 
-- Correção · **security:** protege documentos internos no build público ([`3965767`](https://github.com/vexel-bot/res/commit/39657673ef6ea00cff8b028fa280f968c1a5e99c)) — Codex (@codex)
+- Correção · **security:** protege documentos internos no build público ([`3965767`](https://github.com/clickosolutions/Clicko-Studios/commit/39657673ef6ea00cff8b028fa280f968c1a5e99c)) — Codex (@codex)
 
 ## [0.2.1] — 03/12/2026
 
-- Correção · **video:** aplica teto aprovado à avaliação com Claude ([`3277628`](https://github.com/vexel-bot/res/commit/3277628fcbf25665501820eb9ad172105052a334)) — Codex (@codex)
+- Correção · **video:** aplica teto aprovado à avaliação com Claude ([`3277628`](https://github.com/clickosolutions/Clicko-Studios/commit/3277628fcbf25665501820eb9ad172105052a334)) — Codex (@codex)
 
 ## [0.2.0] — 03/12/2026
 
-- Funcionalidade · **video:** completa validação do plano audiovisual ([`de018bb`](https://github.com/vexel-bot/res/commit/de018bb26066ec1c1d8c0c0cb22cde1b07e433bc)) — Codex (@codex)
+- Funcionalidade · **video:** completa validação do plano audiovisual ([`de018bb`](https://github.com/clickosolutions/Clicko-Studios/commit/de018bb26066ec1c1d8c0c0cb22cde1b07e433bc)) — Codex (@codex)
 
 ## [0.1.0] — 03/12/2026
 
-- Funcionalidade · **video:** adiciona direção audiovisual ao estúdio ([`340aefb`](https://github.com/vexel-bot/res/commit/340aefb571f94798cdefb57d6291381fc6639710)) — Codex (@codex)
+- Funcionalidade · **video:** adiciona direção audiovisual ao estúdio ([`340aefb`](https://github.com/clickosolutions/Clicko-Studios/commit/340aefb571f94798cdefb57d6291381fc6639710)) — Codex (@codex)
 
 ## [0.0.0] — 02/12/2026
 
-- Documentação · **readme:** stack em tabela e remove emojis ([`931b006`](https://github.com/vexel-bot/res/commit/931b006d03a703d4d827bd9f1ad1fe81797e0430)) — Raphael Sparda (@raphasparda)
-- Documentação · **readme:** enxuga seções, adiciona ícones na stack e sobe o devlog ([`d92ce3f`](https://github.com/vexel-bot/res/commit/d92ce3f08e62f7aad6d4f1b2131360c7a2e4ae4c)) — Raphael Sparda (@raphasparda)
-- Documentação · reorganiza o README e adiciona devlog e versionamento automáticos ([`807a4e4`](https://github.com/vexel-bot/res/commit/807a4e46c0f068eba0fe206392019e184adeb581)) — Raphael Sparda (@raphasparda)
+- Documentação · **readme:** stack em tabela e remove emojis ([`931b006`](https://github.com/clickosolutions/Clicko-Studios/commit/931b006d03a703d4d827bd9f1ad1fe81797e0430)) — Raphael Sparda (@raphasparda)
+- Documentação · **readme:** enxuga seções, adiciona ícones na stack e sobe o devlog ([`d92ce3f`](https://github.com/clickosolutions/Clicko-Studios/commit/d92ce3f08e62f7aad6d4f1b2131360c7a2e4ae4c)) — Raphael Sparda (@raphasparda)
+- Documentação · reorganiza o README e adiciona devlog e versionamento automáticos ([`807a4e4`](https://github.com/clickosolutions/Clicko-Studios/commit/807a4e46c0f068eba0fe206392019e184adeb581)) — Raphael Sparda (@raphasparda)
 <!-- versions:end -->
 
 ---

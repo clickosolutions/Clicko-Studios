@@ -1,7 +1,467 @@
 {
-  "version": "0.23.0",
-  "lastSha": "04e2a3785f8f688ee8995722c8821a68e2b50629",
+  "version": "0.23.4",
+  "lastSha": "3912e113e81643286431073f3e94b63ae64c80e4",
   "entries": [
+    {
+      "sha": "cb0b737be2ecbcdf5592037fa876f3f2d37a31f2",
+      "version": "0.23.4",
+      "previousVersion": "0.23.3",
+      "date": "2026-12-27T17:30:29-03:00",
+      "author": "loursice-boop",
+      "login": "loursice-boop",
+      "type": "other",
+      "scope": null,
+      "breaking": false,
+      "subject": "Registra clickosolutions/Clicko-Studios como repositório exclusivo",
+      "body": "",
+      "fileCount": 2,
+      "files": [
+        {
+          "status": "M",
+          "path": "AGENTS.md"
+        },
+        {
+          "status": "M",
+          "path": "\"Clicko - Desenvolvimento/03 Hist\\303\\263rico/Devlog.md\""
+        }
+      ]
+    },
+    {
+      "sha": "974fa9031dcbbd20dca30811ba882e5c28dbf0b6",
+      "version": "0.23.3",
+      "previousVersion": "0.23.2",
+      "date": "2026-12-26T11:13:11-03:00",
+      "author": "loursice-boop",
+      "login": "loursice-boop",
+      "type": "other",
+      "scope": null,
+      "breaking": false,
+      "subject": "Reintegra Biblioteca privada e estabiliza KLIC, agendamentos e validações de persistência",
+      "body": "",
+      "fileCount": 45,
+      "files": [
+        {
+          "status": "M",
+          "path": ".env.example"
+        },
+        {
+          "status": "A",
+          "path": "\"Clicko - Desenvolvimento/01 Produto/Estabiliza\\303\\247\\303\\243o 04.md\""
+        },
+        {
+          "status": "M",
+          "path": "Clicko - Desenvolvimento/01 Produto/Mapa do produto.md"
+        },
+        {
+          "status": "M",
+          "path": "Clicko - Desenvolvimento/02 Planejamento/Roadmap.md"
+        },
+        {
+          "status": "M",
+          "path": "\"Clicko - Desenvolvimento/03 Hist\\303\\263rico/Devlog.md\""
+        },
+        {
+          "status": "A",
+          "path": "backend/alembic/versions/0028_studio_library_folders.py"
+        },
+        {
+          "status": "A",
+          "path": "backend/alembic/versions/0029_studio_library_parents.py"
+        },
+        {
+          "status": "A",
+          "path": "backend/alembic/versions/0030_merge_library_delivery.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/app/models.py"
+        },
+        {
+          "status": "A",
+          "path": "backend/app/routers/studio_library.py"
+        },
+        {
+          "status": "A",
+          "path": "backend/app/services/library_catalog.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/app/studio_app.py"
+        },
+        {
+          "status": "A",
+          "path": "backend/tests/test_library_browser.py"
+        },
+        {
+          "status": "A",
+          "path": "backend/tests/test_library_management.py"
+        },
+        {
+          "status": "A",
+          "path": "deploy/railway-api.toml"
+        },
+        {
+          "status": "M",
+          "path": "scripts/check-public.mjs"
+        },
+        {
+          "status": "A",
+          "path": "scripts/qa-klic-batch.mjs"
+        },
+        {
+          "status": "A",
+          "path": "scripts/qa-library-browser.mjs"
+        },
+        {
+          "status": "M",
+          "path": "scripts/qa-postgres.mjs"
+        },
+        {
+          "status": "M",
+          "path": "server.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/integrations.test.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/integrations.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/klic/attachmentProcessing.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/klic/attachments.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/production.test.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/production.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/security/identity.postgres.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/studios/proxy.ts"
+        },
+        {
+          "status": "M",
+          "path": "src/api.ts"
+        },
+        {
+          "status": "M",
+          "path": "src/automations/automationModel.test.ts"
+        },
+        {
+          "status": "M",
+          "path": "src/automations/automationModel.ts"
+        },
+        {
+          "status": "M",
+          "path": "src/components/LibraryView.tsx"
+        },
+        {
+          "status": "A",
+          "path": "src/components/ListPagination.css"
+        },
+        {
+          "status": "A",
+          "path": "src/components/ListPagination.tsx"
+        },
+        {
+          "status": "A",
+          "path": "src/components/library/LibraryGallery.css"
+        },
+        {
+          "status": "A",
+          "path": "src/components/library/StudioCreations.tsx"
+        },
+        {
+          "status": "A",
+          "path": "src/components/library/libraryIndex.test.ts"
+        },
+        {
+          "status": "A",
+          "path": "src/components/library/libraryIndex.ts"
+        },
+        {
+          "status": "A",
+          "path": "src/components/library/studioLibrary.test.ts"
+        },
+        {
+          "status": "A",
+          "path": "src/components/library/studioLibrary.ts"
+        }
+      ]
+    },
+    {
+      "sha": "cab523af8b7be8e28dc7e987cab401e6b5d66c65",
+      "version": "0.23.2",
+      "previousVersion": "0.23.1",
+      "date": "2026-12-25T20:29:02-03:00",
+      "author": "loursice-boop",
+      "login": "loursice-boop",
+      "type": "other",
+      "scope": null,
+      "breaking": false,
+      "subject": "Estabiliza identidade PostgreSQL, fila de e-mail, dependências e homologação local 03",
+      "body": "",
+      "fileCount": 31,
+      "files": [
+        {
+          "status": "A",
+          "path": "\"Clicko - Desenvolvimento/01 Produto/Homologa\\303\\247\\303\\243o p\\303\\272blica 03.md\""
+        },
+        {
+          "status": "M",
+          "path": "Clicko - Desenvolvimento/01 Produto/Mapa do produto.md"
+        },
+        {
+          "status": "M",
+          "path": "Clicko - Desenvolvimento/02 Planejamento/Roadmap.md"
+        },
+        {
+          "status": "M",
+          "path": "\"Clicko - Desenvolvimento/03 Hist\\303\\263rico/Devlog.md\""
+        },
+        {
+          "status": "M",
+          "path": "Dockerfile"
+        },
+        {
+          "status": "M",
+          "path": "package-lock.json"
+        },
+        {
+          "status": "M",
+          "path": "package.json"
+        },
+        {
+          "status": "A",
+          "path": "scripts/migrate-identity.mjs"
+        },
+        {
+          "status": "M",
+          "path": "scripts/migrate-social.mjs"
+        },
+        {
+          "status": "M",
+          "path": "scripts/qa-identity-browser.mjs"
+        },
+        {
+          "status": "M",
+          "path": "scripts/qa-postgres.mjs"
+        },
+        {
+          "status": "M",
+          "path": "scripts/qa-public-layout.mjs"
+        },
+        {
+          "status": "M",
+          "path": "scripts/qa-social-store.mjs"
+        },
+        {
+          "status": "M",
+          "path": "server.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/governance.ts"
+        },
+        {
+          "status": "A",
+          "path": "server/integrations/migrations/005_radar.sql"
+        },
+        {
+          "status": "M",
+          "path": "server/integrations/postgresRepository.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/profileAvatar.test.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/radar/history.ts"
+        },
+        {
+          "status": "A",
+          "path": "server/security/authMail.ts"
+        },
+        {
+          "status": "A",
+          "path": "server/security/delivery.test.ts"
+        },
+        {
+          "status": "A",
+          "path": "server/security/governance-worker.cjs"
+        },
+        {
+          "status": "A",
+          "path": "server/security/governance.v1.sql"
+        },
+        {
+          "status": "A",
+          "path": "server/security/identity.postgres.ts"
+        },
+        {
+          "status": "A",
+          "path": "server/security/identity.ts"
+        },
+        {
+          "status": "M",
+          "path": "src/App.tsx"
+        },
+        {
+          "status": "A",
+          "path": "src/components/AcceptTeamInvite.tsx"
+        },
+        {
+          "status": "M",
+          "path": "src/components/LoginView.tsx"
+        },
+        {
+          "status": "M",
+          "path": "src/components/SettingsView.tsx"
+        },
+        {
+          "status": "A",
+          "path": "src/operations/accountPreferences.ts"
+        },
+        {
+          "status": "M",
+          "path": "vercel.json"
+        }
+      ]
+    },
+    {
+      "sha": "1abd10053e67242e03496880f0770a4c4dbd5ea6",
+      "version": "0.23.1",
+      "previousVersion": "0.23.0",
+      "date": "2026-12-25T19:57:24-03:00",
+      "author": "loursice-boop",
+      "login": "loursice-boop",
+      "type": "other",
+      "scope": null,
+      "breaking": false,
+      "subject": "Prepara homologação isolada, proxy e migrações sociais na base oficial",
+      "body": "",
+      "fileCount": 26,
+      "files": [
+        {
+          "status": "A",
+          "path": "\"Clicko - Desenvolvimento/01 Produto/Homologa\\303\\247\\303\\243o p\\303\\272blica 02.md\""
+        },
+        {
+          "status": "M",
+          "path": "Clicko - Desenvolvimento/01 Produto/Mapa do produto.md"
+        },
+        {
+          "status": "M",
+          "path": "Clicko - Desenvolvimento/02 Planejamento/Roadmap.md"
+        },
+        {
+          "status": "M",
+          "path": "\"Clicko - Desenvolvimento/03 Hist\\303\\263rico/Devlog.md\""
+        },
+        {
+          "status": "A",
+          "path": "deploy/homologacao.json"
+        },
+        {
+          "status": "M",
+          "path": "package.json"
+        },
+        {
+          "status": "A",
+          "path": "scripts/check-public.mjs"
+        },
+        {
+          "status": "M",
+          "path": "scripts/migrate-social.mjs"
+        },
+        {
+          "status": "A",
+          "path": "scripts/public-origins.mjs"
+        },
+        {
+          "status": "A",
+          "path": "scripts/public-origins.test.mjs"
+        },
+        {
+          "status": "A",
+          "path": "scripts/qa-identity-browser.mjs"
+        },
+        {
+          "status": "A",
+          "path": "scripts/qa-postgres.mjs"
+        },
+        {
+          "status": "A",
+          "path": "scripts/qa-public-layout.mjs"
+        },
+        {
+          "status": "A",
+          "path": "scripts/qa-social-store.mjs"
+        },
+        {
+          "status": "A",
+          "path": "scripts/qa-staging-layout.mjs"
+        },
+        {
+          "status": "A",
+          "path": "scripts/stage-auth-vercel.mjs"
+        },
+        {
+          "status": "A",
+          "path": "scripts/verify-build.mjs"
+        },
+        {
+          "status": "M",
+          "path": "server.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/governance.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/integrations.test.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/integrations.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/production.ts"
+        },
+        {
+          "status": "A",
+          "path": "server/stagingBoundary.test.ts"
+        },
+        {
+          "status": "M",
+          "path": "src/components/ConnectedAccountsView.tsx"
+        },
+        {
+          "status": "A",
+          "path": "vercel.json"
+        },
+        {
+          "status": "M",
+          "path": "vite.config.ts"
+        }
+      ]
+    },
     {
       "sha": "04e2a3785f8f688ee8995722c8821a68e2b50629",
       "version": "0.23.0",

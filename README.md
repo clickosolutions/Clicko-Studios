@@ -5,7 +5,7 @@
 ### Estúdios de imagem, vídeo e publicidade com IA, governança comercial e execução local
 
 <!-- version-badge:start -->
-[![Versão](https://img.shields.io/badge/vers%C3%A3o-0.23.0-FF5C5C?style=for-the-badge)](CHANGELOG.md)
+[![Versão](https://img.shields.io/badge/vers%C3%A3o-0.23.4-FF5C5C?style=for-the-badge)](CHANGELOG.md)
 <!-- version-badge:end -->
 
 ![Node](https://img.shields.io/badge/Node-22-5FA04E?style=flat-square&logo=nodedotjs&logoColor=white)
@@ -32,10 +32,162 @@ Cada commit novo na `main` vira um dropdown com **autor**, versão, tipo, link d
 
 <!-- devlog:start -->
 <details>
+<summary><b>v0.23.4</b> · 27/12/2026 · Alteração: Registra clickosolutions/Clicko-Studios como repositório exclusivo — <i>loursice-boop (@loursice-boop)</i></summary>
+
+- **Autor:** loursice-boop (@loursice-boop)
+- **Commit:** [`cb0b737be`](https://github.com/clickosolutions/Clicko-Studios/commit/cb0b737be2ecbcdf5592037fa876f3f2d37a31f2)
+- **Versão:** `0.23.4` (antes `0.23.3`)
+- **Tipo:** Alteração
+
+**Arquivos (2)**
+
+- alterado: `AGENTS.md`
+- alterado: `"Clicko - Desenvolvimento/03 Hist\303\263rico/Devlog.md"`
+
+</details>
+
+<details>
+<summary><b>v0.23.3</b> · 26/12/2026 · Alteração: Reintegra Biblioteca privada e estabiliza KLIC, agendamentos e validações de persistência — <i>loursice-boop (@loursice-boop)</i></summary>
+
+- **Autor:** loursice-boop (@loursice-boop)
+- **Commit:** [`974fa9031`](https://github.com/clickosolutions/Clicko-Studios/commit/974fa9031dcbbd20dca30811ba882e5c28dbf0b6)
+- **Versão:** `0.23.3` (antes `0.23.2`)
+- **Tipo:** Alteração
+
+**Arquivos (45)**
+
+- alterado: `.env.example`
+- adicionado: `"Clicko - Desenvolvimento/01 Produto/Estabiliza\303\247\303\243o 04.md"`
+- alterado: `Clicko - Desenvolvimento/01 Produto/Mapa do produto.md`
+- alterado: `Clicko - Desenvolvimento/02 Planejamento/Roadmap.md`
+- alterado: `"Clicko - Desenvolvimento/03 Hist\303\263rico/Devlog.md"`
+- adicionado: `backend/alembic/versions/0028_studio_library_folders.py`
+- adicionado: `backend/alembic/versions/0029_studio_library_parents.py`
+- adicionado: `backend/alembic/versions/0030_merge_library_delivery.py`
+- alterado: `backend/app/models.py`
+- adicionado: `backend/app/routers/studio_library.py`
+- adicionado: `backend/app/services/library_catalog.py`
+- alterado: `backend/app/studio_app.py`
+- adicionado: `backend/tests/test_library_browser.py`
+- adicionado: `backend/tests/test_library_management.py`
+- adicionado: `deploy/railway-api.toml`
+- alterado: `scripts/check-public.mjs`
+- adicionado: `scripts/qa-klic-batch.mjs`
+- adicionado: `scripts/qa-library-browser.mjs`
+- alterado: `scripts/qa-postgres.mjs`
+- alterado: `server.ts`
+- alterado: `server/integrations.test.ts`
+- alterado: `server/integrations.ts`
+- alterado: `server/klic/attachmentProcessing.ts`
+- alterado: `server/klic/attachments.ts`
+- alterado: `server/production.test.ts`
+- alterado: `server/production.ts`
+- alterado: `server/security/identity.postgres.ts`
+- alterado: `server/studios/proxy.ts`
+- alterado: `src/api.ts`
+- alterado: `src/automations/automationModel.test.ts`
+- alterado: `src/automations/automationModel.ts`
+- alterado: `src/components/LibraryView.tsx`
+- adicionado: `src/components/ListPagination.css`
+- adicionado: `src/components/ListPagination.tsx`
+- adicionado: `src/components/library/LibraryGallery.css`
+- adicionado: `src/components/library/StudioCreations.tsx`
+- adicionado: `src/components/library/libraryIndex.test.ts`
+- adicionado: `src/components/library/libraryIndex.ts`
+- adicionado: `src/components/library/studioLibrary.test.ts`
+- adicionado: `src/components/library/studioLibrary.ts`
+- … e mais 5 arquivos
+
+</details>
+
+<details>
+<summary><b>v0.23.2</b> · 25/12/2026 · Alteração: Estabiliza identidade PostgreSQL, fila de e-mail, dependências e homologação local 03 — <i>loursice-boop (@loursice-boop)</i></summary>
+
+- **Autor:** loursice-boop (@loursice-boop)
+- **Commit:** [`cab523af8`](https://github.com/clickosolutions/Clicko-Studios/commit/cab523af8b7be8e28dc7e987cab401e6b5d66c65)
+- **Versão:** `0.23.2` (antes `0.23.1`)
+- **Tipo:** Alteração
+
+**Arquivos (31)**
+
+- adicionado: `"Clicko - Desenvolvimento/01 Produto/Homologa\303\247\303\243o p\303\272blica 03.md"`
+- alterado: `Clicko - Desenvolvimento/01 Produto/Mapa do produto.md`
+- alterado: `Clicko - Desenvolvimento/02 Planejamento/Roadmap.md`
+- alterado: `"Clicko - Desenvolvimento/03 Hist\303\263rico/Devlog.md"`
+- alterado: `Dockerfile`
+- alterado: `package-lock.json`
+- alterado: `package.json`
+- adicionado: `scripts/migrate-identity.mjs`
+- alterado: `scripts/migrate-social.mjs`
+- alterado: `scripts/qa-identity-browser.mjs`
+- alterado: `scripts/qa-postgres.mjs`
+- alterado: `scripts/qa-public-layout.mjs`
+- alterado: `scripts/qa-social-store.mjs`
+- alterado: `server.ts`
+- alterado: `server/governance.ts`
+- adicionado: `server/integrations/migrations/005_radar.sql`
+- alterado: `server/integrations/postgresRepository.ts`
+- alterado: `server/profileAvatar.test.ts`
+- alterado: `server/radar/history.ts`
+- adicionado: `server/security/authMail.ts`
+- adicionado: `server/security/delivery.test.ts`
+- adicionado: `server/security/governance-worker.cjs`
+- adicionado: `server/security/governance.v1.sql`
+- adicionado: `server/security/identity.postgres.ts`
+- adicionado: `server/security/identity.ts`
+- alterado: `src/App.tsx`
+- adicionado: `src/components/AcceptTeamInvite.tsx`
+- alterado: `src/components/LoginView.tsx`
+- alterado: `src/components/SettingsView.tsx`
+- adicionado: `src/operations/accountPreferences.ts`
+- alterado: `vercel.json`
+
+</details>
+
+<details>
+<summary><b>v0.23.1</b> · 25/12/2026 · Alteração: Prepara homologação isolada, proxy e migrações sociais na base oficial — <i>loursice-boop (@loursice-boop)</i></summary>
+
+- **Autor:** loursice-boop (@loursice-boop)
+- **Commit:** [`1abd10053`](https://github.com/clickosolutions/Clicko-Studios/commit/1abd10053e67242e03496880f0770a4c4dbd5ea6)
+- **Versão:** `0.23.1` (antes `0.23.0`)
+- **Tipo:** Alteração
+
+**Arquivos (26)**
+
+- adicionado: `"Clicko - Desenvolvimento/01 Produto/Homologa\303\247\303\243o p\303\272blica 02.md"`
+- alterado: `Clicko - Desenvolvimento/01 Produto/Mapa do produto.md`
+- alterado: `Clicko - Desenvolvimento/02 Planejamento/Roadmap.md`
+- alterado: `"Clicko - Desenvolvimento/03 Hist\303\263rico/Devlog.md"`
+- adicionado: `deploy/homologacao.json`
+- alterado: `package.json`
+- adicionado: `scripts/check-public.mjs`
+- alterado: `scripts/migrate-social.mjs`
+- adicionado: `scripts/public-origins.mjs`
+- adicionado: `scripts/public-origins.test.mjs`
+- adicionado: `scripts/qa-identity-browser.mjs`
+- adicionado: `scripts/qa-postgres.mjs`
+- adicionado: `scripts/qa-public-layout.mjs`
+- adicionado: `scripts/qa-social-store.mjs`
+- adicionado: `scripts/qa-staging-layout.mjs`
+- adicionado: `scripts/stage-auth-vercel.mjs`
+- adicionado: `scripts/verify-build.mjs`
+- alterado: `server.ts`
+- alterado: `server/governance.ts`
+- alterado: `server/integrations.test.ts`
+- alterado: `server/integrations.ts`
+- alterado: `server/production.ts`
+- adicionado: `server/stagingBoundary.test.ts`
+- alterado: `src/components/ConnectedAccountsView.tsx`
+- adicionado: `vercel.json`
+- alterado: `vite.config.ts`
+
+</details>
+
+<details>
 <summary><b>v0.23.0</b> · 12/12/2026 · Documentação: share both Obsidian vaults with the Clicko team — <i>Codex (@DuduSilvaai)</i></summary>
 
 - **Autor:** Codex (@DuduSilvaai)
-- **Commit:** [`04e2a3785`](https://github.com/vexel-bot/res/commit/04e2a3785f8f688ee8995722c8821a68e2b50629)
+- **Commit:** [`04e2a3785`](https://github.com/clickosolutions/Clicko-Studios/commit/04e2a3785f8f688ee8995722c8821a68e2b50629)
 - **Versão:** `0.23.0` (sem mudança de versão)
 - **Tipo:** Documentação
 
@@ -89,7 +241,7 @@ Cada commit novo na `main` vira um dropdown com **autor**, versão, tipo, link d
 <summary><b>v0.23.0</b> · 09/12/2026 · Funcionalidade(studios): expand motion editing and editorial continuity — <i>Codex (@DuduSilvaai)</i></summary>
 
 - **Autor:** Codex (@DuduSilvaai)
-- **Commit:** [`640adef28`](https://github.com/vexel-bot/res/commit/640adef286c00337c1dbca1325d2b3b6ccd49924)
+- **Commit:** [`640adef28`](https://github.com/clickosolutions/Clicko-Studios/commit/640adef286c00337c1dbca1325d2b3b6ccd49924)
 - **Versão:** `0.23.0` (antes `0.22.0`)
 - **Tipo:** Funcionalidade · escopo `studios`
 
@@ -143,7 +295,7 @@ Cada commit novo na `main` vira um dropdown com **autor**, versão, tipo, link d
 <summary><b>v0.22.0</b> · 07/12/2026 · Funcionalidade(mcp): integra direção sonora no Estúdio de Vídeo — <i>Codex (@DuduSilvaai)</i></summary>
 
 - **Autor:** Codex (@DuduSilvaai)
-- **Commit:** [`0120cf89f`](https://github.com/vexel-bot/res/commit/0120cf89f926f7897329b650b962c9fc3df925fd)
+- **Commit:** [`0120cf89f`](https://github.com/clickosolutions/Clicko-Studios/commit/0120cf89f926f7897329b650b962c9fc3df925fd)
 - **Versão:** `0.22.0` (antes `0.21.0`)
 - **Tipo:** Funcionalidade · escopo `mcp`
 
@@ -191,7 +343,7 @@ Cada commit novo na `main` vira um dropdown com **autor**, versão, tipo, link d
 <summary><b>v0.21.0</b> · 05/12/2026 · Documentação: registra correções da auditoria, MCP, CI e Docker no README e no cofre — <i>Raphael Sparda</i></summary>
 
 - **Autor:** Raphael Sparda
-- **Commit:** [`3737995d6`](https://github.com/vexel-bot/res/commit/3737995d63fcc18ad406963a7a907ad66a0b4d12)
+- **Commit:** [`3737995d6`](https://github.com/clickosolutions/Clicko-Studios/commit/3737995d63fcc18ad406963a7a907ad66a0b4d12)
 - **Versão:** `0.21.0` (sem mudança de versão)
 - **Tipo:** Documentação
 
@@ -214,7 +366,7 @@ Cada commit novo na `main` vira um dropdown com **autor**, versão, tipo, link d
 <summary><b>v0.21.0</b> · 05/12/2026 · CI: roda lint, testes, build e pytest em todo PR e push na main — <i>Raphael Sparda</i></summary>
 
 - **Autor:** Raphael Sparda
-- **Commit:** [`4178666f8`](https://github.com/vexel-bot/res/commit/4178666f80f1df4b2b1ad811aa445b7293bbd5f4)
+- **Commit:** [`4178666f8`](https://github.com/clickosolutions/Clicko-Studios/commit/4178666f80f1df4b2b1ad811aa445b7293bbd5f4)
 - **Versão:** `0.21.0` (sem mudança de versão)
 - **Tipo:** CI
 
@@ -235,7 +387,7 @@ Cada commit novo na `main` vira um dropdown com **autor**, versão, tipo, link d
 <summary><b>v0.21.0</b> · 05/12/2026 · Funcionalidade(mcp): servidor MCP do Estúdio de Vídeo para editar sem API paga — <i>Raphael Sparda</i></summary>
 
 - **Autor:** Raphael Sparda
-- **Commit:** [`77b73636b`](https://github.com/vexel-bot/res/commit/77b73636b139f81c9a89e825a332677ed258adb4)
+- **Commit:** [`77b73636b`](https://github.com/clickosolutions/Clicko-Studios/commit/77b73636b139f81c9a89e825a332677ed258adb4)
 - **Versão:** `0.21.0` (antes `0.20.3`)
 - **Tipo:** Funcionalidade · escopo `mcp`
 
@@ -263,7 +415,7 @@ Cada commit novo na `main` vira um dropdown com **autor**, versão, tipo, link d
 <summary><b>v0.20.3</b> · 05/12/2026 · Build(deploy): imagem da API dos Studios, compose e catálogo de evolução na web — <i>Raphael Sparda</i></summary>
 
 - **Autor:** Raphael Sparda
-- **Commit:** [`86fe37921`](https://github.com/vexel-bot/res/commit/86fe3792171c4debdad0acff7974fb9f1c04f9b4)
+- **Commit:** [`86fe37921`](https://github.com/clickosolutions/Clicko-Studios/commit/86fe3792171c4debdad0acff7974fb9f1c04f9b4)
 - **Versão:** `0.20.3` (sem mudança de versão)
 - **Tipo:** Build · escopo `deploy`
 
@@ -287,7 +439,7 @@ Cada commit novo na `main` vira um dropdown com **autor**, versão, tipo, link d
 <summary><b>v0.20.3</b> · 05/12/2026 · Correção(video): restringe cena programática a gestores, com cota e runtime isolado — <i>Raphael Sparda</i></summary>
 
 - **Autor:** Raphael Sparda
-- **Commit:** [`61cef70fc`](https://github.com/vexel-bot/res/commit/61cef70fc94d01b8c2f7cba3e4b08062d90662dc)
+- **Commit:** [`61cef70fc`](https://github.com/clickosolutions/Clicko-Studios/commit/61cef70fc94d01b8c2f7cba3e4b08062d90662dc)
 - **Versão:** `0.20.3` (antes `0.20.2`)
 - **Tipo:** Correção · escopo `video`
 
@@ -312,7 +464,7 @@ Cada commit novo na `main` vira um dropdown com **autor**, versão, tipo, link d
 <summary><b>v0.20.2</b> · 05/12/2026 · Correção(api): protege proxy dos Studios, contexto do ambiente e prompts legados — <i>Raphael Sparda</i></summary>
 
 - **Autor:** Raphael Sparda
-- **Commit:** [`6c4b03bd5`](https://github.com/vexel-bot/res/commit/6c4b03bd5893ceccdb049b31c8a1f88304b2cc79)
+- **Commit:** [`6c4b03bd5`](https://github.com/clickosolutions/Clicko-Studios/commit/6c4b03bd5893ceccdb049b31c8a1f88304b2cc79)
 - **Versão:** `0.20.2` (antes `0.20.1`)
 - **Tipo:** Correção · escopo `api`
 
@@ -345,7 +497,7 @@ Cada commit novo na `main` vira um dropdown com **autor**, versão, tipo, link d
 <summary><b>v0.20.1</b> · 05/12/2026 · Correção(governanca): fecha registro por IDs do cliente, ordena eventos do Stripe e endurece login — <i>Raphael Sparda</i></summary>
 
 - **Autor:** Raphael Sparda
-- **Commit:** [`07cfc529a`](https://github.com/vexel-bot/res/commit/07cfc529a2fbb764cf61a8b50e1d91eea94e1146)
+- **Commit:** [`07cfc529a`](https://github.com/clickosolutions/Clicko-Studios/commit/07cfc529a2fbb764cf61a8b50e1d91eea94e1146)
 - **Versão:** `0.20.1` (antes `0.20.0`)
 - **Tipo:** Correção · escopo `governanca`
 
@@ -380,96 +532,13 @@ Cada commit novo na `main` vira um dropdown com **autor**, versão, tipo, link d
 <summary><b>v0.20.0</b> · 05/12/2026 · Documentação(video): distingue a prévia da restauração em Volta — <i>Codex (@codex)</i></summary>
 
 - **Autor:** Codex (@codex)
-- **Commit:** [`b1c25b56e`](https://github.com/vexel-bot/res/commit/b1c25b56edaa9e82346548b91b0f12edc2a1c2a6)
+- **Commit:** [`b1c25b56e`](https://github.com/clickosolutions/Clicko-Studios/commit/b1c25b56edaa9e82346548b91b0f12edc2a1c2a6)
 - **Versão:** `0.20.0` (sem mudança de versão)
 - **Tipo:** Documentação · escopo `video`
 
 **Arquivos (1)**
 
 - alterado: `docs/plans/2026-12-05-clicko-roteiro-materiais-prova-visual.md`
-
-</details>
-
-<details>
-<summary><b>v0.20.0</b> · 05/12/2026 · Testes(video): esclarece pergunta após a primeira exibição — <i>Codex (@codex)</i></summary>
-
-- **Autor:** Codex (@codex)
-- **Commit:** [`e0a42730a`](https://github.com/vexel-bot/res/commit/e0a42730a64d6194a3eaf555129171b6cf1c87ae)
-- **Versão:** `0.20.0` (sem mudança de versão)
-- **Tipo:** Testes · escopo `video`
-
-**Arquivos (6)**
-
-- alterado: `Clicko - Desenvolvimento/02 Planejamento/Roadmap.md`
-- alterado: `"Clicko - Desenvolvimento/03 Hist\303\263rico/Devlog.md"`
-- alterado: `benchmarks/studios/editing/consolidar_primeira_exibicao.py`
-- alterado: `benchmarks/studios/editing/primeira-exibicao.html`
-- alterado: `benchmarks/studios/editing/primeira-exibicao.md`
-- alterado: `docs/plans/2026-12-05-clicko-roteiro-materiais-prova-visual.md`
-
-</details>
-
-<details>
-<summary><b>v0.20.0</b> · 05/12/2026 · Testes(video): prepara consolidação cega da primeira exibição — <i>Codex (@codex)</i></summary>
-
-- **Autor:** Codex (@codex)
-- **Commit:** [`08a26ba05`](https://github.com/vexel-bot/res/commit/08a26ba058b9b12a0dad6812e75a3fc9e0fda2e1)
-- **Versão:** `0.20.0` (sem mudança de versão)
-- **Tipo:** Testes · escopo `video`
-
-**Arquivos (5)**
-
-- alterado: `Clicko - Desenvolvimento/02 Planejamento/Roadmap.md`
-- alterado: `"Clicko - Desenvolvimento/03 Hist\303\263rico/Devlog.md"`
-- adicionado: `benchmarks/studios/editing/consolidar_primeira_exibicao.py`
-- alterado: `benchmarks/studios/editing/primeira-exibicao.md`
-- alterado: `docs/plans/2026-12-05-clicko-roteiro-materiais-prova-visual.md`
-
-</details>
-
-<details>
-<summary><b>v0.20.0</b> · 05/12/2026 · Testes(video): prepara coleta de primeira exibição dos cortes — <i>Codex (@codex)</i></summary>
-
-- **Autor:** Codex (@codex)
-- **Commit:** [`5b004e2d1`](https://github.com/vexel-bot/res/commit/5b004e2d1cc9876a0ca69c89cb10329d94582538)
-- **Versão:** `0.20.0` (sem mudança de versão)
-- **Tipo:** Testes · escopo `video`
-
-**Arquivos (7)**
-
-- alterado: `"Clicko - Desenvolvimento/01 Produto/Est\303\272dio de V\303\255deo.md"`
-- alterado: `Clicko - Desenvolvimento/02 Planejamento/Roadmap.md`
-- alterado: `"Clicko - Desenvolvimento/03 Hist\303\263rico/Devlog.md"`
-- alterado: `benchmarks/studios/editing/README.md`
-- adicionado: `benchmarks/studios/editing/primeira-exibicao.html`
-- adicionado: `benchmarks/studios/editing/primeira-exibicao.md`
-- alterado: `docs/plans/2026-12-05-clicko-roteiro-materiais-prova-visual.md`
-
-</details>
-
-<details>
-<summary><b>v0.20.0</b> · 05/12/2026 · Funcionalidade(video): consulta decupagem no backend e mede busca editorial — <i>Codex (@codex)</i></summary>
-
-- **Autor:** Codex (@codex)
-- **Commit:** [`c405a16e0`](https://github.com/vexel-bot/res/commit/c405a16e0d4cb1676bbd694f372137c725f60aa8)
-- **Versão:** `0.20.0` (antes `0.19.0`)
-- **Tipo:** Funcionalidade · escopo `video`
-
-**Arquivos (13)**
-
-- alterado: `"Clicko - Desenvolvimento/01 Produto/Est\303\272dio de V\303\255deo.md"`
-- alterado: `Clicko - Desenvolvimento/02 Planejamento/Roadmap.md`
-- alterado: `"Clicko - Desenvolvimento/03 Hist\303\263rico/Devlog.md"`
-- alterado: `backend/app/routers/studio_direction.py`
-- alterado: `backend/app/services/studios/scene_materials.py`
-- alterado: `backend/app/services/studios/scene_positions.py`
-- alterado: `backend/app/services/studios/video_direction.py`
-- alterado: `backend/tests/test_video_direction.py`
-- alterado: `benchmarks/studios/editing/README.md`
-- adicionado: `benchmarks/studios/editing/scene-material-search-pt-br.v1.json`
-- alterado: `docs/plans/2026-12-05-clicko-roteiro-materiais-prova-visual.md`
-- removido: `src/studios/video/SceneCoverage.tsx`
-- alterado: `src/studios/video/VideoSceneCards.tsx`
 
 </details>
 
