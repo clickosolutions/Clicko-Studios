@@ -85,3 +85,38 @@ jobs:
       - name: pytest completo do backend
         working-directory: backend
         run: python -m pytest --tb=line -q
+
+  clicko-preview:
+    name: Publicar e verificar prévia estática da Clicko
+    needs: [node, python]
+    if: github.repository == 'clickosolutions/Clicko-Studios' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - id: preview
+        run: node scripts/stage-clicko-preview.mjs
+      - name: Instalar CLI fora do projeto
+        run: npm install --prefix "$RUNNER_TEMP/cli" --no-fund --no-audit vercel@68.6.0
+      - name: Publicar somente o diretório público no projeto existente
+        working-directory: ${{ steps.preview.outputs.dir }}
+        env:
+          VERCEL_TOKEN: ${{ secrets.CLICKO_PREVIEW_TOKEN }}
+        run: |
+          if [ -z "$VERCEL_TOKEN" ]; then
+            echo "::error::Configure CLICKO_PREVIEW_TOKEN nos secrets de Actions do repositório oficial."
+            exit 1
+          fi
+          "$RUNNER_TEMP/cli/node_modules/.bin/vercel" deploy --prod --yes --scope vexel2 --project prj_VABLijsBslvdFBaagnl0wJsynCXm --token "$VERCEL_TOKEN"
+      - name: Confirmar rotas e conteúdo publicado
+        run: node scripts/check-clicko-preview.mjs

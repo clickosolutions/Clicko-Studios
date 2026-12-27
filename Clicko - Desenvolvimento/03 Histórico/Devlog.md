@@ -1,5 +1,9 @@
 # Devlog
 
+## Prévia da Clicko na equipe VEXEL
+
+Somente o repositório oficial, sem integração Git nativa. CI publica após os gates Node e Python obrigatórios, apenas push ou disparo manual na main; PRs não recebem o segredo. Criar token Vercel limitado ao projeto clicko-studios-previa, salvar como CLICKO_PREVIEW_TOKEN em Settings → Secrets and variables → Actions e executar CI na main. Não cadastrar credenciais de usuário ou de outras equipes. O deploy via CLI foi testado manualmente e o verificador conferiu 29 rotas HTML e bundle JS. A execução pelo runner não foi comprovada. Para recuperação, restaurar a implantação anterior em Deployments. Não conecta o backend.
+
 ## Retirada da origem pública anterior
 
 Endereço desativado removido dos padrões de homologação e dos exemplos. Exigir PUBLIC_APP_URL explícita antes de verificar o frontend e os callbacks. Vincular o novo projeto diretamente à main oficial, sem cópia.

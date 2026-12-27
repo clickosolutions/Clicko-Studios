@@ -1,5 +1,7 @@
 # Mapa do produto
 
+Prévia estática: https://clicko-studios-previa.vercel.app — workflow CI, job clicko-preview. Sem API, login funcional ou dados reais. Não usar como callback. O pacote exclui protótipos e o servidor.
+
 Frontend público: a origem anterior foi retirada. A homologação exige PUBLIC_APP_URL HTTPS explícita e a origem privada do proxy é configurada separadamente.
 
 [[Estabilização 04]] — Biblioteca privada e acervo local coexistem; agendamentos exigem instante com fuso; identidade e social em bancos separados. Não publicado.
