@@ -90,6 +90,7 @@ test('social OAuth persists encrypted tokens, isolates owners, refreshes, valida
     if (url.includes('/v2/post/publish/creator_info/query/')) return json({ data: { privacy_level_options: ['SELF_ONLY'], max_video_post_duration_sec: 600 } });
     if (url.includes('/v2/post/publish/video/init/')) { publications += 1; return publicationRateLimited
       ? json({ error: { code: 'rate_limit_exceeded' } }, 429) : json({ data: { publish_id: 'tt-post-1' } }); }
+    if (url.includes('/v2/user/info/')) assert.equal(new URL(url).searchParams.get('fields'), 'open_id,display_name,avatar_url');
     if (url.includes('/v2/user/info/')) return revoked ? json({ error: { code: 'invalid_token' } }, 401) : json({ data: { user: { open_id: 'tt-account-1', username: 'clicko', display_name: 'Clicko TikTok', avatar_url: 'https://example.test/avatar.png' } } });
     return json({ error: { code: 'unexpected_request' } }, 400);
   }) as typeof fetch;
@@ -115,6 +116,9 @@ test('social OAuth persists encrypted tokens, isolates owners, refreshes, valida
 
   assert.equal((await fetch(base + '/connections')).status, 401);
   assert.equal((await fetch(base + '/oauth/callback?state=invalid', { redirect: 'manual' })).status, 400);
+  process.env.PUBLIC_APP_URL = 'https://other.example.test';
+  assert.equal((await request('/tiktok/authorize', { method: 'POST', body: '{}' })).status, 503);
+  delete process.env.PUBLIC_APP_URL;
   const providers = await (await request('/providers')).json();
   assert.equal(providers.providers.find((item: { id: string }) => item.id === 'tiktok').configured, true);
 
@@ -146,6 +150,7 @@ test('social OAuth persists encrypted tokens, isolates owners, refreshes, valida
   assert.equal(connections.connections.length, 1);
 
   currentTime += 120_000;
+  assert.equal((await (await request('/connections')).json()).connections[0].status, 'expired');
   const status = await (await request('/tiktok/status')).json();
   assert.equal(status.connected, true);
   assert.equal(refreshes, 1);
@@ -201,6 +206,7 @@ test('social OAuth persists encrypted tokens, isolates owners, refreshes, valida
   assert.deepEqual((await (await request('/analytics/snapshots')).json()).snapshots, []);
   assert.deepEqual((await (await fetch(base + '/analytics/snapshots', { headers: personal })).json()).snapshots, []);
   assert.equal((await request('/tiktok/sync', { method: 'POST', body: JSON.stringify({ connectionId: 'social-other-workspace' }) })).status, 401);
+  assert.equal((await request('/tiktok/test', { method: 'POST', body: JSON.stringify({ connectionId: 'not-visible' }) })).status, 401);
   const synced = await (await request('/tiktok/sync', { method: 'POST', body: JSON.stringify({ connectionId }) })).json();
   assert.equal(synced.selectedResources, 1);
   assert.equal(synced.analytics, undefined);
@@ -275,6 +281,9 @@ test('social OAuth persists encrypted tokens, isolates owners, refreshes, valida
   publicationRateLimited = false;
 
   revoked = true;
+  const failedSync = await request('/tiktok/sync', { method: 'POST', body: JSON.stringify({ connectionId }) });
+  assert.equal(failedSync.ok, false);
+  assert.equal((await (await request('/connections')).json()).connections[0].status, 'authorization_revoked');
   const unhealthy = await (await request('/tiktok/test', { method: 'POST', body: '{}' })).json();
   assert.equal(unhealthy.healthy, false);
   assert.equal(unhealthy.results[0].status, 'authorization_revoked');

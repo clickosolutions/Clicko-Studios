@@ -4,6 +4,7 @@ Atualizado em 05/12/2026. Cada item precisa de uma evidência de conclusão. Qua
 
 | Entrega | Estado | Evidência ou critério de aceite |
 |---|---|---|
+| Conexões por conta e por cliente | Contratos locais validados | Pendente OAuth real nas oito redes, com consentimento e retorno no ambiente autenticado. Não usar a prévia estática. |
 | Prévia estática pela CI | Publicação manual validada | Configurar CLICKO_PREVIEW_TOKEN e comprovar execução remota na main. |
 | Nova origem pública | Aguardando vínculo | Importar main oficial sem clonagem e validar URL, rotas e callback antes do uso. |
 | Estabilização 04 | Local, bloqueios públicos | [[Estabilização 04]]: restaurar roteamento, validar ponte persistente, executor e provedores antes de liberar. |

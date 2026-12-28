@@ -169,7 +169,7 @@ export function ConnectedAccountsView() {
   const connectionPickerTriggerRef = React.useRef<HTMLButtonElement>(null);
   const connectionPickerCloseRef = React.useRef<HTMLButtonElement>(null);
   scopeRef.current = activeWorkspace.id;
-  React.useEffect(() => { scopeRef.current = activeWorkspace.id; setManagingId(undefined); setPendingSelection(undefined); setConnectionPickerOpen(false); setFeedback(undefined); setBusyPlatforms({}); return () => { scopeRef.current = ''; }; }, [activeWorkspace.id]);
+  React.useEffect(() => { scopeRef.current = activeWorkspace.id; setProviderStates({}); setManagingId(undefined); setPendingSelection(undefined); setConnectionPickerOpen(false); setFeedback(undefined); setBusyPlatforms({}); return () => { scopeRef.current = ''; }; }, [activeWorkspace.id]);
 
   const closeConnectionPicker = React.useCallback(() => {
     setConnectionPickerOpen(false);
@@ -411,7 +411,7 @@ export function ConnectedAccountsView() {
     setBusyPlatforms(current => ({ ...current, [account.platform as VisiblePlatform]: 'testing' }));
     setFeedback(undefined);
     try {
-      const response = await fetch(`/api/integrations/${account.platform}/test`, { method: 'POST', headers: integrationHeaders, body: '{}' });
+      const response = await fetch(`/api/integrations/${account.platform}/test`, { method: 'POST', headers: integrationHeaders, body: JSON.stringify({ connectionId: account.id }) });
       const data = await response.json().catch(() => ({}));
       if (!response.ok || data.healthy !== true) throw new Error(data.error || 'A conexão precisa ser renovada.');
       if (scopeRef.current !== activeWorkspace.id) return;
@@ -497,7 +497,7 @@ export function ConnectedAccountsView() {
                 </div>
               </div>
               {canManageConnections && <div className="flex flex-wrap items-center gap-1.5 border-t border-white/[0.055] pt-3 xl:border-l xl:border-t-0 xl:pl-4 xl:pt-0">
-                {!ready ? <button type="button" disabled={Boolean(busyPlatforms[platform]) || providerStates[platform]?.configured === false} onClick={() => connect(platform)} className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#FF7F50] px-3 text-[9px] font-semibold text-black transition hover:bg-[#F28500] disabled:cursor-not-allowed disabled:opacity-45">
+                {!ready ? <button type="button" disabled={Boolean(busyPlatforms[platform]) || !providerStates[platform]?.configured} onClick={() => connect(platform)} className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#FF7F50] px-3 text-[9px] font-semibold text-black transition hover:bg-[#F28500] disabled:cursor-not-allowed disabled:opacity-45">
                   {busyPlatforms[platform] === 'connecting' ? <ClickoLoader size="tiny" tone="light" label="Reconectando conta" /> : <Link2 className="h-3.5 w-3.5" />}Reconectar
                 </button> : <>
                   <button type="button" disabled={Boolean(busyPlatforms[platform])} onClick={() => syncNow(account)} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/[0.075] px-2.5 text-[9px] font-medium text-[rgba(255,255,255,0.72)] transition hover:border-white/[0.14] hover:text-white disabled:cursor-wait disabled:opacity-60">
@@ -546,14 +546,18 @@ export function ConnectedAccountsView() {
             const account = accountFor(definition.id);
             const providerState = providerStates[definition.id];
             const busy = busyPlatforms[definition.id];
-            const connected = hasExistingConnection(account);
-            const unavailable = providerState?.configured === false;
+            const connected = Boolean(account?.connected);
+            const unavailable = !providerState?.configured;
+            const pending = providerState?.missingConfiguration || [];
+            const reason = !providerState ? 'Disponibilidade não confirmada' :
+              pending.some(key => key.includes('REDIRECT')) ? 'Verificar URL de retorno' :
+              pending.includes('SOCIAL_TOKEN_ENCRYPTION_KEY') ? 'Proteção de credenciais pendente' : 'Configurar aplicativo da rede';
             return <button key={definition.id} type="button" disabled={Boolean(busy) || unavailable} onClick={() => connect(definition.id)} className="group flex min-h-[70px] items-center gap-3 rounded-xl border border-white/[0.065] bg-white/[0.018] p-3 text-left transition hover:border-white/[0.13] hover:bg-white/[0.035] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7F50]/35 disabled:cursor-not-allowed disabled:opacity-45">
               <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-white/[0.06] bg-black/20 text-[rgba(255,255,255,0.82)] transition group-hover:text-white"><SocialIcon definition={definition} /></span>
               <span className="min-w-0 flex-1">
                 <strong className="block text-[10px] font-semibold text-white">{definition.name}</strong>
                 <span className={`mt-1 block text-[9px] ${unavailable ? 'text-[#808080]' : connected ? 'text-[#FF7F50]' : 'text-[#808080]'}`}>
-                  {busy === 'connecting' ? 'Abrindo autorização…' : unavailable ? 'Configuração necessária' : connected ? 'Conectada · adicionar outra' : 'Disponível para conectar'}
+                  {busy === 'connecting' ? 'Abrindo autorização…' : unavailable ? reason : connected ? 'Conectada · adicionar outra' : 'Iniciar autorização'}
                 </span>
               </span>
               {busy === 'connecting' ? <ClickoLoader size="tiny" label="Conectando conta" /> : connected ? <Check className="h-4 w-4 text-[#FF7F50]" /> : <Plus className="h-4 w-4 text-[#808080] transition group-hover:text-[#FF7F50]" />}
@@ -590,7 +594,7 @@ export function ConnectedAccountsView() {
             <div><dt className="text-[#808080]">Identidade</dt><dd className="mt-1 truncate text-[rgba(255,255,255,0.82)]">{managingAccount.handle || managingAccount.name}</dd></div>
             <div><dt className="text-[#808080]">Tipo</dt><dd className="mt-1 capitalize text-[rgba(255,255,255,0.82)]">{managingAccount.accountType || 'perfil'}</dd></div>
             <div><dt className="text-[#808080]">Conectada em</dt><dd className="mt-1 text-[rgba(255,255,255,0.82)]">{managingAccount.connectedAt ? new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short' }).format(new Date(managingAccount.connectedAt)) : 'Não informado'}</dd></div>
-            <div><dt className="text-[#808080]">Permissões</dt><dd className="mt-1 text-[rgba(255,255,255,0.82)]">{managingAccount.permissions?.length || 0} concedidas</dd></div>
+            <div><dt className="text-[#808080]">Permissões</dt><dd className="mt-1 text-[rgba(255,255,255,0.82)]"><span className="break-words">{managingAccount.permissions?.join(', ') || 'Não informadas pela rede'}</span></dd></div>
           </dl>
           <div className="mt-3 flex flex-wrap gap-1.5">
             {enabledCapabilityLabels(managingAccount).length ? enabledCapabilityLabels(managingAccount).map(label => <span key={label} className="rounded-full border border-white/[0.06] bg-white/[0.02] px-2 py-1 text-[8px] text-[#808080]">{label}</span>) : <span className="text-[9px] text-[#808080]">Nenhuma capacidade adicional foi liberada por esta autorização.</span>}

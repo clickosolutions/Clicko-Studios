@@ -46,10 +46,13 @@ const cookieValue = (req: Request, name: string) => String(req.headers.cookie ||
 const oauthBindingCookie = (value: string, maxAgeSeconds: number) => `${OAUTH_BINDING_COOKIE}=${value}; Path=/api/integrations/oauth/callback; HttpOnly; SameSite=Lax; Max-Age=${maxAgeSeconds}${process.env.NODE_ENV === 'production' ? '; Secure' : ''}`;
 const clearOauthBindingCookie = () => oauthBindingCookie('', 0);
 const effectiveCapabilities = (connection: StoredSocialConnection) => ({ ...connection.capabilities,
+  canReadAnalytics: Boolean(connection.capabilities.canReadAnalytics && socialProviderRegistry().get(connection.provider)?.analytics),
   canSchedule: Boolean(socialProviderRegistry().get(connection.provider)?.publish && supportsClickoScheduling(connection)) });
 const publicConnection = (connection: StoredSocialConnection, now = Date.now()): PublicSocialConnection => {
   const { accessTokenEncrypted: _accessToken, refreshTokenEncrypted: _refreshToken, providerMetadata: _metadata, ownerId: _ownerId, actorId: _actorId, ...safe } = connection;
-  return { ...safe, capabilities: effectiveCapabilities(connection), tokenExpiring: connection.status === 'connected' && Boolean(connection.tokenExpiresAt && Date.parse(connection.tokenExpiresAt) <= now + 24 * 60 * 60_000) };
+  const expired = Boolean(connection.tokenExpiresAt && Date.parse(connection.tokenExpiresAt) <= now);
+  const status = expired && connection.status === 'connected' ? 'expired' : connection.status;
+  return { ...safe, status, capabilities: effectiveCapabilities(connection), tokenExpiring: status === 'connected' && Boolean(connection.tokenExpiresAt && Date.parse(connection.tokenExpiresAt) <= now + 24 * 60 * 60_000) };
 };
 
 function validateDataFile(filename: string | null) {
@@ -121,14 +124,16 @@ function redirectUri(provider: SocialProvider, req: Request) {
 
 function providerContext(provider: SocialProvider, fetcher: FetchLike) {
   const credentials = provider.credentials();
-  if (!credentials || !validRedirectUri(credentials.redirectUri)) throw new SocialIntegrationError('SOCIAL_CONFIGURATION_REQUIRED', 503, 'A integração precisa ser configurada pelo administrador.');
+  if (!credentials || !validRedirectUri(credentials.redirectUri, false)) throw new SocialIntegrationError('SOCIAL_CONFIGURATION_REQUIRED', 503, 'A integração precisa ser configurada pelo administrador.');
   return { credentials, fetch: fetcher, signal: AbortSignal.timeout(20_000) };
 }
 
-function validRedirectUri(value: string) {
+function validRedirectUri(value: string, checkOrigin = true) {
   try {
     const url = new URL(value);
     if (url.pathname !== '/api/integrations/oauth/callback' || url.username || url.password || url.search || url.hash) return false;
+    const app = checkOrigin && (process.env.PUBLIC_APP_URL || process.env.APP_URL);
+    if (app && new URL(app).origin !== url.origin) return false;
     if (process.env.NODE_ENV === 'production') return url.protocol === 'https:';
     return url.protocol === 'https:' || (url.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(url.hostname));
   } catch { return false; }
@@ -225,6 +230,23 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
     return cipher;
   };
   const getProvider = (req: Request) => providers.get(providerId(req))!;
+  async function visibleConnections(req: AuthenticatedRequest, provider: SocialProvider) {
+    const rows = await repository.list(ownerFor(req), provider.id);
+    return rows.filter(item => {
+      try { assertSocialScope(req, { clientId: item.clientId, connectionId: item.id }); return true; }
+      catch { return false; }
+    });
+  }
+
+  async function readProfile(provider: SocialProvider, connection: StoredSocialConnection) {
+    const token = { accessToken: requireCipher().decrypt(connection.accessTokenEncrypted), scopes: connection.scopes };
+    const context = providerContext(provider, fetcher);
+    const account = provider.account
+      ? await provider.account(context, token, connection.providerAccountId)
+      : (await provider.accounts(context, token)).find(item => item.id === connection.providerAccountId) || null;
+    if (!account || account.id !== connection.providerAccountId) throw new SocialIntegrationError('SOCIAL_AUTHORIZATION_REVOKED', 401, 'A conta não está mais disponível nesta autorização.');
+    return { displayName: account.displayName, username: account.username, avatarUrl: account.avatarUrl };
+  }
   const respondError = (res: Response, error: unknown, requestId = randomUUID()) => {
     const failure = publicIntegrationError(error);
     console.warn('SOCIAL_INTEGRATION_EVENT', { requestId, code: failure.code, status: failure.status });
@@ -382,6 +404,7 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
       const code = String(req.query.code || '');
       if (!code || code.length > 4096) throw new SocialIntegrationError('SOCIAL_CALLBACK_INCOMPLETE', 400, 'A resposta de autorização está incompleta.');
       const context = providerContext(provider, fetcher);
+      if (state.redirectUri !== context.credentials.redirectUri || !validRedirectUri(state.redirectUri)) throw new SocialIntegrationError('SOCIAL_CONFIGURATION_REQUIRED', 503, 'A URL de retorno mudou. Reinicie a conexão.');
       const exchanged = await provider.exchangeCode(context, { code, redirectUri: state.redirectUri, codeVerifier: state.codeVerifier });
       const scopes = provider.grantedScopes ? await provider.grantedScopes(context, exchanged) : exchanged.scopes;
       const token = { ...exchanged, scopes };
@@ -581,6 +604,7 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
       const current = (await repository.list(owner)).find(item => item.id === req.params.connectionId);
       if (!current) throw new SocialIntegrationError('SOCIAL_CONNECTION_REQUIRED', 404, 'A conta social não foi encontrada neste ambiente.');
       assertSocialScope(req, { clientId: clientId || current.clientId, connectionId: current.id });
+      assertSocialScope(req, { clientId: current.clientId, connectionId: current.id });
       const connection = await repository.update(req.params.connectionId, owner, { clientId: clientId || undefined });
       if (!connection) throw new SocialIntegrationError('SOCIAL_CONNECTION_REQUIRED', 404, 'A conta social não foi encontrada neste ambiente.');
       await repository.audit({ ...owner, actorId: req.auth!.user.id, provider: connection.provider, action: 'client_bound', outcome: 'success', connectionIds: [connection.id] }, new Date(now()).toISOString());
@@ -707,7 +731,7 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
       const provider = getProvider(req);
       requireCipher();
       const credentials = provider.credentials();
-      if (!credentials) throw new SocialIntegrationError('SOCIAL_CONFIGURATION_REQUIRED', 503, 'A integração precisa ser configurada pelo administrador.');
+      if (!credentials || !validRedirectUri(credentials.redirectUri)) throw new SocialIntegrationError('SOCIAL_CONFIGURATION_REQUIRED', 503, 'A integração precisa ser configurada pelo administrador.');
       const owner = ownerFor(req);
       const state = randomBytes(32).toString('base64url');
       const browserBinding = randomBytes(32).toString('base64url');
@@ -729,7 +753,7 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
       const provider = getProvider(req);
       const owner = ownerFor(req);
       const state = providerSummary(provider, cipher);
-      const connections = await repository.list(owner, provider.id);
+      const connections = await visibleConnections(req, provider);
       const refreshed: StoredSocialConnection[] = [];
       for (const connection of connections) {
         try { refreshed.push(await refreshConnection(owner, provider, connection)); }
@@ -743,7 +767,7 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
     try {
       const provider = getProvider(req);
       const owner = ownerFor(req);
-      const connections = await repository.list(owner, provider.id);
+      const connections = await visibleConnections(req, provider);
       if (!connections.length) throw new SocialIntegrationError('SOCIAL_CONNECTION_REQUIRED', 401, 'Esta plataforma precisa ser autorizada.');
       const active: StoredSocialConnection[] = [];
       for (const connection of connections) active.push(await refreshConnection(owner, provider, connection));
@@ -768,19 +792,14 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
     try {
       const provider = getProvider(req);
       const owner = ownerFor(req);
-      const connections = await repository.list(owner, provider.id);
+      const connections = (await visibleConnections(req, provider)).filter(item => req.body?.connectionId === undefined || item.id === req.body.connectionId);
       if (!connections.length) throw new SocialIntegrationError('SOCIAL_CONNECTION_REQUIRED', 401, 'Esta plataforma precisa ser autorizada.');
       const results: Array<{ id: string; status: StoredSocialConnection['status']; code?: string }> = [];
       for (const stored of connections) {
         try {
           const connection = await refreshConnection(owner, provider, stored);
-          const token = { accessToken: requireCipher().decrypt(connection.accessTokenEncrypted), scopes: connection.scopes };
-          const context = providerContext(provider, fetcher);
-          const account = provider.account
-            ? await provider.account(context, token, connection.providerAccountId)
-            : (await provider.accounts(context, token)).find(item => item.id === connection.providerAccountId) || null;
-          if (!account) throw new SocialIntegrationError('SOCIAL_AUTHORIZATION_REVOKED', 401, 'A conta não está mais disponível nesta autorização.');
-          await repository.update(connection.id, owner, { displayName: account.displayName, username: account.username, avatarUrl: account.avatarUrl, status: 'connected', lastError: undefined });
+          const profile = await readProfile(provider, connection);
+          await repository.update(connection.id, owner, { ...profile, status: 'connected', lastError: undefined });
           results.push({ id: connection.id, status: 'connected' });
         } catch (error) {
           const failure = publicIntegrationError(error);
@@ -797,7 +816,7 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
     try {
       const provider = getProvider(req);
       const owner = ownerFor(req);
-      const connections = await repository.list(owner, provider.id);
+      const connections = await visibleConnections(req, provider);
       if (!connections.length) throw new SocialIntegrationError('SOCIAL_CONNECTION_REQUIRED', 401, 'Esta plataforma precisa ser autorizada.');
       const refreshed = [];
       for (const connection of connections) refreshed.push(publicConnection(await refreshConnection(owner, provider, connection, true), now()));
@@ -810,7 +829,7 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
     try {
       const provider = getProvider(req);
       const owner = ownerFor(req);
-      let connections = await repository.list(owner, provider.id);
+      let connections = await visibleConnections(req, provider);
       const requestedConnection = typeof req.body?.connectionId === 'string' ? req.body.connectionId : undefined;
       if (requestedConnection) connections = connections.filter(item => item.id === requestedConnection);
       if (!connections.length) throw new SocialIntegrationError('SOCIAL_CONNECTION_REQUIRED', 401, 'Esta plataforma precisa ser autorizada.');
@@ -836,10 +855,18 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
       }
       const active = connections;
       const syncedAt = new Date(now()).toISOString();
-      await Promise.all(active.map(connection => repository.update(connection.id, owner, { lastSyncedAt: syncedAt, status: 'connected', lastError: undefined })));
+      for (const connection of active) {
+        try {
+          const profile = await readProfile(provider, connection);
+          await repository.update(connection.id, owner, { ...profile, lastSyncedAt: syncedAt, status: 'connected', lastError: undefined });
+        } catch (error) {
+          await repository.update(connection.id, owner, { status: statusFor(error), lastError: publicIntegrationError(error).publicMessage });
+          throw error;
+        }
+      }
       return res.json({
         status: 'synced', syncedAt, selectedResources: active.length,
-        capabilities: active.map(item => ({ connectionId: item.id, providerAccountId: item.providerAccountId, ...item.capabilities })),
+        capabilities: active.map(item => ({ connectionId: item.id, providerAccountId: item.providerAccountId, ...effectiveCapabilities(item) })),
         analytics: wantsAnalytics ? { source: 'provider-api', dataStatus: 'unavailable', updatedAt: syncedAt, refreshIntervalMinutes: 60, points: [], contents: [], unavailableMetrics: ['followers_history', 'reach', 'impressions', 'engagements', 'views', 'clicks', 'conversions', 'retention'] } : undefined,
         analyticsMessage: wantsAnalytics ? 'A conexão é real, mas este adaptador ainda não coleta métricas. Nenhum dado foi simulado.' : undefined,
       });
@@ -851,7 +878,7 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
       const provider = getProvider(req);
       const owner = ownerFor(req);
       const requestedId = typeof req.body?.connectionId === 'string' ? req.body.connectionId : undefined;
-      const connections = (await repository.list(owner, provider.id)).filter(item => !requestedId || item.id === requestedId);
+      const connections = (await visibleConnections(req, provider)).filter(item => !requestedId || item.id === requestedId);
       if (!connections.length) return res.json({ disconnected: true, count: 0 });
       if (provider.revoke && provider.credentials() && cipher) {
         for (const connection of connections) await provider.revoke(providerContext(provider, fetcher), cipher.decrypt(connection.accessTokenEncrypted));

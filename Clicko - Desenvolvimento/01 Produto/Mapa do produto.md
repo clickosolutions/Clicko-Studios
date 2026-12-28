@@ -1,5 +1,7 @@
 # Mapa do produto
 
+Contas Conectadas: `src/components/ConnectedAccountsView.tsx` → `server/integrations.ts`. Testar e sincronizar usam o ID da conexão e conferem o perfil retornado. A coleta de métricas é separada. Para a KLIC, `server/klic/attachmentProcessing.ts` usa IPC no Windows e worker_threads nos demais sistemas, com o mesmo parser em `attachmentWorker.ts`.
+
 Prévia estática: https://clicko-studios-previa.vercel.app — workflow CI, job clicko-preview. Sem API, login funcional ou dados reais. Não usar como callback. O pacote exclui protótipos e o servidor.
 
 Frontend público: a origem anterior foi retirada. A homologação exige PUBLIC_APP_URL HTTPS explícita e a origem privada do proxy é configurada separadamente.

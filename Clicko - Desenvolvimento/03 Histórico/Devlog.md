@@ -1,5 +1,11 @@
 # Devlog
 
+## Conexões e isolamento de anexos
+
+Contas Conectadas: restringimos os resultados por cliente/conta, validamos o retorno contra a origem configurada e consultamos a identidade autorizada antes de registrar uma sincronização de perfil. O teste individual não valida as demais contas. TikTok solicita username somente com user.info.profile. Testes de contrato não comprovam consentimento real.
+
+Windows: a regressão compilada da KLIC encerrava o processo com 0xC0000005 durante a leitura de PDF inválido em duas de três rodadas. O parser passou a executar em processo filho com ambiente mínimo, preservando prazo, limite de heap e cancelamento. Após a mudança: três rodadas de nove testes aprovadas e seis lotes mistos aprovados (fonte e build). PostgreSQL 18 temporário: persistência social e recuperação verificadas sem utilizar contas reais.
+
 ## Prévia da Clicko na equipe VEXEL
 
 Somente o repositório oficial, sem integração Git nativa. CI publica após os gates Node e Python obrigatórios, apenas push ou disparo manual na main; PRs não recebem o segredo. Criar token Vercel limitado ao projeto clicko-studios-previa, salvar como CLICKO_PREVIEW_TOKEN em Settings → Secrets and variables → Actions e executar CI na main. Não cadastrar credenciais de usuário ou de outras equipes. O deploy via CLI foi testado manualmente e o verificador conferiu 29 rotas HTML e bundle JS. A execução pelo runner não foi comprovada. Para recuperação, restaurar a implantação anterior em Deployments. Não conecta o backend.
