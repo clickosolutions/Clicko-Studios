@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { validateProductionEnvironment } from './production';
+import { validateProductionEnvironment, youtubeTrialRoute } from './production';
 
 const keys = [
+  'CLICKO_YOUTUBE_TRIAL', 'RENDER_EXTERNAL_HOSTNAME',
   'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'GOOGLE_REDIRECT_URI',
   'AUTH_DATABASE_URL','AUTH_MIGRATION_DATABASE_URL','AUTH_EMAIL_VERIFICATION_REQUIRED','AUTH_MAIL_VALIDATED',
   'NODE_ENV', 'PUBLIC_APP_URL', 'SOCIAL_STORAGE_DRIVER', 'SOCIAL_DATABASE_URL',
@@ -34,6 +35,19 @@ const valid = {
 
 test('production environment accepts a secure PostgreSQL configuration', () => {
   withEnvironment(valid, () => assert.doesNotThrow(validateProductionEnvironment));
+});
+
+test('isolated YouTube trial needs the designated hosts and excludes publishing, checkout and Studios', () => {
+  const app = 'https://clicko-studios-previa.vercel.app';
+  const trial = {...valid, PUBLIC_APP_URL:app, CLICKO_YOUTUBE_TRIAL:'true', RENDER_EXTERNAL_HOSTNAME:'clicko-studios.onrender.com',
+    GOOGLE_CLIENT_ID:'test', GOOGLE_CLIENT_SECRET:'fixture', GOOGLE_REDIRECT_URI:app+'/api/integrations/oauth/callback'};
+  withEnvironment(trial, () => assert.doesNotThrow(validateProductionEnvironment));
+  for (const key of ['GOOGLE_CLIENT_ID','RENDER_EXTERNAL_HOSTNAME','PUBLIC_APP_URL'])
+    withEnvironment({...trial,[key]:undefined}, () => assert.throws(validateProductionEnvironment,/YOUTUBE_TRIAL_CONFIGURATION_INVALID/));
+  for (const path of ['/integrations/youtube/authorize','/integrations/oauth/callback','/governance/billing/free','/ready/youtube'])
+    assert.ok(youtubeTrialRoute(path));
+  for (const path of ['/integrations/youtube/publish','/integrations/facebook/authorize','/governance/billing/checkout','/v1/studios/v1','/development','/integrations/youtube/sync/../publish'])
+    assert.equal(youtubeTrialRoute(path),false);
 });
 
 test('YouTube production preflight requires the matching callback and a working token cipher', () => {

@@ -1,5 +1,9 @@
 # Devlog
 
+## YouTube — implantação isolada
+
+Branch homologacao/youtube-leitura publicada no repositório oficial. Build do Render 4a5aafb compilou, mas a inicialização recusou iniciar sem STUDIOS_BRIDGE_KEY_REQUIRED. O deploy por SHA desativa o auto-deploy. A prévia específica restringe as rotas ao fluxo de identidade, plano gratuito e conexões, sem criar uma chave fictícia ou aprovar a prontidão geral. Não usar a publicação estática da CI para substituir a prévia autenticada.
+
 ## YouTube — escopo de leitura confirmado
 
 Após recarregar Acesso a dados no Google Cloud, youtube.readonly aparece na lista salva. Render aponta para clickosolutions/Clicko-Studios main (7f73059), com o primeiro deploy cancelado. A versão remota não inclui a rota de adesão gratuita do teste local. A consulta ao health do Render expirou; na Vercel, /api/health e /api/integrations/oauth/callback retornaram 404. Nenhum canal autorizado nesta validação.

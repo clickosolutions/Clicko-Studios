@@ -16,11 +16,24 @@ const providerVariables = [
 
 const configured = (key: string) => Boolean(process.env[key]?.trim());
 
+// Restrict the isolated YouTube trial before any router, including write endpoints.
+export function youtubeTrialRoute(path: string) {
+  return /^\/(health|ready|ready\/youtube)$/.test(path)
+    || /^\/governance\/(auth\/(session(\/workspace)?|login|signup|logout|preferences|forgot-password|reset-password|verify-email)|billing\/(catalog|free)|session|workspace|workspaces\/register|plans|subscription|usage|users|licenses|approvals|audit-logs)$/.test(path)
+    || /^\/integrations\/(connections|providers|oauth\/(callback|selections)|youtube\/(authorize|status|resources|sync|test|refresh|disconnect))$/.test(path);
+}
+
 export function validateProductionEnvironment() {
   if (process.env.NODE_ENV === 'production' && process.env.CLICKO_DEV_MODE === 'true') throw new Error('DEV_FORBIDDEN_IN_PRODUCTION');
   if (process.env.NODE_ENV !== 'production') return;
 
   const failures: string[] = [];
+  if (process.env.CLICKO_YOUTUBE_TRIAL === 'true' &&
+      (!['GOOGLE_CLIENT_ID','GOOGLE_CLIENT_SECRET','GOOGLE_REDIRECT_URI'].every(configured) ||
+       process.env.PUBLIC_APP_URL !== 'https://clicko-studios-previa.vercel.app' ||
+       process.env.RENDER_EXTERNAL_HOSTNAME !== 'clicko-studios.onrender.com')) {
+    failures.push('YOUTUBE_TRIAL_CONFIGURATION_INVALID');
+  }
   try {
     const dsn=process.env.AUTH_DATABASE_URL || '';
     identityConfig(dsn);

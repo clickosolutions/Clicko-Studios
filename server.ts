@@ -11,7 +11,7 @@ import dotenv from 'dotenv';
 import { assertGovernanceAccess, createGovernanceRouter, authenticate, readKlicGovernance, readStudioWorkspace } from './server/governance';
 import { canAccessNavigation } from './src/security/accessControl';
 import { closeSocialIntegrationRepository, createIntegrationsRouter, socialIntegrationReadiness } from './server/integrations';
-import { requestContext, securityHeaders, validateProductionEnvironment } from './server/production';
+import { requestContext, securityHeaders, validateProductionEnvironment, youtubeTrialRoute } from './server/production';
 import { getRadarSnapshot } from './server/radar';
 import { createKlicVoiceRouter } from './server/voice/router';
 import { createKlicRuntime } from './server/klic/router';
@@ -61,7 +61,15 @@ async function startServer() {
     next();
   });
   // Stream uploads and native project responses before the JSON middleware.
-  app.use(['/api/v1/studios/v1', '/api/v1/assets'], createStudiosProxy());
+  const youtubeTrial = isProduction && process.env.CLICKO_YOUTUBE_TRIAL === 'true';
+  if (youtubeTrial) {
+    app.use('/api', (req, res, next) => {
+      if (youtubeTrialRoute(req.path)) return next();
+      res.status(503).json({code:'UNAVAILABLE_IN_YOUTUBE_TRIAL'});
+    });
+  } else {
+    app.use(['/api/v1/studios/v1', '/api/v1/assets'], createStudiosProxy());
+  }
   app.use(express.json({
     limit: '10mb',
     verify: (req, _res, buffer) => {
@@ -155,8 +163,17 @@ async function startServer() {
     res.json({ status: 'ok', timestamp: new Date().toISOString() });
   });
 
+  if (youtubeTrial) app.get('/api/ready/youtube', async (_req, res) => {
+    try {
+      if (!identityPool || (await identityPool.query('SELECT revision FROM identity_state WHERE singleton')).rowCount !== 1)
+        throw Error('IDENTITY_STATE_MISSING');
+      await socialIntegrationReadiness();
+      res.json({status:'youtube_ready'});
+    } catch { res.status(503).json({status:'not_ready'}); }
+  });
   app.get('/api/ready', async (_req, res) => {
     res.setHeader('Cache-Control', 'no-store');
+    if (youtubeTrial) return res.status(503).json({status:'not_ready', studios:'unavailable'});
     try {
       if(identityPool && (await identityPool.query('SELECT revision FROM identity_state WHERE singleton')).rowCount!==1)
         throw Error('IDENTITY_STATE_MISSING');

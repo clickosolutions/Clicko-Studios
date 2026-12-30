@@ -1,5 +1,7 @@
 # Mapa do produto
 
+- Homologação limitada: CLICKO_YOUTUBE_TRIAL=true apenas no Render clicko-studios.onrender.com com a origem pública da prévia. O roteador limita os caminhos antes de encaminhá-los aos controles normais de autenticação, permissões e plano. /api/ready/youtube testa identidade e repositório social, não o canal; /api/ready segue indisponível enquanto o Studios não estiver integrado. Usar a mesma variável no stage-auth-vercel.mjs somente para esta prévia. A implantação completa não usa a flag e exige a ponte audiovisual.
+
 - Neon: `clicko_auth_runtime` para `clicko_auth` e `clicko_social_runtime` para `clicko_social`. URLs diretas salvas no Render sem deploy. Verificar login real no backend. A configuração completa de um provedor exige chave de criptografia dos tokens no preflight de produção.
 
 - Homologação Neon: no projeto clicko-studios (São Paulo), branch padrão production, clicko_auth tem a estrutura de identidade v1 e estado vazio v4; clicko_social tem as revisões 001 a 005. Usar acessos de execução separados, sem propriedade ou DDL, endpoint direto com TLS validado pelo servidor e URLs sem parâmetros. Não usar o proprietário no Render. A prontidão completa inclui o serviço Studios, não apenas o PostgreSQL.
