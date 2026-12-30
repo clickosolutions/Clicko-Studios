@@ -7,7 +7,8 @@ import { useTheme } from '../context/ThemeContext';
 import type { GovernanceWorkspace, PlanCapability, SaaSPlan, SubscriptionStatus, UsageResource, WorkspaceSubscription } from '../types';
 import './SubscriptionExperience.css';
 
-type BillingStatus = { subscription: WorkspaceSubscription; workspace: GovernanceWorkspace; accessAllowed: boolean };
+type BillingStatus = { subscription: {status: SubscriptionStatus; planId?: WorkspaceSubscription['planId']}; workspace: Pick<GovernanceWorkspace, 'kind'>; accessAllowed: boolean };
+const preview = typeof window !== 'undefined' && window.location.hostname === 'clicko-studios-previa.vercel.app';
 const money = (value: number | null) => value === null ? 'Sob consulta' : new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }).format(value);
 const statusCopy: Partial<Record<SubscriptionStatus, string>> = {
   no_plan: 'Escolha o plano para iniciar sua operação.', pending_checkout: 'Seu checkout foi iniciado. Conclua o pagamento no ambiente seguro.',
@@ -74,13 +75,17 @@ export function SubscriptionExperience() {
   const [error, setError] = React.useState('');
   const load = React.useCallback(async () => {
     try {
-      const [catalog, nextStatus] = await Promise.all([billingRequest<{ plans: SaaSPlan[] }>('/catalog'), billingRequest<BillingStatus>('/status')]);
+      // The read-only trial already returns the subscription in its authenticated session.
+      const sessionStatus: BillingStatus | undefined = preview && account?.subscriptionStatus && ['free','no_plan'].includes(account.subscriptionStatus)
+        ? { subscription: { status: account.subscriptionStatus }, workspace: { kind: account.type === 'personal' ? 'personal' : 'organization' }, accessAllowed: account.subscriptionAccessAllowed === true }
+        : undefined;
+      const [catalog, nextStatus] = await Promise.all([billingRequest<{ plans: SaaSPlan[] }>('/catalog'), sessionStatus ?? billingRequest<BillingStatus>('/status')]);
       if (!Array.isArray(catalog.plans) || !nextStatus?.subscription) throw new Error('O servidor de assinatura ainda não está disponível. Reinicie o backend da Clicko.');
       setPlans(catalog.plans); setStatus(nextStatus); setError('');
       if (nextStatus.accessAllowed && nextStatus.subscription.status !== 'free') await refresh();
     } catch (reason) { setError(reason instanceof Error ? reason.message : 'Não foi possível carregar os planos.'); }
     finally { setLoading(false); }
-  }, [refresh]);
+  }, [refresh, account?.workspaceId, account?.subscriptionStatus, account?.type, account?.subscriptionAccessAllowed]);
   React.useEffect(() => { void load(); }, [load]);
   React.useEffect(() => {
     if (!['pending_checkout', 'pending_payment'].includes(status?.subscription?.status || '')) return;
@@ -103,7 +108,7 @@ export function SubscriptionExperience() {
   const activePlan = plans.find(plan => plan.id === selected && plan.id !== 'free');
   const compatible = (plan: SaaSPlan) => !status?.workspace?.kind || plan.audience === 'both' || plan.audience === (status.workspace.kind === 'personal' ? 'personal' : 'organization');
   const checkout = async () => {
-    if (!activePlan || activePlan.monthlyPrice === null || !compatible(activePlan)) return;
+    if (preview || !activePlan || activePlan.monthlyPrice === null || !compatible(activePlan)) return;
     setBusy(true); setError('');
     try {
       const result = await billingRequest<{ checkoutUrl: string }>('/checkout', { method: 'POST', body: JSON.stringify({ planId: activePlan.id, seats: activePlan.includedLicenses || 1 }) });
@@ -142,7 +147,7 @@ export function SubscriptionExperience() {
         <div className="clicko-plan-card__rule" /><div className="clicko-plan-card__metrics"><span><strong>{allowance(plan, 'image_generations')}</strong><small>imagens</small></span><span><strong>{allowance(plan, 'video_minutes')}</strong><small>min de vídeo</small></span></div>
         <ul>{plan.features.map(feature => <li key={feature}><Check size={13} />{feature}</li>)}</ul>
         <div className="clicko-plan-card__foot"><span><Users size={14} /> {plan.maxUsers === null ? 'Licenças personalizadas' : `${plan.includedLicenses ?? plan.maxUsers} ${(plan.includedLicenses ?? plan.maxUsers) === 1 ? 'licença incluída' : 'licenças incluídas'}`}</span>{!available && <small>Disponível para {plan.audience === 'personal' ? 'Perfil Pessoal' : 'Workspace Corporativo'}</small>}</div>
-        {plan.monthlyPrice === null ? <a className="clicko-plan-card__action" href="https://vexelbr.com/#/contato" target="_blank" rel="noopener noreferrer">Falar com atendimento <ArrowRight size={15} /></a> : <button type="button" className="clicko-plan-card__action" disabled={!available || isCurrent} aria-pressed={isSelected} onClick={() => setSelected(plan.id)}>{isCurrent ? 'Plano atual' : !available ? 'Perfil não compatível' : isSelected ? 'Plano selecionado' : 'Escolher plano'}{available && !isCurrent && <ArrowRight size={15} />}</button>}
+        {preview ? <small>Contratação indisponível na prévia</small> : plan.monthlyPrice === null ? <a className="clicko-plan-card__action" href="https://vexelbr.com/#/contato" target="_blank" rel="noopener noreferrer">Falar com atendimento <ArrowRight size={15} /></a> : <button type="button" className="clicko-plan-card__action" disabled={!available || isCurrent} aria-pressed={isSelected} onClick={() => setSelected(plan.id)}>{isCurrent ? 'Plano atual' : !available ? 'Perfil não compatível' : isSelected ? 'Plano selecionado' : 'Escolher plano'}{available && !isCurrent && <ArrowRight size={15} />}</button>}
       </article>;
     })}</div>}</section>
     {activePlan && <section className="clicko-plan-summary" aria-label="Resumo da assinatura"><div><span className="clicko-plan-eyebrow">SUA ESCOLHA</span><h2>{activePlan.name} <span>· {money(activePlan.monthlyPrice)} / mês</span></h2><p>{activePlan.includedLicenses ?? 1} licença{(activePlan.includedLicenses ?? 1) === 1 ? '' : 's'} incluída{(activePlan.includedLicenses ?? 1) === 1 ? '' : 's'} · {allowance(activePlan, 'image_generations')} imagens · {allowance(activePlan, 'video_minutes', ' min')} de vídeo</p><small><ShieldCheck size={14} /> O acesso é liberado após a confirmação do pagamento.</small></div><button type="button" disabled={busy} onClick={() => void checkout()}>{busy ? <><ClickoLoader size="small" tone="light" label="Processando pagamento" /> Processando pagamento…</> : <><CreditCard size={16} /> Continuar para pagamento <ArrowRight size={16} /></>}</button></section>}

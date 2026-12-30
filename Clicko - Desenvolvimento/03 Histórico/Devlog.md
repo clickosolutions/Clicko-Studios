@@ -1,5 +1,9 @@
 # Devlog
 
+## Compatibilidade da prévia de planos
+
+O Render rejeitou a troca para 0737716 por IDENTITY_SERVER_ALREADY_RUNNING. Mantida a exclusividade do banco e a instância anterior. Na prévia Vercel, contas sem plano e gratuitas usam o estado da sessão autenticada com o catálogo real. Ativação permanece no servidor. Pré-voo exige catálogo protegido na prévia; status separado no ambiente completo.
+
 ## Planos na prévia YouTube
 
 A prévia recusava billing/status (503), invalidando também o catálogo na tela. Permitida a consulta autenticada e incluídos catálogo e status no teste de rotas e no pré-voo Vercel. Nove testes locais de billing e produção passaram. Checkout continua bloqueado.

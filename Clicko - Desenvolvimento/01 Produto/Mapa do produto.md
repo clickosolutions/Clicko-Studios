@@ -61,4 +61,4 @@ O frontend React apresenta a navegação e os formulários. O servidor Express r
 O FFmpeg executa a montagem no worker de mídia. A geometria da KLIC está em `src/klic/face`, com origem registrada no próprio módulo. O [acervo técnico](https://github.com/vexel-bot/res/blob/main/docs/studios/archive/README.md) identifica a revisão para recuperar Crafts, o demonstrador separado e os candidatos experimentais. A verificação das rotas e da montagem usa `npm run verify:studios`.
 
 O [mapa central da Clicko](https://github.com/vexel-bot/res/blob/main/docs/evolution/2026-10-29-documentacao-sistema.md) é uma referência histórica de 29/10/2026. Para a montagem de vídeo após a migração de novembro, consulte [[Estúdio de Vídeo]].
-- Planos na prévia YouTube: o seletor exige billing/catalog e billing/status com sessão. Apenas billing/free permite ativação.
+- Planos na prévia YouTube: o seletor usa billing/catalog e a sessão autenticada para no_plan/free. Apenas billing/free permite ativação. Outros estados consultam billing/status no backend atualizado.

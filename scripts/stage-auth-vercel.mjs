@@ -10,7 +10,7 @@ const trial = process.env.CLICKO_YOUTUBE_TRIAL === 'true';
 if (trial && (app.origin !== 'https://clicko-studios-previa.vercel.app' || api.origin !== 'https://clicko-studios.onrender.com'))
   throw Error('INVALID_TRIAL_ORIGIN');
 // Do not package a public proxy pointing to a static SPA or an unavailable API.
-for(const [route,status] of [['health',200],[trial?'ready/youtube':'ready',200],['governance/auth/session',401],['integrations/connections',401],...(trial ? [['governance/billing/catalog',401],['governance/billing/status',401]] : [])]) {
+for(const [route,status] of [['health',200],[trial?'ready/youtube':'ready',200],['governance/auth/session',401],['integrations/connections',401],...(trial ? [['governance/billing/catalog',401]] : [['governance/billing/status',401]])]) {
   const response=await fetch(new URL('/api/'+route,api),{redirect:'manual',signal:AbortSignal.timeout(10000),headers:{Origin:app.origin}});
   if(response.status!==status || !response.headers.get('content-type')?.includes('application/json') ||
      !/no-store/i.test(response.headers.get('cache-control')||''))
