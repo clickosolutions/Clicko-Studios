@@ -25,7 +25,8 @@ execFileSync(process.execPath,['scripts/verify-build.mjs']);
 const config=JSON.parse(readFileSync('vercel.json','utf8'));
 const html=readFileSync('dist/web/index.html','utf8');
 const inline=html.match(/<script data-clicko-theme-bootstrap>([\s\S]*?)<\/script>/)[1];
-const hash=createHash('sha256').update(inline).digest('base64');
+// HTML parsers normalize Windows CRLF and lone CR before CSP hashes the script.
+const hash=createHash('sha256').update(inline.replace(/\r\n?/g,'\n')).digest('base64');
 config.headers[0].headers.push({key:'Content-Security-Policy',value:
   "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'sha256-"+hash+"'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https:; media-src 'self' blob: https:; worker-src 'self' blob:"});
 config.headers.push({source:'/api/:path*',headers:[{key:'Cache-Control',value:'private, no-store'}]});
@@ -33,6 +34,7 @@ if(trial) config.headers[0].headers.push({key:'X-Robots-Tag',value:'noindex, nof
 config.rewrites.unshift({source:'/api/:path*',destination:api.origin+'/api/:path*'});
 Object.assign(config,{framework:null,outputDirectory:'web',buildCommand:null,installCommand:null});
 const dir=mkdtempSync(path.join(tmpdir(),'clicko-web-'));
-cpSync('dist/web',path.join(dir,'web'),{recursive:true});
+cpSync('dist/web',path.join(dir,'web'),{recursive:true,filter:source=>
+  !trial || !['stitch','auth/README.md'].includes(path.relative('dist/web',source).split(path.sep).join('/'))});
 writeFileSync(path.join(dir,'vercel.json'),JSON.stringify(config,null,2),{flag:'wx'});
 console.info(dir);

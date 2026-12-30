@@ -1,5 +1,9 @@
 # Devlog
 
+## YouTube — prévia autenticada
+
+Render a167b50 e Vercel dpl_2XukYJtEU1LvmdnXyPrwpc9KTaMp. Corrigido o hash CSP do bootstrap com CRLF; cadastro exibido no Chrome. Prontidão específica 200, sessão e conexões sem login 401, retorno sem estado 400. Falta autorizar e verificar o canal real.
+
 ## YouTube — implantação isolada
 
 Branch homologacao/youtube-leitura publicada no repositório oficial. Build do Render 4a5aafb compilou, mas a inicialização recusou iniciar sem STUDIOS_BRIDGE_KEY_REQUIRED. O deploy por SHA desativa o auto-deploy. A prévia específica restringe as rotas ao fluxo de identidade, plano gratuito e conexões, sem criar uma chave fictícia ou aprovar a prontidão geral. Não usar a publicação estática da CI para substituir a prévia autenticada.

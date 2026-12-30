@@ -4,7 +4,7 @@ Atualizado em 05/12/2026. Cada item precisa de uma evidência de conclusão. Qua
 
 | Entrega | Estado | Evidência ou critério de aceite |
 |---|---|---|
-| YouTube — conexão e leitura | Cliente Google com retorno público confirmado, Data API v3 ativa, externo em teste com um testador e youtube.readonly salvo; URLs Neon, credenciais Google e chave de criptografia salvas no Render sem deploy ativo; Vercel com API 404 na última verificação | Integrar versão de homologação no repositório oficial, validar Express, bancos e Studios, substituir prévia estática; validar consentimento, canal, sincronização e persistência. |
+| YouTube — conexão e leitura | Google externo em teste com youtube.readonly; Render e Neon ativos, Vercel com proxy autenticado, prontidão YouTube 200 | Validar consentimento do testador, canal, sincronização e persistência. Studios não provisionados nesta prévia. |
 | OAuth Meta por plano | Gratuito sem vínculos após desconexão manual. Página gerenciada e integração ativa, mas listagem automática com META_NO_PAGE_TARGET. Recuperação por ID testada em isolamento. | Validar a consulta por ID e confirmar o perfil em nova conexão real; configurar e homologar Instagram Login com credenciais próprias, revisão pública, demais planos e acesso externo. |
 | Gratuito e seleção de planos | Validado localmente no Windows | Ativação, navegação e retorno da Meta para Facebook e Instagram verificados no Gratuito. |
 | Conexões por conta e por cliente | Validação parcial | Facebook e Instagram: vínculos e leitura real confirmados. Desconexão validada em isolamento. Falta homologar o ciclo completo com contas de teste nas oito redes e OAuth real nas demais seis. |

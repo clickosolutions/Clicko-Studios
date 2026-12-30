@@ -6,7 +6,7 @@
 
 - Homologação Neon: no projeto clicko-studios (São Paulo), branch padrão production, clicko_auth tem a estrutura de identidade v1 e estado vazio v4; clicko_social tem as revisões 001 a 005. Usar acessos de execução separados, sem propriedade ou DDL, endpoint direto com TLS validado pelo servidor e URLs sem parâmetros. Não usar o proprietário no Render. A prontidão completa inclui o serviço Studios, não apenas o PostgreSQL.
 
-- YouTube público: origem escolhida `https://clicko-studios-previa.vercel.app` (PUBLIC_APP_URL). A URI autorizada do cliente Web e GOOGLE_REDIRECT_URI no Express devem coincidir: `https://clicko-studios-previa.vercel.app/api/integrations/oauth/callback`. Nem a página inicial nem o localhost são o retorno desta homologação. Aguardar API pública funcional antes de autorizar canais. Não versionar o JSON do cliente.
+- YouTube público: origem escolhida `https://clicko-studios-previa.vercel.app` (PUBLIC_APP_URL). A URI autorizada do cliente Web e GOOGLE_REDIRECT_URI no Express devem coincidir: `https://clicko-studios-previa.vercel.app/api/integrations/oauth/callback`. Nem a página inicial nem o localhost são o retorno desta homologação. API de homologação ativa; consentimento e leitura de canal ainda não validados. Não versionar o JSON do cliente.
 
 - YouTube: login Google com seleção de conta, PKCE e youtube.readonly. A descoberta consulta canais do usuário autenticado; sem canal não há vínculo. Estatísticas representam totais do canal, preservando zero, ausência e privacidade dos inscritos. O cliente OAuth web é configurado no servidor com GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET e GOOGLE_REDIRECT_URI. Sem permissão de upload.
 
