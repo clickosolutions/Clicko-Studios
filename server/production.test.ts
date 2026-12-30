@@ -4,6 +4,19 @@ import { validateProductionEnvironment, youtubeTrialRoute, trialHandoff } from '
 import express from 'express';
 import { once } from 'node:events';
 
+test('Meta preview requires complete credentials and cannot publish', () => {
+  const meta = {META_APP_ID:'test',META_APP_SECRET:'fixture',META_REDIRECT_URI:'https://example.test/api/integrations/oauth/callback'};
+  for (const id of ['facebook','instagram']) {
+    const base = '/integrations/'+id+'/';
+    for (const key of Object.keys(meta)) withEnvironment({...meta,[key]:undefined},()=>assert.equal(youtubeTrialRoute(base+'authorize'),false));
+    withEnvironment(meta,()=>{
+      for (const op of ['authorize','status','sync','test','refresh','disconnect']) assert.ok(youtubeTrialRoute(base+op));
+      for (const op of ['publish','schedule','publish/now']) assert.equal(youtubeTrialRoute(base+op),false);
+      assert.equal(youtubeTrialRoute(base+'linked-profile'),id==='instagram');
+    });
+  }
+});
+
 test('trial handoff serves liveness only while the previous instance owns identity', async t => {
   const app = express();
   app.use(trialHandoff);

@@ -1,5 +1,9 @@
 # Devlog
 
+## Conexões na prévia
+
+Facebook e Instagram agora têm rotas condicionadas à configuração Meta, incluindo identificação do perfil vinculado. Mesmo em plano pago a prévia solicita conexão, não publicação. Configuração do retorno público e validação de cada conta são etapas independentes.
+
 ## TikTok — retorno do perfil
 
 Render confirmou IDENTITY_HANDOFF_COMPLETE na versão 9b5e0f8. O teste com a resposta documentada de /v2/user/info/ reproduziu SOCIAL_PROVIDER_REJECTED. Aceitar error.code igual a ok apenas para HTTP bem-sucedido na API v2 do TikTok. Verificar o vínculo real após autorização no sandbox.

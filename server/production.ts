@@ -26,11 +26,14 @@ export function trialHandoff(req: Request, res: Response) {
   return res.status(503).json({code:'IDENTITY_HANDOFF'});
 }
 
-// Restrict the isolated YouTube trial before any router, including write endpoints.
+// The preview may connect accounts but must never expose publishing endpoints.
 export function youtubeTrialRoute(path: string) {
   return /^\/(health|ready|ready\/youtube)$/.test(path)
     || /^\/governance\/(auth\/(session(\/workspace)?|login|signup|logout|preferences|forgot-password|reset-password|verify-email)|billing\/(catalog|status|free)|session|workspace|workspaces\/register|plans|subscription|usage|users|licenses|approvals|audit-logs)$/.test(path)
     || /^\/integrations\/(connections|providers|oauth\/(callback|selections)|youtube\/(authorize|status|resources|sync|test|refresh|disconnect))$/.test(path)
+    || ((/^\/integrations\/(facebook|instagram)\/(authorize|status|sync|test|refresh|disconnect)$/.test(path)
+      || path === '/integrations/instagram/linked-profile')
+      && ['META_APP_ID','META_APP_SECRET','META_REDIRECT_URI'].every(configured))
     || (/^\/integrations\/tiktok\/(authorize|status|sync|test|refresh|disconnect)$/.test(path)
       && ['TIKTOK_CLIENT_KEY','TIKTOK_CLIENT_SECRET','TIKTOK_REDIRECT_URI'].every(configured));
 }

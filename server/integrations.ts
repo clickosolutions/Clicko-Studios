@@ -805,9 +805,8 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
       const browserBinding = randomBytes(32).toString('base64url');
       const codeVerifier = provider.usesPkce ? randomBytes(64).toString('base64url') : undefined;
       const callback = redirectUri(provider, req);
-      const connectionOnly = provider.id === 'tiktok'
-        ? process.env.CLICKO_YOUTUBE_TRIAL === 'true' || isFreeSocialWorkspace(req.auth!)
-        : (provider.id === 'facebook' || provider.id === 'instagram') && isFreeSocialWorkspace(req.auth!);
+      const connectionOnly = ['tiktok', 'facebook', 'instagram'].includes(provider.id)
+        && (process.env.CLICKO_YOUTUBE_TRIAL === 'true' || isFreeSocialWorkspace(req.auth!));
       // Ask the Page picker for the missing asset, not for a second Clicko
       // connection. The callback must still verify the Instagram grant.
       const pageConfig = process.env.META_FACEBOOK_FREE_CONFIG_ID?.trim();
