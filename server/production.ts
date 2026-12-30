@@ -19,7 +19,7 @@ const configured = (key: string) => Boolean(process.env[key]?.trim());
 // Restrict the isolated YouTube trial before any router, including write endpoints.
 export function youtubeTrialRoute(path: string) {
   return /^\/(health|ready|ready\/youtube)$/.test(path)
-    || /^\/governance\/(auth\/(session(\/workspace)?|login|signup|logout|preferences|forgot-password|reset-password|verify-email)|billing\/(catalog|free)|session|workspace|workspaces\/register|plans|subscription|usage|users|licenses|approvals|audit-logs)$/.test(path)
+    || /^\/governance\/(auth\/(session(\/workspace)?|login|signup|logout|preferences|forgot-password|reset-password|verify-email)|billing\/(catalog|status|free)|session|workspace|workspaces\/register|plans|subscription|usage|users|licenses|approvals|audit-logs)$/.test(path)
     || /^\/integrations\/(connections|providers|oauth\/(callback|selections)|youtube\/(authorize|status|resources|sync|test|refresh|disconnect))$/.test(path);
 }
 

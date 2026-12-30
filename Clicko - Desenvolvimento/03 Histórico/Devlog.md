@@ -1,5 +1,9 @@
 # Devlog
 
+## Planos na prévia YouTube
+
+A prévia recusava billing/status (503), invalidando também o catálogo na tela. Permitida a consulta autenticada e incluídos catálogo e status no teste de rotas e no pré-voo Vercel. Nove testes locais de billing e produção passaram. Checkout continua bloqueado.
+
 ## YouTube — prévia autenticada
 
 Render a167b50 e Vercel dpl_2XukYJtEU1LvmdnXyPrwpc9KTaMp. Corrigido o hash CSP do bootstrap com CRLF; cadastro exibido no Chrome. Prontidão específica 200, sessão e conexões sem login 401, retorno sem estado 400. Falta autorizar e verificar o canal real.

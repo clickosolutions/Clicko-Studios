@@ -44,7 +44,7 @@ test('isolated YouTube trial needs the designated hosts and excludes publishing,
   withEnvironment(trial, () => assert.doesNotThrow(validateProductionEnvironment));
   for (const key of ['GOOGLE_CLIENT_ID','RENDER_EXTERNAL_HOSTNAME','PUBLIC_APP_URL'])
     withEnvironment({...trial,[key]:undefined}, () => assert.throws(validateProductionEnvironment,/YOUTUBE_TRIAL_CONFIGURATION_INVALID/));
-  for (const path of ['/integrations/youtube/authorize','/integrations/oauth/callback','/governance/billing/free','/ready/youtube'])
+  for (const path of ['/integrations/youtube/authorize','/integrations/oauth/callback','/governance/billing/catalog','/governance/billing/status','/governance/billing/free','/ready/youtube'])
     assert.ok(youtubeTrialRoute(path));
   for (const path of ['/integrations/youtube/publish','/integrations/facebook/authorize','/governance/billing/checkout','/v1/studios/v1','/development','/integrations/youtube/sync/../publish'])
     assert.equal(youtubeTrialRoute(path),false);
