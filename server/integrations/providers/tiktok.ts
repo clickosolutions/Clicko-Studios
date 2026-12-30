@@ -11,12 +11,12 @@ export const tiktokProvider: SocialProvider = {
   requiredEnvironment: ['TIKTOK_CLIENT_KEY', 'TIKTOK_CLIENT_SECRET', 'TIKTOK_REDIRECT_URI'],
   credentials,
   usesPkce: false,
-  authorizationUrl: ({ credentials: auth, redirectUri, state }) => {
+  authorizationUrl: ({ credentials: auth, redirectUri, state, connectionOnly }) => {
     const url = new URL('https://www.tiktok.com/v2/auth/authorize/');
     url.searchParams.set('client_key', auth.clientId);
     url.searchParams.set('redirect_uri', redirectUri);
     url.searchParams.set('response_type', 'code');
-    url.searchParams.set('scope', ['user.info.basic', 'video.list', 'video.publish'].join(','));
+    url.searchParams.set('scope', connectionOnly ? 'user.info.basic' : 'user.info.basic,video.list,video.publish');
     url.searchParams.set('state', state);
     return url.toString();
   },

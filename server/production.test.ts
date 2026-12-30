@@ -1,8 +1,29 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { validateProductionEnvironment, youtubeTrialRoute } from './production';
+import { validateProductionEnvironment, youtubeTrialRoute, trialHandoff } from './production';
+import express from 'express';
+import { once } from 'node:events';
+
+test('trial handoff serves liveness only while the previous instance owns identity', async t => {
+  const app = express();
+  app.use(trialHandoff);
+  const server = app.listen(0,'127.0.0.1');
+  t.after(() => {server.close();});
+  await once(server,'listening');
+  const address = server.address();
+  assert.ok(address && typeof address === 'object');
+  const base = 'http://127.0.0.1:'+address.port;
+  const health = await fetch(base+'/api/health');
+  assert.deepEqual(await health.json(), {status:'starting',ready:false});
+  for (const path of ['/api/ready/youtube','/api/governance/auth/session','/api/integrations/tiktok/authorize']) {
+    const response = await fetch(base+path,{method:path.endsWith('authorize')?'POST':'GET'});
+    assert.equal(response.status,503);
+    assert.equal(response.headers.get('cache-control'),'no-store');
+  }
+});
 
 const keys = [
+  'TIKTOK_CLIENT_KEY', 'TIKTOK_CLIENT_SECRET', 'TIKTOK_REDIRECT_URI',
   'CLICKO_YOUTUBE_TRIAL', 'RENDER_EXTERNAL_HOSTNAME',
   'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'GOOGLE_REDIRECT_URI',
   'AUTH_DATABASE_URL','AUTH_MIGRATION_DATABASE_URL','AUTH_EMAIL_VERIFICATION_REQUIRED','AUTH_MAIL_VALIDATED',
@@ -48,6 +69,15 @@ test('isolated YouTube trial needs the designated hosts and excludes publishing,
     assert.ok(youtubeTrialRoute(path));
   for (const path of ['/integrations/youtube/publish','/integrations/facebook/authorize','/governance/billing/checkout','/v1/studios/v1','/development','/integrations/youtube/sync/../publish'])
     assert.equal(youtubeTrialRoute(path),false);
+});
+
+test('TikTok trial requires configured credentials and blocks publishing', () => {
+  withEnvironment({}, () => assert.equal(youtubeTrialRoute('/integrations/tiktok/authorize'), false));
+  withEnvironment({TIKTOK_CLIENT_KEY:'fixture', TIKTOK_CLIENT_SECRET:'fixture', TIKTOK_REDIRECT_URI:'https://clicko-studios-previa.vercel.app/api/integrations/oauth/callback'}, () => {
+    for (const operation of ['authorize','status','sync','test','refresh','disconnect'])
+      assert.ok(youtubeTrialRoute('/integrations/tiktok/'+operation));
+    assert.equal(youtubeTrialRoute('/integrations/tiktok/publish'), false);
+  });
 });
 
 test('YouTube production preflight requires the matching callback and a working token cipher', () => {

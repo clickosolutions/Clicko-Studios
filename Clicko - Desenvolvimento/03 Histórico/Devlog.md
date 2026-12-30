@@ -1,5 +1,13 @@
 # Devlog
 
+## TikTok — conta de teste
+
+Target Users confirmado no portal. Na prévia, se o servidor anterior ainda detém o lock, a nova instância aguarda por até 180 s antes de iniciar identidade. Apenas o sinal de processo vivo responde durante a troca; o status starting não é homologação. Nenhum dado de sessão ou credencial é registrado.
+
+## TikTok — Login Kit
+
+Confirmados Clicko Solutions, app Clicko Studios e Sandbox Clicko Login com callback da prévia após recarga. Target Users ainda vazio. Local: escopo básico para plano gratuito e prévia, sem rota de publicação na prévia. TypeScript OK. Cinco falhas sem NODE_ENV=test; com ambiente do executor oficial, 32/32 testes de integrações e produção passaram. Não comprova OAuth real. Render e credenciais pendentes.
+
 ## Compatibilidade da prévia de planos
 
 O Render rejeitou a troca para 0737716 por IDENTITY_SERVER_ALREADY_RUNNING. Mantida a exclusividade do banco e a instância anterior. Na prévia Vercel, contas sem plano e gratuitas usam o estado da sessão autenticada com o catálogo real. Ativação permanece no servidor. Pré-voo exige catálogo protegido na prévia; status separado no ambiente completo.

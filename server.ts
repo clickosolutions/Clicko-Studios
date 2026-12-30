@@ -11,7 +11,7 @@ import dotenv from 'dotenv';
 import { assertGovernanceAccess, createGovernanceRouter, authenticate, readKlicGovernance, readStudioWorkspace } from './server/governance';
 import { canAccessNavigation } from './src/security/accessControl';
 import { closeSocialIntegrationRepository, createIntegrationsRouter, socialIntegrationReadiness } from './server/integrations';
-import { requestContext, securityHeaders, validateProductionEnvironment, youtubeTrialRoute } from './server/production';
+import { requestContext, securityHeaders, validateProductionEnvironment, youtubeTrialRoute, trialHandoff } from './server/production';
 import { getRadarSnapshot } from './server/radar';
 import { createKlicVoiceRouter } from './server/voice/router';
 import { createKlicRuntime } from './server/klic/router';
@@ -142,13 +142,31 @@ async function startServer() {
   const identityPool=postgres?new Pool({...postgres,max:3,connectionTimeoutMillis:4000,statement_timeout:8000}):undefined;
   identityPool?.on('error',()=>console.warn('AUTH_POOL_DISCONNECTED'));
   const lease=await identityPool?.connect();
+  const host = process.env.CLICKO_PREVIEW_HOST || '0.0.0.0';
+  let waitingServer: ReturnType<typeof app.listen> | undefined;
+  let serving = false;
   if(lease){
     lease.on('error',()=>{console.error('IDENTITY_LEASE_LOST');process.exit(1);});
-    if(!(await lease.query('SELECT pg_try_advisory_lock(51082241) AS locked')).rows[0].locked)
-      throw Error('IDENTITY_SERVER_ALREADY_RUNNING');
     if((await lease.query('SELECT rolsuper FROM pg_roles WHERE rolname=current_user')).rows[0]?.rolsuper)
       throw Error('IDENTITY_SUPERUSER_FORBIDDEN');
     if(process.env.AUTH_EMAIL_VERIFICATION_REQUIRED==='true'&&!mailSettings())throw Error('AUTH_MAIL_NOT_VALIDATED');
+    const acquire = async () => (await lease.query('SELECT pg_try_advisory_lock(51082241) AS locked')).rows[0].locked;
+    if (!await acquire()) {
+      if (!youtubeTrial) throw Error('IDENTITY_SERVER_ALREADY_RUNNING');
+      await socialIntegrationReadiness();
+      if ((await lease.query('SELECT revision FROM identity_state WHERE singleton')).rowCount !== 1)
+        throw Error('IDENTITY_STATE_MISSING');
+      const gate = express();
+      gate.disable('x-powered-by');
+      gate.use((req,res) => { if (serving) app(req,res); else trialHandoff(req,res); });
+      waitingServer = gate.listen(PORT,host);
+      console.info('IDENTITY_WAITING_FOR_HANDOFF');
+      const deadline = Date.now() + 180_000;
+      do {
+        if (Date.now() >= deadline) throw Error('IDENTITY_HANDOFF_TIMEOUT');
+        await new Promise(resolve => setTimeout(resolve,1000));
+      } while (!await acquire());
+    }
   }
   app.use('/api/governance', createGovernanceRouter({postgres}));
   app.use('/api/v1/product-evolution', createEvolutionRouter());
@@ -774,7 +792,9 @@ Monte automaticamente o planejamento completo com cronograma, lista de conteúdo
 
   if (isProduction) await socialIntegrationReadiness();
   const stopMail=identityPool && mailSettings()?startMailWorker(identityPool):undefined;
-  const server = app.listen(PORT, process.env.CLICKO_PREVIEW_HOST || '0.0.0.0', () => {
+  serving = true;
+  if (waitingServer) console.info('IDENTITY_HANDOFF_COMPLETE');
+  const server = waitingServer ?? app.listen(PORT, host, () => {
     console.log(`Clicko Studio Server running on http://${process.env.CLICKO_PREVIEW_HOST || '0.0.0.0'}:${PORT}`);
   });
 

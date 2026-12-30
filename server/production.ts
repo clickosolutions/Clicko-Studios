@@ -16,11 +16,23 @@ const providerVariables = [
 
 const configured = (key: string) => Boolean(process.env[key]?.trim());
 
+// Render starts the replacement before stopping its predecessor. While the
+// predecessor owns the database, expose liveness only, never readiness or data.
+export function trialHandoff(req: Request, res: Response) {
+  res.setHeader('Cache-Control', 'no-store');
+  if (req.path === '/api/health' && (req.method === 'GET' || req.method === 'HEAD'))
+    return res.status(200).json({status:'starting', ready:false});
+  res.setHeader('Retry-After', '5');
+  return res.status(503).json({code:'IDENTITY_HANDOFF'});
+}
+
 // Restrict the isolated YouTube trial before any router, including write endpoints.
 export function youtubeTrialRoute(path: string) {
   return /^\/(health|ready|ready\/youtube)$/.test(path)
     || /^\/governance\/(auth\/(session(\/workspace)?|login|signup|logout|preferences|forgot-password|reset-password|verify-email)|billing\/(catalog|status|free)|session|workspace|workspaces\/register|plans|subscription|usage|users|licenses|approvals|audit-logs)$/.test(path)
-    || /^\/integrations\/(connections|providers|oauth\/(callback|selections)|youtube\/(authorize|status|resources|sync|test|refresh|disconnect))$/.test(path);
+    || /^\/integrations\/(connections|providers|oauth\/(callback|selections)|youtube\/(authorize|status|resources|sync|test|refresh|disconnect))$/.test(path)
+    || (/^\/integrations\/tiktok\/(authorize|status|sync|test|refresh|disconnect)$/.test(path)
+      && ['TIKTOK_CLIENT_KEY','TIKTOK_CLIENT_SECRET','TIKTOK_REDIRECT_URI'].every(configured));
 }
 
 export function validateProductionEnvironment() {

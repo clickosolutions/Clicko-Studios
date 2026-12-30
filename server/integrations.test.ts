@@ -869,6 +869,16 @@ test('token encryption authenticates ciphertext and provider capabilities follow
   assert.throws(() => validatePublishRequest({ kind: 'story' }, emptyCapabilities()), /SOCIAL_CAPABILITY_UNAVAILABLE/);
 });
 
+test('TikTok Login Kit requests only profile information for connection-only accounts', () => {
+  const adapter = socialProviderRegistry().get('tiktok')!;
+  const redirectUri = 'https://clicko-studios-previa.vercel.app/api/integrations/oauth/callback';
+  const credentials = { clientId:'fixture', clientSecret:'fixture-secret', redirectUri };
+  const scopes = (connectionOnly: boolean) => new URL(adapter.authorizationUrl({ credentials, redirectUri, state:'fixture', connectionOnly })).searchParams.get('scope');
+  assert.equal(scopes(true), 'user.info.basic');
+  assert.equal(scopes(false), 'user.info.basic,video.list,video.publish');
+  assert.equal(adapter.capabilities(['user.info.basic']).canPublishVideo, false);
+});
+
 test('providers remain unavailable until client id, secret and exact redirect URI are all configured', t => {
   const keys = ['TIKTOK_CLIENT_KEY', 'TIKTOK_CLIENT_SECRET', 'TIKTOK_REDIRECT_URI'] as const;
   const previous = new Map(keys.map(key => [key, process.env[key]]));
