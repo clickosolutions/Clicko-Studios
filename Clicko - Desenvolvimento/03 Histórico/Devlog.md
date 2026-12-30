@@ -1,5 +1,9 @@
 # Devlog
 
+## TikTok — retorno do perfil
+
+Render confirmou IDENTITY_HANDOFF_COMPLETE na versão 9b5e0f8. O teste com a resposta documentada de /v2/user/info/ reproduziu SOCIAL_PROVIDER_REJECTED. Aceitar error.code igual a ok apenas para HTTP bem-sucedido na API v2 do TikTok. Verificar o vínculo real após autorização no sandbox.
+
 ## Troca de instância — prévia
 
 Render salvou as três variáveis do sandbox. Na segunda implantação de c2085fd, a disputa pelo lock revelou SOCIAL_REPOSITORY_NOT_INITIALIZED. O pré-voo agora abre o repositório antes da verificação e o entrega ao roteador só após o lock, sem antecipar o agendador. Consentimento OAuth ainda não validado.

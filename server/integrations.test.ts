@@ -105,7 +105,7 @@ test('social OAuth persists encrypted tokens, isolates owners, refreshes, valida
       rejectNextProfile = false;
       return json({ error: { code: 'invalid_token' } }, 401);
     }
-    if (url.includes('/v2/user/info/')) return revoked ? json({ error: { code: 'invalid_token' } }, 401) : json({ data: { user: { open_id: 'tt-account-1', username: 'clicko', display_name: 'Clicko TikTok', avatar_url: 'https://example.test/avatar.png' } } });
+    if (url.includes('/v2/user/info/')) return revoked ? json({ error: { code: 'invalid_token' } }, 401) : json({ error: { code: 'ok', message: '' }, data: { user: { open_id: 'tt-account-1', username: 'clicko', display_name: 'Clicko TikTok', avatar_url: 'https://example.test/avatar.png' } } });
     return json({ error: { code: 'unexpected_request' } }, 400);
   }) as typeof fetch;
 
@@ -876,6 +876,15 @@ test('token encryption authenticates ciphertext and provider capabilities follow
 
   assert.throws(() => validatePublishRequest({ kind: 'image', mediaUrls: ['http://unsafe.example/image.png'] }, { ...emptyCapabilities(), canPublishImage: true }), /SOCIAL_MEDIA_URL_INVALID/);
   assert.throws(() => validatePublishRequest({ kind: 'story' }, emptyCapabilities()), /SOCIAL_CAPABILITY_UNAVAILABLE/);
+});
+
+test('only TikTok v2 accepts the ok envelope, and only on HTTP success', async () => {
+  const url = 'https://open.tiktokapis.com/v2/user/info/';
+  const success = {error:{code:'ok',message:''},data:{user:{open_id:'test'}}};
+  assert.deepEqual(await providerJson(async () => json(success),url),success);
+  await assert.rejects(providerJson(async () => json(success,400),url));
+  await assert.rejects(providerJson(async () => json({error:{code:'invalid_token'}}),url));
+  await assert.rejects(providerJson(async () => json(success),'https://provider.example/v2/user/info/'));
 });
 
 test('TikTok Login Kit requests only profile information for connection-only accounts', () => {

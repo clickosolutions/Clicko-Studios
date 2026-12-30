@@ -50,7 +50,11 @@ export async function providerResponse<T>(fetcher: FetchLike, url: string, init:
     }
     const body: unknown = await response.json().catch(() => ({}));
     const errorBody = body !== null && typeof body === 'object' ? body as Record<string, unknown> : {};
-    const failed = !response.ok || Boolean(errorBody.error);
+    // TikTok v2 includes an error envelope even on successful profile reads.
+    const tikTokOk = url.startsWith('https://open.tiktokapis.com/v2/')
+      && typeof errorBody.error === 'object' && errorBody.error !== null
+      && 'code' in errorBody.error && errorBody.error.code === 'ok';
+    const failed = !response.ok || (Boolean(errorBody.error) && !tikTokOk);
     const transient = response.status === 429 || response.status === 408 || response.status >= 500;
     if (failed && transient && mayRetry && attempt < 3) {
       await wait(retryDelay(response, attempt), signal);
