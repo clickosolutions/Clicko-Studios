@@ -221,8 +221,7 @@ export async function readKlicScheduledPublications(workspaceId: string, account
   }));
 }
 
-export function createIntegrationsRouter(options: RouterOptions = {}) {
-  const providers = socialProviderRegistry();
+export function createSocialRepository(options: RouterOptions = {}): SocialIntegrationRepositoryPort {
   const dataFile = options.dataFile === undefined
     ? process.env.NODE_ENV === 'test' ? null : process.env.CLICKO_SOCIAL_DATA_FILE || path.resolve('.clicko-data', 'social-integrations.json')
     : options.dataFile;
@@ -230,9 +229,14 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
   if (process.env.NODE_ENV === 'production' && !options.repository && storageDriver !== 'postgres' && process.env.SOCIAL_ALLOW_SINGLE_INSTANCE_STORE !== 'true') {
     throw new Error('SOCIAL_PRODUCTION_REPOSITORY_REQUIRED');
   }
-  const repository: SocialIntegrationRepositoryPort = options.repository || (storageDriver === 'postgres'
+  return options.repository || (storageDriver === 'postgres'
     ? new PostgresSocialIntegrationRepository(String(process.env.SOCIAL_DATABASE_URL || ''), process.env.SOCIAL_DATABASE_SSL !== 'disable')
     : new SocialIntegrationRepository(validateDataFile(dataFile)));
+}
+
+export function createIntegrationsRouter(options: RouterOptions = {}) {
+  const providers = socialProviderRegistry();
+  const repository = createSocialRepository(options);
   readableRepository = repository;
   const fetcher = options.fetch || fetch;
   const now = options.now || Date.now;

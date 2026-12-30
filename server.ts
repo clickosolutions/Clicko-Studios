@@ -10,7 +10,7 @@ import { GoogleGenAI, Type } from '@google/genai';
 import dotenv from 'dotenv';
 import { assertGovernanceAccess, createGovernanceRouter, authenticate, readKlicGovernance, readStudioWorkspace } from './server/governance';
 import { canAccessNavigation } from './src/security/accessControl';
-import { closeSocialIntegrationRepository, createIntegrationsRouter, socialIntegrationReadiness } from './server/integrations';
+import { closeSocialIntegrationRepository, createIntegrationsRouter, createSocialRepository, socialIntegrationReadiness } from './server/integrations';
 import { requestContext, securityHeaders, validateProductionEnvironment, youtubeTrialRoute, trialHandoff } from './server/production';
 import { getRadarSnapshot } from './server/radar';
 import { createKlicVoiceRouter } from './server/voice/router';
@@ -145,6 +145,7 @@ async function startServer() {
   const host = process.env.CLICKO_PREVIEW_HOST || '0.0.0.0';
   let waitingServer: ReturnType<typeof app.listen> | undefined;
   let serving = false;
+  let pendingRepository: ReturnType<typeof createSocialRepository> | undefined;
   if(lease){
     lease.on('error',()=>{console.error('IDENTITY_LEASE_LOST');process.exit(1);});
     if((await lease.query('SELECT rolsuper FROM pg_roles WHERE rolname=current_user')).rows[0]?.rolsuper)
@@ -153,7 +154,9 @@ async function startServer() {
     const acquire = async () => (await lease.query('SELECT pg_try_advisory_lock(51082241) AS locked')).rows[0].locked;
     if (!await acquire()) {
       if (!youtubeTrial) throw Error('IDENTITY_SERVER_ALREADY_RUNNING');
-      await socialIntegrationReadiness();
+      // Preflight the store without mounting routes or starting a second scheduler.
+      pendingRepository = createSocialRepository();
+      await pendingRepository.health();
       if ((await lease.query('SELECT revision FROM identity_state WHERE singleton')).rowCount !== 1)
         throw Error('IDENTITY_STATE_MISSING');
       const gate = express();
@@ -170,7 +173,7 @@ async function startServer() {
   }
   app.use('/api/governance', createGovernanceRouter({postgres}));
   app.use('/api/v1/product-evolution', createEvolutionRouter());
-  app.use('/api/integrations', createIntegrationsRouter());
+  app.use('/api/integrations', createIntegrationsRouter({repository: pendingRepository}));
   app.use('/api/development', createDevelopmentRouter());
   app.use('/api/klic/voice', createKlicVoiceRouter());
   app.use('/api/klic', klic.router);

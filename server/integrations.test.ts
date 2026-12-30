@@ -6,7 +6,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createGovernanceRouter } from './governance';
-import { createIntegrationsRouter, readKlicAnalytics, readKlicConnections, readKlicScheduledPublications, runDueScheduledPublications } from './integrations';
+import { createIntegrationsRouter, createSocialRepository, socialIntegrationReadiness, closeSocialIntegrationRepository, readKlicAnalytics, readKlicConnections, readKlicScheduledPublications, runDueScheduledPublications } from './integrations';
 import { createTokenCipher } from './integrations/crypto';
 import { providerJson } from './integrations/http';
 import { socialProviderRegistry } from './integrations/providers/registry';
@@ -14,6 +14,15 @@ import { SocialIntegrationRepository } from './integrations/repository';
 import { validatePublishRequest } from './integrations/publishing';
 import { emptyCapabilities, type StoredSocialConnection } from './integrations/types';
 import { verifySocialWebhookChallenge, verifySocialWebhookSignature } from './integrations/webhooks';
+
+test('handoff checks storage before mounting the router and reuses that store', async t => {
+  const repository = createSocialRepository({dataFile:null});
+  const health = await repository.health();
+  await assert.rejects(socialIntegrationReadiness(), /SOCIAL_REPOSITORY_NOT_INITIALIZED/);
+  createIntegrationsRouter({repository, schedulerIntervalMs:0});
+  t.after(closeSocialIntegrationRepository);
+  assert.deepEqual(await socialIntegrationReadiness(), health);
+});
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 

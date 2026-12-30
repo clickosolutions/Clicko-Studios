@@ -1,5 +1,9 @@
 # Devlog
 
+## Troca de instância — prévia
+
+Render salvou as três variáveis do sandbox. Na segunda implantação de c2085fd, a disputa pelo lock revelou SOCIAL_REPOSITORY_NOT_INITIALIZED. O pré-voo agora abre o repositório antes da verificação e o entrega ao roteador só após o lock, sem antecipar o agendador. Consentimento OAuth ainda não validado.
+
 ## TikTok — conta de teste
 
 Target Users confirmado no portal. Na prévia, se o servidor anterior ainda detém o lock, a nova instância aguarda por até 180 s antes de iniciar identidade. Apenas o sinal de processo vivo responde durante a troca; o status starting não é homologação. Nenhum dado de sessão ou credencial é registrado.
