@@ -81,6 +81,7 @@ function DashboardHero({ workspace, firstName, isPersonal, canAccess, onNavigate
   return <header ref={hero} className="cd-hero" onPointerMove={handlePointer} onPointerLeave={resetPointer}>
     <div className="cd-hero-copy"><span className="cd-eyebrow"><span className="cd-live-dot" />{isPersonal ? 'Perfil pessoal' : 'Workspace'} · {workspace.name}</span><p className="cd-hero-greeting">{greeting}, {firstName}.</p><h1>O que vamos<br /><em>criar hoje?</em></h1><p className="cd-hero-intro">Da primeira ideia ao resultado, tudo começa aqui.</p><div className="cd-hero-actions">
       {canAccess('create-copy') && <button type="button" className="cd-button cd-button-primary" onClick={onNewPost}><Plus size={17} />Criar conteúdo</button>}
+      {!canAccess('create-copy') && canAccess('connected-accounts') && <button type="button" className="cd-button cd-button-primary" onClick={() => onNavigate('connected-accounts')}>Gerenciar contas<ArrowUpRight size={16} /></button>}
       {canAccess('ai-chat') && <button type="button" className="cd-button cd-button-quiet cd-quick-klic" onClick={() => onNavigate('ai-chat')}><KlicSymbol size={16} />Falar com a KLIC</button>}
       {canAccess('analytics') && <button type="button" className="cd-button cd-button-text" onClick={() => onNavigate('analytics')}><ChartNoAxesCombined size={15} />Ver desempenho<ArrowUpRight size={14} /></button>}
     </div></div>

@@ -159,7 +159,7 @@ export interface WorkspaceMember {
 }
 
 export interface SaaSPlan {
-  id: 'solo' | 'team' | 'business' | 'enterprise' | 'development';
+  id: 'free' | 'solo' | 'team' | 'business' | 'enterprise' | 'development';
   name: string;
   maxUsers: number | null;
   monthlyPrice: number | null;
@@ -173,6 +173,7 @@ export interface SaaSPlan {
 }
 
 export type SubscriptionStatus =
+  | 'free'
   | 'no_plan'
   | 'pending_checkout'
   | 'pending_payment'
@@ -818,6 +819,7 @@ export interface ConnectedAccount {
   accountType?: string;
   connectedAt?: string;
   tokenExpiring?: boolean;
+  canRefresh?: boolean;
   capabilities?: {
     canReadProfile: boolean;
     canReadAnalytics: boolean;

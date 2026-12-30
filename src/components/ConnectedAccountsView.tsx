@@ -1,14 +1,13 @@
 import React from 'react';
 import { klicPageScope, useKlicPageDetails } from '../klic/pageContext';
 import {
+  ArrowUpRight,
   Check,
   CircleAlert,
-  Clock3,
   Link2,
   Linkedin,
   Plus,
   RefreshCw,
-  Settings2,
   ShieldCheck,
   Unplug,
   X,
@@ -17,14 +16,13 @@ import { siFacebook, siInstagram, siPinterest, siThreads, siTiktok, siX, siYoutu
 import { useGovernance } from '../context/GovernanceContext';
 import { useOperations } from '../context/OperationsContext';
 import { hasPermission } from '../security/accessControl';
-import type { ConnectedAccount, ConnectedResource, SocialPlatform } from '../types';
-import { connectedAccountsFromServer } from '../operations/socialConnections';
+import type { ConnectedAccount, SocialPlatform } from '../types';
 import { ClickoLoader } from './ClickoLoader';
+import './ConnectedAccountsView.css';
 
 type VisiblePlatform = Extract<SocialPlatform, 'instagram' | 'facebook' | 'tiktok' | 'youtube' | 'linkedin' | 'threads' | 'pinterest' | 'x'>;
-type BusyState = 'connecting' | 'syncing' | 'testing';
-type SyncPreference = NonNullable<ConnectedAccount['syncPreferences']>[number];
-type ProviderState = { id: VisiblePlatform; name: string; configured: boolean; status: 'ready' | 'configuration_required'; missingConfiguration: string[] };
+type BusyState = 'syncing' | 'disconnecting' | 'assigning';
+type ProviderState = { id: VisiblePlatform; name: string; configured: boolean; instagramLogin?: boolean; status: 'ready' | 'configuration_required'; missingConfiguration: string[] };
 type ServerConnection = {
   id: string;
   clientId?: string;
@@ -35,6 +33,7 @@ type ServerConnection = {
   avatarUrl?: string;
   tokenExpiresAt?: string;
   tokenExpiring?: boolean;
+  canRefresh?: boolean;
   accountType?: string;
   createdAt?: string;
   scopes: string[];
@@ -50,7 +49,7 @@ type PendingOAuthAccount = {
   avatarUrl?: string;
   accountType?: string;
 };
-type PendingOAuthSelection = { token: string; provider: VisiblePlatform; accounts: PendingOAuthAccount[] };
+type PendingOAuthSelection = { token: string; provider: VisiblePlatform; accounts: PendingOAuthAccount[]; sourceId?: string };
 
 type PlatformDefinition = {
   id: VisiblePlatform;
@@ -70,13 +69,21 @@ const socialPlatforms: PlatformDefinition[] = [
   { id: 'x', name: 'X', icon: siX },
 ];
 
-const syncOptions: Array<{ id: SyncPreference; label: string; description: string }> = [
-  { id: 'profile', label: 'Perfil e canais', description: 'Identidade, páginas e canais selecionados.' },
-  { id: 'publishing', label: 'Publicação', description: 'Envio de conteúdos autorizados pela plataforma.' },
-  { id: 'analytics', label: 'Métricas', description: 'Alcance, desempenho e sinais para o Analytics.' },
-];
-
 const platformLabel = (platform: SocialPlatform) => socialPlatforms.find((item) => item.id === platform)?.name || platform;
+
+function accountLabel(account: { username?: string; handle?: string; displayName?: string; name?: string }) {
+  if (account.username) return `@${account.username.replace(/^@/, '')}`;
+  return account.handle || account.name || account.displayName;
+}
+
+function connectionHint(platform: PlatformDefinition, direct: boolean, linked: boolean) {
+  if (platform.id === 'instagram') return direct ? 'Conta de criador ou empresa'
+    : linked ? 'Confira o perfil autorizado pela Meta ou escolha outro.'
+      : 'Perfil profissional via Página do Facebook';
+  if (platform.id === 'facebook') return 'Página que você administra';
+  if (platform.id === 'youtube') return 'Escolha a conta Google do canal. Acesso somente para leitura.';
+  return `Autorize o acesso no ${platform.name}.`;
+}
 
 function SocialIcon({ definition }: { definition: PlatformDefinition }) {
   if (definition.iconComponent) {
@@ -88,16 +95,16 @@ function SocialIcon({ definition }: { definition: PlatformDefinition }) {
 
 function statusPresentation(account?: ConnectedAccount, busy?: BusyState, providerState?: ProviderState) {
   const status = busy || account?.connectionStatus || 'not_configured';
-  if (status === 'connecting') return { label: 'Conectando', className: 'bg-[#FF7F50]/[0.08] text-[#FF7F50]', pulse: true };
+
   if (status === 'syncing') return { label: 'Sincronizando', className: 'bg-[#FF7F50]/[0.08] text-[#FF7F50]', pulse: true };
-  if (status === 'testing') return { label: 'Testando conexão', className: 'bg-[#FF7F50]/[0.08] text-[#FF7F50]', pulse: true };
+  if (status === 'disconnecting') return { label: 'Desconectando', className: 'bg-[#FF7F50]/[0.08] text-[#FF7F50]', pulse: true };
   if (status === 'synced') return { label: 'Sincronizada', className: 'bg-[#FF7F50]/[0.08] text-[#FF7F50]', pulse: false };
   if (status === 'sync_error') return { label: 'Erro na sincronização', className: 'bg-[#FF7F50]/[0.08] text-[#FF7F50]', pulse: false };
   if (status === 'error') return { label: 'Erro na conexão', className: 'bg-[#FF7F50]/[0.08] text-[#FF7F50]', pulse: false };
   if (status === 'permission_insufficient') return { label: 'Permissão insuficiente', className: 'bg-[#F28500]/[0.08] text-[#F28500]', pulse: false };
   if (status === 'authorization_revoked') return { label: 'Autorização revogada', className: 'bg-[#F28500]/[0.08] text-[#F28500]', pulse: false };
-  if (status === 'expired') return { label: 'Reconexão necessária', className: 'bg-[#F28500]/[0.08] text-[#F28500]', pulse: false };
-  if (account?.tokenExpiring) return { label: 'Token expirando', className: 'bg-[#F28500]/[0.08] text-[#F28500]', pulse: false };
+  if (status === 'expired') return { label: account?.canRefresh ? 'Sincronize para renovar' : 'Reconexão necessária', className: 'bg-[#F28500]/[0.08] text-[#F28500]', pulse: false };
+  if (account?.tokenExpiring) return { label: 'Acesso perto de vencer', className: 'bg-[#F28500]/[0.08] text-[#F28500]', pulse: false };
   if (providerState && !providerState.configured) return { label: 'Configuração necessária', className: 'bg-white/[0.045] text-[#808080]', pulse: false };
   if (account?.connected && status === 'connected') return { label: 'Conectada', className: 'bg-[#FF7F50]/[0.08] text-[#FF7F50]', pulse: false };
   return { label: 'Não conectada', className: 'bg-white/[0.045] text-[#808080]', pulse: false };
@@ -115,29 +122,6 @@ function formatLastSync(value?: string) {
   return `Última sincronização: ${new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' }).format(date)}`;
 }
 
-function supportsPreference(account: ConnectedAccount, preference: SyncPreference) {
-  if (!account.capabilities) return true;
-  if (preference === 'profile') return account.capabilities.canReadProfile;
-  if (preference === 'analytics') return account.capabilities.canReadAnalytics;
-  return account.capabilities.canPublishText || account.capabilities.canPublishImage || account.capabilities.canPublishCarousel || account.capabilities.canPublishVideo || account.capabilities.canPublishShortVideo || account.capabilities.canPublishStory || account.capabilities.canPublishDocument;
-}
-
-function selectedPreferencesFor(account: ConnectedAccount) {
-  const selected = account.syncPreferences || ['profile', 'analytics'];
-  return selected.filter(preference => supportsPreference(account, preference));
-}
-
-function enabledCapabilityLabels(account: ConnectedAccount) {
-  if (!account.capabilities) return [];
-  const labels: Array<[keyof NonNullable<ConnectedAccount['capabilities']>, string]> = [
-    ['canReadProfile', 'Perfil'], ['canReadPosts', 'Conteúdos'], ['canReadAnalytics', 'Analytics'],
-    ['canPublishText', 'Texto'], ['canPublishImage', 'Imagem'], ['canPublishCarousel', 'Carrossel'],
-    ['canPublishVideo', 'Vídeo'], ['canPublishShortVideo', 'Vídeo curto'], ['canPublishStory', 'Story'],
-    ['canPublishDocument', 'Documento'], ['canReadComments', 'Comentários'], ['canReplyComments', 'Responder comentários'],
-  ];
-  return labels.filter(([key]) => account.capabilities?.[key]).map(([, label]) => label);
-}
-
 export function ConnectedAccountsView() {
   const { environmentMode, currentUser } = useGovernance();
   const canManageConnections = hasPermission(currentUser, 'connections.manage');
@@ -146,30 +130,47 @@ export function ConnectedAccountsView() {
     activeClient,
     clients,
     connectedAccounts: accounts,
-    addConnectedAccount,
-    updateConnectedAccount,
     setSocialAccounts,
   } = useOperations();
-  const [feedback, setFeedback] = React.useState<{ tone: 'neutral' | 'error'; message: string }>();
-  const [busyPlatforms, setBusyPlatforms] = React.useState<Partial<Record<VisiblePlatform, BusyState>>>({});
+  const [feedback, setFeedback] = React.useState<{ tone: 'neutral' | 'error'; message: string; retry?: VisiblePlatform; selectPage?: boolean; reviewMeta?: boolean }>();
+  const [loadingConnections, setLoadingConnections] = React.useState(true);
+  const [busy, setBusy] = React.useState<{ id: string; action: BusyState }>();
+  const [disconnectId, setDisconnectId] = React.useState<string>();
+  const disconnectDialog = React.useRef<HTMLDialogElement>(null);
   const [providerStates, setProviderStates] = React.useState<Partial<Record<VisiblePlatform, ProviderState>>>({});
-  const [managingId, setManagingId] = React.useState<string>();
-  const [selectedClientId, setSelectedClientId] = React.useState<string>('');
-  const [selectedResources, setSelectedResources] = React.useState<string[]>([]);
-  const [selectedPreferences, setSelectedPreferences] = React.useState<SyncPreference[]>([]);
   const [pendingSelection, setPendingSelection] = React.useState<PendingOAuthSelection>();
   const [selectingAccounts, setSelectingAccounts] = React.useState(false);
   const [selectedPendingIds, setSelectedPendingIds] = React.useState<string[]>([]);
   const [connectionPickerOpen, setConnectionPickerOpen] = React.useState(false);
+  const [authorizing, setAuthorizing] = React.useState<VisiblePlatform>();
+  const authorizationRef = React.useRef<AbortController | null>(null);
   useKlicPageDetails('connected-accounts', klicPageScope(activeWorkspace.id, activeClient?.id), {
-    view: connectionPickerOpen ? 'Conectar conta' : managingId ? 'Gerenciar conta' : 'Contas conectadas',
-    selected: managingId && accounts.some(account => account.id === managingId) ? { kind: 'conta', id: managingId } : undefined,
+    view: connectionPickerOpen ? 'Conectar conta' : disconnectId ? 'Desconectar conta' : 'Contas conectadas',
+    selected: disconnectId && accounts.some(account => account.id === disconnectId) ? { kind: 'conta', id: disconnectId } : undefined,
   });
   const scopeRef = React.useRef(activeWorkspace.id);
   const connectionPickerTriggerRef = React.useRef<HTMLButtonElement>(null);
   const connectionPickerCloseRef = React.useRef<HTMLButtonElement>(null);
   scopeRef.current = activeWorkspace.id;
-  React.useEffect(() => { scopeRef.current = activeWorkspace.id; setProviderStates({}); setManagingId(undefined); setPendingSelection(undefined); setConnectionPickerOpen(false); setFeedback(undefined); setBusyPlatforms({}); return () => { scopeRef.current = ''; }; }, [activeWorkspace.id]);
+  const lastWorkspace = React.useRef(activeWorkspace.id);
+  React.useEffect(() => {
+    scopeRef.current = activeWorkspace.id;
+    if (lastWorkspace.current !== activeWorkspace.id) {
+      lastWorkspace.current = activeWorkspace.id;
+      setProviderStates({});
+      setDisconnectId(undefined);
+      setPendingSelection(undefined);
+      setConnectionPickerOpen(false);
+      setFeedback(undefined);
+      setBusy(undefined);
+      setAuthorizing(undefined);
+    }
+    return () => {
+      scopeRef.current = '';
+      authorizationRef.current?.abort();
+      authorizationRef.current = null;
+    };
+  }, [activeWorkspace.id]);
 
   const closeConnectionPicker = React.useCallback(() => {
     setConnectionPickerOpen(false);
@@ -189,62 +190,76 @@ export function ConnectedAccountsView() {
     };
   }, [closeConnectionPicker, connectionPickerOpen]);
 
-  const managingAccount = accounts.find((account) => account.id === managingId);
 
   const integrationHeaders = React.useMemo(() => ({
     'Content-Type': 'application/json',
-  }), []);
-
-  const accountFor = React.useCallback((platform: VisiblePlatform) => accounts.find((account) => account.platform === platform), [accounts]);
-  const ensureAccount = React.useCallback((platform: VisiblePlatform) => accountFor(platform) || addConnectedAccount(platform), [accountFor, addConnectedAccount]);
+    'x-workspace-id': activeWorkspace.id,
+  }), [activeWorkspace.id]);
 
   const refreshConnections = React.useCallback(async () => {
     const requestedWorkspace = activeWorkspace.id;
     const response = await fetch('/api/integrations/connections', { headers: integrationHeaders });
     const data = await response.json().catch(() => ({})) as { providers?: ProviderState[]; connections?: ServerConnection[]; error?: string };
     if (scopeRef.current !== requestedWorkspace) return;
-    if (!response.ok) throw new Error(data.error || 'Não foi possível verificar as conexões sociais.');
+    if (!response.ok || !Array.isArray(data.connections)) throw new Error(data.error || 'Não foi possível verificar as conexões sociais.');
     const nextProviders = Object.fromEntries((data.providers || []).map(provider => [provider.id, provider])) as Partial<Record<VisiblePlatform, ProviderState>>;
     setProviderStates(nextProviders);
-    setSocialAccounts(data.connections || []);
-    return data.connections || [];
+    setSocialAccounts(data.connections);
+    return data.connections;
   }, [activeWorkspace.id, integrationHeaders, setSocialAccounts]);
 
   React.useEffect(() => {
-    let active = true;
-    refreshConnections().catch(() => { if (active) setFeedback({ tone: 'error', message: 'Não foi possível verificar as conexões agora.' }); });
-    return () => { active = false; };
-  }, [refreshConnections]);
+    // Back from a provider can restore the previous page without remounting it.
+    const onReturn = (event: PageTransitionEvent) => {
+      if (!event.persisted || !authorizationRef.current) return;
+      authorizationRef.current.abort();
+      authorizationRef.current = null;
+      setAuthorizing(undefined);
+      void refreshConnections().catch(() => {
+        if (scopeRef.current === activeWorkspace.id) setFeedback({ tone: 'error', message: 'Atualize a página para conferir suas contas.' });
+      });
+    };
+    window.addEventListener('pageshow', onReturn);
+    return () => window.removeEventListener('pageshow', onReturn);
+  }, [refreshConnections, activeWorkspace.id]);
 
-  const loadResources = React.useCallback(async (account: ConnectedAccount) => {
-    const response = await fetch(`/api/integrations/${account.platform}/resources`, { headers: integrationHeaders });
-    const data = await response.json().catch(() => ({}));
-    if (scopeRef.current !== activeWorkspace.id) return [];
-    if (!response.ok) throw new Error(data.error || data.message || 'Não foi possível carregar os perfis disponíveis.');
-    const resources = Array.isArray(data.resources) ? data.resources as ConnectedResource[] : [];
-    updateConnectedAccount(account.id, {
-      availableResources: resources,
-      selectedResourceIds: account.selectedResourceIds || [],
-      permissions: Array.isArray(data.permissions) ? data.permissions : [],
-      lastError: undefined,
-    });
-    return resources;
-  }, [integrationHeaders, updateConnectedAccount]);
+
+  const disconnectTarget = accounts.find(account => account.id === disconnectId);
+  React.useEffect(() => {
+    const dialog = disconnectDialog.current;
+    if (!dialog || !disconnectTarget) return;
+    dialog.showModal();
+    return () => dialog.close();
+  }, [disconnectTarget?.id]);
 
   React.useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const integration = params.get('integration') as VisiblePlatform | null;
     const status = params.get('status');
+    const requestedWorkspace = activeWorkspace.id;
+    const fragment = new URLSearchParams(window.location.hash.slice(1));
+    const connectionId = fragment.get('connection');
+    setLoadingConnections(true);
+    refreshConnections().then(connections => {
+      if (!connections || !integration || status !== 'connected' || scopeRef.current !== requestedWorkspace) return;
+      const saved = connections.find(item => item.provider === integration && item.id === connectionId && item.status === 'connected');
+      if (saved) setFeedback({ tone: 'neutral', message: `${platformLabel(integration)} conectado: ${accountLabel(saved)}.` });
+      else if (!connections.some(item => item.provider === integration && item.status === 'connected')) {
+        setFeedback({ tone: 'error', message: 'Não encontramos a conta neste ambiente. Confira o perfil selecionado.' });
+      }
+    }).catch(() => {
+      if (scopeRef.current === requestedWorkspace) setFeedback({ tone: 'error', message: 'Não foi possível carregar as contas. Atualize a página.' });
+    }).finally(() => {
+      if (scopeRef.current === requestedWorkspace) setLoadingConnections(false);
+    });
     if (!integration || !socialPlatforms.some((platform) => platform.id === integration)) return;
-    const token = new URLSearchParams(window.location.hash.slice(1)).get('selection') || '';
-    window.history.replaceState({}, '', '/connected-accounts');
-    const account = ensureAccount(integration);
+    const token = fragment.get('selection') || '';
+    window.history.replaceState(window.history.state, '', '/connected-accounts');
     if (status === 'selection_required') {
       if (!/^[A-Za-z0-9_-]{32,256}$/.test(token)) {
         setFeedback({ tone: 'error', message: 'Seleção inválida. Inicie a conexão novamente.' });
         return;
       }
-      const requestedWorkspace = activeWorkspace.id;
       fetch('/api/integrations/oauth/selections', { headers: { ...integrationHeaders, 'X-Clicko-Selection': token } })
         .then(async response => {
           const data = await response.json().catch(() => ({}));
@@ -253,193 +268,185 @@ export function ConnectedAccountsView() {
           if (data.provider !== integration) throw new Error('A rede retornada não corresponde à autorização.');
           const available = data.accounts as PendingOAuthAccount[];
           setPendingSelection({ token, provider: integration, accounts: available });
-          setSelectedPendingIds(available.map(item => item.providerAccountId));
+          setSelectedPendingIds(available.length === 1 ? [available[0].providerAccountId] : []);
         })
-        .catch(error => setFeedback({ tone: 'error', message: error instanceof Error ? error.message : 'Não foi possível carregar as contas disponíveis.' }));
+        .catch(error => {
+          if (scopeRef.current === requestedWorkspace) setFeedback({ tone: 'error', message: error instanceof Error ? error.message : 'Não foi possível carregar as contas disponíveis.', retry: integration });
+        });
       return;
     }
     if (status !== 'connected') {
       const reason = params.get('reason');
-      const message = reason === 'permission_insufficient' ? 'A plataforma não disponibilizou uma conta compatível com as permissões concedidas.'
+      if ((integration === 'facebook' && ['meta_no_page_target', 'meta_page_access_missing'].includes(reason || '')) ||
+          (integration === 'instagram' && ['meta_no_page_target', 'meta_page_access_missing', 'meta_no_compatible_account', 'instagram_page_unavailable', 'meta_instagram_unreadable'].includes(reason || ''))) {
+        const message = reason === 'meta_no_compatible_account'
+          ? 'A Meta retornou a Página, mas não o Instagram profissional. Confira a conta vinculada nas configurações da Página.'
+          : reason === 'meta_page_access_missing'
+            ? 'A Página apareceu, mas a Meta não liberou o acesso. Use o Facebook de quem gerencia a Página.'
+            : reason === 'meta_instagram_unreadable'
+              ? 'O Instagram apareceu, mas a Meta não permitiu ler o perfil. Revise o acesso da Clicko à conta e à Página vinculada.'
+              : 'O Facebook não listou a Página. Revise o acesso ou use o ID da Página em “Conectar conta”.';
+        setFeedback({ tone: 'error', retry: integration, selectPage: integration === 'instagram' && reason === 'meta_no_page_target', reviewMeta: true, message });
+        return;
+      }
+      const message = reason === 'youtube_channel_missing' ? 'Nenhum canal encontrado. Escolha a conta Google vinculada ao seu canal do YouTube.'
+        : reason === 'permission_insufficient' ? 'A plataforma não disponibilizou uma conta compatível com as permissões concedidas.'
+        : reason === 'instagram_profile_missing' ? 'Entre com uma conta profissional do Instagram (criador ou empresa) e permita o acesso ao perfil.'
+        : reason === 'meta_list_incomplete' ? 'Escolha menos Páginas no Facebook e tente novamente.'
+        : reason === 'meta_pages_not_granted' ? 'A Meta não liberou a lista de Páginas. Reconecte e autorize o acesso à Página que você administra.'
+        : reason === 'meta_instagram_not_granted' ? 'A Meta não autorizou o perfil do Instagram. Reconecte e permita o acesso à conta profissional.'
+        : reason === 'meta_no_compatible_account' ? 'A Meta não retornou nenhuma Página. Confira se o perfil usado administra a Página e selecione-a ao reconectar.'
         : reason === 'configuration_required' ? 'A integração precisa ser configurada pelo administrador.'
           : reason === 'authorization_revoked' ? 'A autorização expirou ou foi revogada. Conecte novamente.'
             : reason === 'authorization_denied' ? 'A autorização foi cancelada na plataforma.'
               : 'A plataforma não concluiu a autorização. Tente novamente.';
-      updateConnectedAccount(account.id, { connected: false, connectionStatus: 'authorization_required', lastError: message });
-      setFeedback({ tone: 'error', message });
+      setFeedback({ tone: 'error', message, retry: integration });
       return;
     }
-    refreshConnections().then(connections => {
-      const target = connectedAccountsFromServer(activeWorkspace.id, connections.filter(item => item.provider === integration), accounts);
-      const connected = target.find(item => item.connected);
-      if (!connected) throw new Error('A conta autorizada ainda não apareceu neste ambiente.');
-      setManagingId(connected.id);
-      setSelectedResources(connected.selectedResourceIds || []);
-      setSelectedPreferences(selectedPreferencesFor(connected));
-      return loadResources(connected);
-    }).catch((error) => {
-      setFeedback({ tone: 'error', message: error instanceof Error ? error.message : 'Não foi possível carregar os perfis disponíveis.' });
-    });
-  }, [ensureAccount, integrationHeaders, loadResources, refreshConnections, updateConnectedAccount, activeWorkspace.id, accounts]);
+  }, [integrationHeaders, refreshConnections, activeWorkspace.id]);
 
   const confirmPendingSelection = async () => {
     if (!pendingSelection || !selectedPendingIds.length || selectingAccounts) return;
     const requestedWorkspace = activeWorkspace.id;
     setSelectingAccounts(true);
     try {
-      const response = await fetch('/api/integrations/oauth/selections', {
+      const response = pendingSelection.sourceId ? await fetch('/api/integrations/instagram/linked-profile', {
+        method: 'POST', headers: integrationHeaders, body: JSON.stringify({ connectionId: pendingSelection.sourceId,
+          confirm: true, providerAccountId: selectedPendingIds[0], username: pendingSelection.accounts[0].username }),
+      }) : await fetch('/api/integrations/oauth/selections', {
         method: 'POST', headers: { ...integrationHeaders, 'X-Clicko-Selection': pendingSelection.token }, body: JSON.stringify({ providerAccountIds: selectedPendingIds }),
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || 'Não foi possível concluir a seleção.');
+      if (pendingSelection.sourceId && data.connection?.providerAccountId !== selectedPendingIds[0]) throw new Error('O perfil mudou ou já foi conectado. Atualize a página e tente novamente.');
       if (scopeRef.current !== requestedWorkspace) return;
       const platform = pendingSelection.provider;
       setPendingSelection(undefined);
       setSelectedPendingIds([]);
       const connections = await refreshConnections();
-      const account = connectedAccountsFromServer(requestedWorkspace, connections.filter(item => item.provider === platform), accounts)[0];
-      if (!account) throw new Error('A rede não confirmou a conta selecionada.');
-      setManagingId(account.id);
-      await loadResources(account);
-      setFeedback({ tone: 'neutral', message: `${selectedPendingIds.length} conta(s) conectada(s) com sucesso.` });
+      if (!connections || scopeRef.current !== requestedWorkspace) return;
+      const saved = connections.filter(item => item.provider === platform && item.status === 'connected' && selectedPendingIds.includes(item.providerAccountId));
+      if (saved.length !== selectedPendingIds.length) throw new Error('Não foi possível confirmar todas as contas selecionadas. Confira a lista.');
+      setFeedback({ tone: 'neutral', message: saved.length === 1 ? `${platformLabel(platform)} conectado: ${accountLabel(saved[0])}.` : `${saved.length} contas conectadas ao ${platformLabel(platform)}.` });
     } catch (error) {
-      if (scopeRef.current === requestedWorkspace) setFeedback({ tone: 'error', message: error instanceof Error ? error.message : 'Não foi possível concluir a seleção.' });
+      if (scopeRef.current === requestedWorkspace) {
+        setPendingSelection(undefined);
+        setFeedback({ tone: 'error', message: error instanceof Error ? error.message : 'Não foi possível concluir a seleção.', retry: pendingSelection.provider });
+      }
     } finally {
       setSelectingAccounts(false);
     }
   };
 
-  const connect = async (platform: VisiblePlatform) => {
-    const account = ensureAccount(platform);
-    setBusyPlatforms((current) => ({ ...current, [platform]: 'connecting' }));
+  const directInstagram = Boolean(providerStates.instagram?.instagramLogin);
+  const pages = accounts.filter(item => item.platform === 'facebook' && item.connected);
+  const linkedPage = !directInstagram && pages.length === 1 && !accounts.some(item => item.platform === 'instagram' && item.id) ? pages[0] : undefined;
+  const connect = async (platform: VisiblePlatform, loginOnly = false, selectPage = false, metaPageHint?: string) => {
+    if (busy || authorizationRef.current || !canManageConnections || !providerStates[platform]?.configured) return;
+    const controller = new AbortController();
+    authorizationRef.current = controller;
+    setAuthorizing(platform);
     setFeedback(undefined);
+    const timeout = window.setTimeout(() => controller.abort(), 15000);
     try {
+      if (platform === 'instagram' && linkedPage && !loginOnly) {
+        const lookup = await fetch('/api/integrations/instagram/linked-profile', {
+          method: 'POST', headers: integrationHeaders, signal: controller.signal, body: JSON.stringify({ connectionId: linkedPage.id }),
+        });
+        if (scopeRef.current !== activeWorkspace.id || authorizationRef.current !== controller) return;
+        if (!lookup.ok && ![401, 403, 404, 422].includes(lookup.status)) throw new Error('Não foi possível consultar a Meta. Tente novamente.');
+        const profile: PendingOAuthAccount | undefined = lookup.ok ? (await lookup.json()).profile : undefined;
+        if (profile?.providerAccountId && profile.username) {
+          setConnectionPickerOpen(false);
+          setPendingSelection({ provider: platform, sourceId: linkedPage.id, token: '', accounts: [profile] });
+          setSelectedPendingIds([profile.providerAccountId]);
+          authorizationRef.current = null;
+          setAuthorizing(undefined);
+          return;
+        }
+      }
       const response = await fetch(`/api/integrations/${platform}/authorize`, {
         method: 'POST',
+        signal: controller.signal,
         headers: integrationHeaders,
-        body: JSON.stringify({ returnTo: '/connected-accounts' }),
+        body: JSON.stringify({ returnTo: '/connected-accounts', selectPage, metaPageHint }),
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok || !data.authorizationUrl) throw new Error(data.error || data.message || 'Não foi possível iniciar a autorização.');
-      if (scopeRef.current !== activeWorkspace.id) return;
-      updateConnectedAccount(account.id, { connectionStatus: 'connecting', lastError: undefined });
+      if (scopeRef.current !== activeWorkspace.id || authorizationRef.current !== controller) return;
       setConnectionPickerOpen(false);
       window.location.assign(data.authorizationUrl);
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Não foi possível iniciar a autorização.';
-      if (scopeRef.current !== activeWorkspace.id) return;
-      updateConnectedAccount(account.id, { connected: false, connectionStatus: 'authorization_required', lastError: message });
-      setFeedback({ tone: 'error', message });
-      setBusyPlatforms((current) => ({ ...current, [platform]: undefined }));
-    }
-  };
-
-  const openManagement = async (account: ConnectedAccount) => {
-    setManagingId(account.id);
-    setSelectedClientId(account.clientId || '');
-    setSelectedResources(account.selectedResourceIds || []);
-    setSelectedPreferences(selectedPreferencesFor(account));
-    if (!account.availableResources?.length) {
-      try { await loadResources(account); } catch (error) {
-        setFeedback({ tone: 'error', message: error instanceof Error ? error.message : 'Não foi possível atualizar os perfis.' });
-      }
-    }
-  };
-
-  const saveManagement = async () => {
-    if (!managingAccount) return;
-    const requestedWorkspace = activeWorkspace.id;
-    try {
-      if (environmentMode === 'company' && selectedClientId) {
-        const client = clients.find(item => item.id === selectedClientId);
-        if (!client) throw new Error('Selecione um cliente deste ambiente.');
-        const registration = await fetch('/api/governance/clients/register', { method: 'POST', headers: integrationHeaders, body: JSON.stringify({ id: client.id, name: client.name }) });
-        if (!registration.ok) throw new Error((await registration.json().catch(() => ({}))).error || 'Não foi possível vincular o cliente.');
-      }
-      const response = await fetch(`/api/integrations/connections/${encodeURIComponent(managingAccount.id)}/client`, {
-        method: 'PATCH', headers: integrationHeaders,
-        body: JSON.stringify({ clientId: environmentMode === 'company' ? selectedClientId || null : null }),
-      });
-      if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || 'Não foi possível salvar o vínculo da conta.');
-      if (scopeRef.current !== requestedWorkspace) return;
-      await refreshConnections();
-    } catch (error) {
-      if (scopeRef.current === requestedWorkspace) setFeedback({ tone: 'error', message: error instanceof Error ? error.message : 'Não foi possível salvar as preferências.' });
-      return;
-    }
-    updateConnectedAccount(managingAccount.id, {
-      clientId: environmentMode === 'company' ? selectedClientId || undefined : undefined,
-      selectedResourceIds: selectedResources,
-      syncPreferences: selectedPreferences,
-      connectionStatus: 'connected',
-      lastError: undefined,
-    });
-    setManagingId(undefined);
-    setFeedback({ tone: 'neutral', message: `Preferências do ${platformLabel(managingAccount.platform)} salvas somente em ${activeWorkspace.name}.` });
-  };
-
-  const syncNow = async (account: ConnectedAccount) => {
-    if (account.availableResources?.length && !account.selectedResourceIds?.length) {
-      setFeedback({ tone: 'error', message: `Escolha ao menos um perfil do ${platformLabel(account.platform)} antes de sincronizar.` });
-      openManagement(account);
-      return;
-    }
-    setBusyPlatforms((current) => ({ ...current, [account.platform as VisiblePlatform]: 'syncing' }));
-    updateConnectedAccount(account.id, { connectionStatus: 'syncing', lastError: undefined });
-    try {
-      const response = await fetch(`/api/integrations/${account.platform}/sync`, {
-        method: 'POST',
-        headers: integrationHeaders,
-        body: JSON.stringify({ connectionId: account.id, selectedResourceIds: account.selectedResourceIds || [], syncPreferences: account.syncPreferences || [] }),
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.error || data.message || 'A sincronização não pôde ser concluída.');
-      if (scopeRef.current !== activeWorkspace.id) return;
-      updateConnectedAccount(account.id, { connectionStatus: 'synced', lastSync: data.syncedAt || new Date().toISOString(), lastError: undefined, ...(data.analytics && data.analytics.dataStatus !== 'unavailable' ? { analytics: data.analytics } : {}) });
-      setFeedback({ tone: 'neutral', message: data.analyticsMessage || `${platformLabel(account.platform)} sincronizado com sucesso.` });
-    } catch (error) {
-      const message = error instanceof Error ? error.message : 'A sincronização não pôde ser concluída.';
-      if (scopeRef.current !== activeWorkspace.id) return;
-      updateConnectedAccount(account.id, { connectionStatus: 'sync_error', lastError: message });
-      setFeedback({ tone: 'error', message });
+      if (scopeRef.current !== activeWorkspace.id || authorizationRef.current !== controller) return;
+      authorizationRef.current = null;
+      setAuthorizing(undefined);
+      const message = controller.signal.aborted || error instanceof TypeError
+        ? 'Não foi possível abrir o login. Confira sua conexão e tente novamente.'
+        : error instanceof Error ? error.message : 'Não foi possível iniciar a autorização.';
+      setConnectionPickerOpen(false);
+      setFeedback({ tone: 'error', message, retry: platform });
     } finally {
-      if (scopeRef.current === activeWorkspace.id) setBusyPlatforms((current) => ({ ...current, [account.platform as VisiblePlatform]: undefined }));
+      window.clearTimeout(timeout);
     }
   };
 
-  const testConnection = async (account: ConnectedAccount) => {
-    setBusyPlatforms(current => ({ ...current, [account.platform as VisiblePlatform]: 'testing' }));
+  const runAccountAction = async (account: ConnectedAccount, action: BusyState, clientId?: string) => {
+    if (busy || authorizationRef.current || !canManageConnections) return;
+    const workspace = activeWorkspace.id;
+    const network = platformLabel(account.platform);
+    const endpoint = action === 'assigning'
+      ? `connections/${encodeURIComponent(account.id)}/client`
+      : `${account.platform}/${action === 'syncing' ? 'sync' : 'disconnect'}`;
+    setBusy({ id: account.id, action });
     setFeedback(undefined);
+    if (action === 'disconnecting') setDisconnectId(undefined);
     try {
-      const response = await fetch(`/api/integrations/${account.platform}/test`, { method: 'POST', headers: integrationHeaders, body: JSON.stringify({ connectionId: account.id }) });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok || data.healthy !== true) throw new Error(data.error || 'A conexão precisa ser renovada.');
-      if (scopeRef.current !== activeWorkspace.id) return;
-      await refreshConnections();
-      setFeedback({ tone: 'neutral', message: `Conexão com ${platformLabel(account.platform)} validada com sucesso.` });
-    } catch (error) {
-      if (scopeRef.current !== activeWorkspace.id) return;
-      await refreshConnections().catch(() => undefined);
-      setFeedback({ tone: 'error', message: error instanceof Error ? error.message : 'Não foi possível validar a conexão.' });
-    } finally {
-      if (scopeRef.current === activeWorkspace.id) setBusyPlatforms(current => ({ ...current, [account.platform as VisiblePlatform]: undefined }));
-    }
-  };
-
-  const disconnect = async (account: ConnectedAccount) => {
-    try {
-      const response = await fetch(`/api/integrations/${account.platform}/disconnect`, { method: 'POST', headers: integrationHeaders, body: JSON.stringify({ connectionId: account.id }) });
-      if (scopeRef.current !== activeWorkspace.id) return;
-      if (!response.ok) {
-        const data = await response.json().catch(() => ({}));
-        throw new Error(data.error || data.message || 'Não foi possível revogar a conexão. Tente novamente.');
+      if (action === 'assigning' && clientId) {
+        const client = clients.find(item => item.id === clientId);
+        if (!client) throw new Error('Selecione um cliente deste ambiente.');
+        const registration = await fetch('/api/governance/clients/register', {
+          method: 'POST', headers: integrationHeaders, body: JSON.stringify({ id: client.id, name: client.name }),
+        });
+        if (!registration.ok) throw new Error('Não foi possível vincular o cliente.');
+        if (scopeRef.current !== workspace) return;
       }
-      await refreshConnections();
-      setManagingId(undefined);
-      setFeedback({ tone: 'neutral', message: `${platformLabel(account.platform)} desconectado de ${activeWorkspace.name}.` });
+      const response = await fetch(`/api/integrations/${endpoint}`, {
+        method: action === 'assigning' ? 'PATCH' : 'POST', headers: integrationHeaders,
+        body: JSON.stringify(action === 'assigning' ? { clientId: clientId || null } : { connectionId: account.id }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (scopeRef.current !== workspace) return;
+      if (!response.ok) {
+        if (action === 'syncing' && ['SOCIAL_AUTHORIZATION_REVOKED', 'SOCIAL_AUTHORIZATION_EXPIRED', 'SOCIAL_PERMISSION_INSUFFICIENT'].includes(result.code)) {
+          throw new Error(`Reconecte a conta do ${network} para renovar o acesso.`);
+        }
+        throw new Error(result.error || 'Não foi possível concluir a operação. Tente novamente.');
+      }
+      const saved = await refreshConnections();
+      if (!saved || scopeRef.current !== workspace) return;
+      const current = saved.find(item => item.id === account.id);
+      let message: string;
+      if (action === 'disconnecting') {
+        if (!result.disconnected || current) throw new Error('Não foi possível confirmar a desconexão.');
+        message = `Conta desconectada da Clicko: ${accountLabel(account)}.`;
+        if (result.revocation === 'unconfirmed') message += ' A rede não confirmou a revogação. Confira os aplicativos autorizados na rede social.';
+      } else if (action === 'syncing') {
+        if (result.status !== 'synced' || current?.status !== 'connected' || !result.syncedAt || current.lastSyncedAt !== result.syncedAt) {
+          throw new Error('Não foi possível confirmar a sincronização. Tente novamente.');
+        }
+        message = `Perfil do ${network} atualizado: ${accountLabel(current)}.`;
+      } else {
+        if (!current || (current.clientId || '') !== clientId) throw new Error('Não foi possível confirmar o cliente vinculado.');
+        message = 'Vínculo do cliente atualizado.';
+      }
+      setFeedback({ tone: 'neutral', message });
     } catch (error) {
-      if (scopeRef.current !== activeWorkspace.id) return;
-      setFeedback({ tone: 'error', message: error instanceof Error ? error.message : 'Falha ao desconectar. A conexão foi preservada.' });
+      if (scopeRef.current !== workspace) return;
+      await refreshConnections().catch(() => undefined);
+      if (scopeRef.current === workspace) setFeedback({ tone: 'error', message: error instanceof Error && !(error instanceof TypeError)
+        ? error.message : 'Não foi possível verificar o resultado. Confira sua internet e atualize a página.' });
+    } finally {
+      if (scopeRef.current === workspace) setBusy(undefined);
     }
   };
 
@@ -447,201 +454,186 @@ export function ConnectedAccountsView() {
     socialPlatforms.some(({ id }) => id === account.platform)
     && hasExistingConnection(account),
   );
-  const connectedCount = connectedAccounts.length;
+  const connectedCount = connectedAccounts.filter(account => account.connected).length;
+  const connecting = Boolean(authorizing);
+  const available = socialPlatforms.filter(item => providerStates[item.id]?.configured);
+  const unavailable = socialPlatforms.filter(item => !providerStates[item.id]?.configured);
+  const suggested = available.filter(item => !connectedAccounts.some(account => account.platform === item.id));
+  const showSuggestions = canManageConnections && !loadingConnections && suggested.length > 0;
+  const summary = loadingConnections ? 'Verificando contas…'
+    : connectedAccounts.length ? `${connectedCount} ${connectedCount === 1 ? 'conta conectada' : 'contas conectadas'} neste ambiente`
+    : showSuggestions ? 'Escolha uma rede para conectar sua primeira conta.' : 'Nenhuma conta conectada neste ambiente.';
+  const loginButton = (item: PlatformDefinition) => {
+    const linked = connectedAccounts.filter(account => account.platform === item.id && account.connected);
+    const opening = authorizing === item.id;
+    const action = linked.length ? `Adicionar outra conta do ${item.name}` : `Conectar ${item.name}`;
+    return <button key={item.id} type="button" disabled={connecting || Boolean(busy)} aria-busy={opening} onClick={() => connect(item.id)}
+      className="cn-network">
+      <span className="cn-icon"><SocialIcon definition={item} /></span>
+      <span className="cn-network-copy">
+        <strong>{opening ? `Verificando ${item.name}…` : action}</strong>
+        <span>{connectionHint(item, directInstagram, Boolean(linkedPage))}</span>
+        {linked.length > 0 && <span className="cn-linked"><Check size={14} />Já conectado: {linked.map(accountLabel).join(', ')}</span>}
+      </span>
+      {opening ? <ClickoLoader size="tiny" label="Abrindo login" /> : <ArrowUpRight aria-hidden="true" size={17} />}
+    </button>;
+  };
 
-  return <div className="mx-auto w-full max-w-[1360px] space-y-7 p-5 sm:p-6 2xl:p-10">
-    <header className="flex flex-col gap-5 border-b border-white/[0.06] pb-7 sm:flex-row sm:items-end sm:justify-between">
-      <div className="max-w-2xl">
-        <p className="text-[10px] font-medium uppercase tracking-[0.24em] text-[#FF7F50]">Integrações</p>
-        <h1 className="mt-2 text-2xl font-semibold tracking-[-0.02em] text-white">Conexões</h1>
-        <p className="mt-2 text-sm leading-6 text-[#808080]">Gerencie as contas que já fazem parte deste ambiente.</p>
-      </div>
-      <div className="flex flex-wrap items-center gap-3">
-        {canManageConnections ? <button ref={connectionPickerTriggerRef} type="button" onClick={() => setConnectionPickerOpen(true)} className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#FF7F50] px-4 text-[10px] font-semibold text-black transition hover:bg-[#F28500] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7F50]/50">
-          <Plus className="h-4 w-4" />Conectar conta
-        </button> : <span className="rounded-lg border border-white/[0.07] px-3 py-2 text-[9px] text-[#808080]">Somente leitura</span>}
-      </div>
-    </header>
-
-    {feedback && <div role="status" className={`flex items-center justify-between gap-4 rounded-xl border px-4 py-3 text-[10px] leading-relaxed ${feedback.tone === 'error' ? 'border-[#F28500]/15 bg-[#F28500]/[0.045] text-[#F28500]' : 'border-white/[0.06] bg-white/[0.025] text-[rgba(255,255,255,0.72)]'}`}>
-      <span className="flex items-center gap-2">{feedback.tone === 'error' ? <CircleAlert className="h-4 w-4 shrink-0 text-[#F28500]" /> : <Check className="h-4 w-4 shrink-0 text-[#FF7F50]" />}{feedback.message}</span>
-      <button type="button" onClick={() => setFeedback(undefined)} className="shrink-0 rounded-md p-1 text-current opacity-60 transition hover:bg-white/[0.05] hover:opacity-100" aria-label="Fechar aviso"><X className="h-3.5 w-3.5" /></button>
-    </div>}
-
-    <section aria-labelledby="social-connections-title" className="space-y-4">
-      <div className="flex items-center justify-between gap-4">
+  return <div className="cn-workspace mx-auto w-full">
+    <section className="cn-panel" aria-labelledby="connections-title">
+      <header className="cn-header">
         <div>
-          <h2 id="social-connections-title" className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[rgba(255,255,255,0.72)]">Contas conectadas</h2>
-          <p className="mt-1 text-[10px] text-[#808080]">{connectedCount} {connectedCount === 1 ? 'conta conectada' : 'contas conectadas'} neste ambiente</p>
+          <p className="cn-eyebrow">Integrações</p>
+          <h1 id="connections-title">Conexões</h1>
+          <p className="cn-summary">{loadingConnections && <ClickoLoader size="tiny" label="Carregando contas" />}{summary}</p>
         </div>
-      </div>
+        {canManageConnections ? <button ref={connectionPickerTriggerRef} type="button" aria-haspopup="dialog" disabled={connecting || loadingConnections || Boolean(busy)} onClick={() => setConnectionPickerOpen(true)} className="cn-button cn-primary">
+          <Plus size={17} />Conectar conta
+        </button> : <span className="cn-summary">Somente leitura</span>}
+      </header>
 
-      {connectedAccounts.length ? <div className="space-y-3">
+      {feedback && <div role={feedback.tone === 'error' ? 'alert' : 'status'} className="cn-feedback">
+        <span className="flex flex-1 basis-52 items-center gap-2">{feedback.tone === 'error' ? <CircleAlert className="h-4 w-4 shrink-0 text-[#F28500]" /> : <Check className="h-4 w-4 shrink-0 text-[#FF7F50]" />}{feedback.message}</span>
+        {canManageConnections && feedback.reviewMeta && <a href="https://www.facebook.com/settings/?tab=business_tools" target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">Revisar acesso no Facebook ↗</a>}
+        {canManageConnections && feedback.retry && providerStates[feedback.retry]?.configured && <button type="button" disabled={connecting || Boolean(busy)} onClick={() => connect(feedback.retry!, Boolean(feedback.selectPage), feedback.selectPage)} className="cn-button">{feedback.selectPage ? 'Escolher Página no Facebook' : `Tentar novamente · ${platformLabel(feedback.retry)}`}</button>}
+        <button type="button" onClick={() => setFeedback(undefined)} className="shrink-0 rounded-md p-1 text-current opacity-60 transition hover:bg-white/[0.05] hover:opacity-100" aria-label="Fechar aviso"><X className="h-3.5 w-3.5" /></button>
+      </div>}
+
+      {!loadingConnections && connectedAccounts.length > 0 && <section aria-label="Contas conectadas" className="cn-accounts">
         {connectedAccounts.map((account) => {
           const definition = socialPlatforms.find(({ id }) => id === account.platform)!;
           const platform = definition.id;
           const ready = Boolean(account.connected && ['connected', 'synced', 'syncing'].includes(account.connectionStatus || ''));
-          const status = statusPresentation(account, busyPlatforms[platform], providerStates[platform]);
+          const pending = busy?.id === account.id ? busy.action : undefined;
+          const status = statusPresentation(account, pending, providerStates[platform]);
+          const reconnect = ['authorization_revoked', 'permission_insufficient'].includes(account.connectionStatus || '')
+            || (account.connectionStatus === 'expired' && !account.canRefresh);
           const connectedProfiles = account.providerConnectionIds?.length || 1;
-          return <article key={account.id} className="group rounded-xl border border-white/[0.065] bg-[rgba(128,128,128,0.14)] px-4 py-4 transition-colors hover:border-white/[0.11] sm:px-5">
-            <div className="flex flex-col gap-4 xl:flex-row xl:items-center">
+          return <article key={account.id} className="cn-account">
               <div className="flex min-w-0 flex-1 items-center gap-3">
                 {account.avatar ? <img src={account.avatar} alt="" className="h-11 w-11 shrink-0 rounded-lg border border-white/[0.06] object-cover" /> : <span className="grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-white/[0.06] bg-black/20 text-[rgba(255,255,255,0.88)]"><SocialIcon definition={definition} /></span>}
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="truncate text-[11px] font-semibold text-white">{account.name || definition.name}</h3>
+                    <h3 className="truncate text-sm font-semibold text-white">{platform === 'instagram' ? accountLabel(account) : account.name || definition.name}</h3>
                     <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-[8px] font-medium ${status.className}`}>{status.pulse ? <ClickoLoader size="tiny" label={status.label} /> : <span className="h-1.5 w-1.5 rounded-full bg-current" />}{status.label}</span>
                   </div>
-                  <p className="mt-1 truncate text-[9px] text-[rgba(255,255,255,0.68)]">{definition.name}{account.handle ? ` · ${account.handle}` : ''}{connectedProfiles > 1 ? ` · ${connectedProfiles} perfis` : ''}</p>
-                  <p className="mt-1 text-[9px] text-[#808080]">{ready ? formatLastSync(account.lastSync) : account.lastError || 'Esta conexão precisa de atenção.'}</p>
+                  <p className="mt-1 truncate text-xs text-[rgba(255,255,255,0.68)]">{definition.name}{platform === 'instagram' && account.name !== account.handle ? ` · ${account.name}` : ''}{platform !== 'instagram' && account.handle && account.handle !== account.name ? ` · ${account.handle}` : ''}{connectedProfiles > 1 ? ` · ${connectedProfiles} perfis` : ''}</p>
+                  <p className="mt-1 text-[11px] text-[#aaa]">{reconnect ? 'Autorize a conta novamente para continuar.' : ready || !account.lastError ? formatLastSync(account.lastSync) : account.lastError}</p>
                 </div>
               </div>
-              {canManageConnections && <div className="flex flex-wrap items-center gap-1.5 border-t border-white/[0.055] pt-3 xl:border-l xl:border-t-0 xl:pl-4 xl:pt-0">
-                {!ready ? <button type="button" disabled={Boolean(busyPlatforms[platform]) || !providerStates[platform]?.configured} onClick={() => connect(platform)} className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#FF7F50] px-3 text-[9px] font-semibold text-black transition hover:bg-[#F28500] disabled:cursor-not-allowed disabled:opacity-45">
-                  {busyPlatforms[platform] === 'connecting' ? <ClickoLoader size="tiny" tone="light" label="Reconectando conta" /> : <Link2 className="h-3.5 w-3.5" />}Reconectar
-                </button> : <>
-                  <button type="button" disabled={Boolean(busyPlatforms[platform])} onClick={() => syncNow(account)} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/[0.075] px-2.5 text-[9px] font-medium text-[rgba(255,255,255,0.72)] transition hover:border-white/[0.14] hover:text-white disabled:cursor-wait disabled:opacity-60">
-                    {busyPlatforms[platform] === 'syncing' ? <ClickoLoader size="tiny" label="Sincronizando conta" /> : <RefreshCw className="h-3.5 w-3.5" />}Sincronizar
-                  </button>
-                  <button type="button" disabled={Boolean(busyPlatforms[platform])} onClick={() => testConnection(account)} className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[9px] text-[#808080] transition hover:bg-white/[0.04] hover:text-white disabled:cursor-wait disabled:opacity-60">{busyPlatforms[platform] === 'testing' ? <ClickoLoader size="tiny" label="Testando conexão" /> : <ShieldCheck className="h-3.5 w-3.5" />}Testar</button>
-                  <button type="button" onClick={() => openManagement(account)} className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[9px] text-[#808080] transition hover:bg-white/[0.04] hover:text-white"><Settings2 className="h-3.5 w-3.5" />Detalhes</button>
-                </>}
-                <button type="button" onClick={() => disconnect(account)} className="ml-auto inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-[9px] text-[#808080] transition hover:bg-red-500/[0.08] hover:text-red-400"><Unplug className="h-3.5 w-3.5" />Desconectar</button>
+              {canManageConnections && environmentMode === 'company' && (clients.length > 0 || account.clientId) && <label className="grid gap-1 text-xs">
+                Cliente
+                <select value={account.clientId || ''} disabled={Boolean(busy) || connecting} onChange={event => runAccountAction(account, 'assigning', event.target.value)}
+                  className="max-w-full rounded-lg border border-white/10 bg-[#111111] p-2 xl:max-w-44">
+                  <option value="">Sem cliente</option>
+                  {clients.map(client => <option key={client.id} value={client.id}>{client.name}</option>)}
+                </select>
+              </label>}
+              {canManageConnections && <div className="cn-actions">
+                <button type="button" disabled={Boolean(busy) || connecting || (reconnect && !providerStates[platform]?.configured)}
+                  onClick={() => reconnect ? connect(platform) : runAccountAction(account, 'syncing')}
+                  className={reconnect ? 'cn-button cn-primary' : 'cn-button'}>
+                  {pending === 'syncing' || authorizing === platform ? <ClickoLoader size="tiny" label="Aguarde" /> : reconnect ? <Link2 className="h-4 w-4" /> : <RefreshCw className="h-4 w-4" />}
+                  {pending === 'syncing' ? 'Sincronizando…' : reconnect ? 'Reconectar' : 'Sincronizar'}
+                </button>
+                <button type="button" onClick={() => setDisconnectId(account.id)} disabled={Boolean(busy) || connecting} aria-haspopup="dialog"
+                  className="cn-button clicko-disconnect">
+                  <Unplug className="h-4 w-4" />{pending === 'disconnecting' ? 'Desconectando…' : 'Desconectar'}
+                </button>
               </div>}
-            </div>
           </article>;
         })}
-      </div> : <div className="grid min-h-[280px] place-items-center rounded-2xl border border-dashed border-white/[0.08] bg-white/[0.015] px-6 py-12 text-center">
-        <div className="max-w-sm">
-          <span className="mx-auto grid h-11 w-11 place-items-center rounded-xl border border-white/[0.07] bg-white/[0.025] text-[#FF7F50]"><Link2 className="h-5 w-5" /></span>
-          <h3 className="mt-4 text-sm font-semibold text-white">Nenhuma conta conectada ainda</h3>
-          <p className="mt-2 text-[10px] leading-5 text-[#808080]">Conecte uma rede social para disponibilizar seus canais e recursos em toda a Clicko.</p>
-          {canManageConnections && <button type="button" onClick={() => setConnectionPickerOpen(true)} className="mt-5 inline-flex h-10 items-center gap-2 rounded-lg bg-[#FF7F50] px-4 text-[10px] font-semibold text-black transition hover:bg-[#F28500]"><Plus className="h-4 w-4" />Conectar conta</button>}
-        </div>
-      </div>}
+      </section>}
+
+      {showSuggestions && <section aria-label="Redes disponíveis" className="cn-suggestions">
+        {connectedAccounts.length > 0 && <h2>Conecte outra rede</h2>}
+        <div className="cn-networks">{suggested.map(loginButton)}</div>
+      </section>}
     </section>
 
-    <footer className="flex items-start gap-3 rounded-xl border border-[#FF7F50]/[0.12] bg-[#FF7F50]/[0.035] px-4 py-4 sm:px-5">
-      <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#FF7F50]" />
-      <div>
-        <strong className="block text-[10px] font-semibold text-[rgba(255,255,255,0.82)]">Seus canais, sob seu controle.</strong>
-        <p className="mt-1 text-[9px] leading-5 text-[#808080]">Cada conexão pertence apenas a este ambiente. Você autoriza o acesso diretamente na rede social; a Clicko nunca pede sua senha.</p>
-      </div>
+    <footer className="cn-privacy">
+      <ShieldCheck size={16} />
+      <p>As contas ficam vinculadas apenas a este ambiente. A Clicko nunca pede sua senha.</p>
     </footer>
 
-    {canManageConnections && connectionPickerOpen && <div className="fixed inset-0 z-[100] grid place-items-center bg-black/75 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="connect-account-title" aria-describedby="connect-account-description">
+    {canManageConnections && connectionPickerOpen && <div className="cn-overlay fixed inset-0 z-[100] grid place-items-center p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="connect-account-title" aria-describedby="connect-account-description">
       <button type="button" className="absolute inset-0" onClick={closeConnectionPicker} aria-label="Fechar seletor de plataformas" />
-      <section className="relative max-h-[calc(100dvh-32px)] w-full max-w-[620px] overflow-y-auto rounded-2xl border border-white/[0.08] bg-[#111111] p-5 shadow-2xl sm:p-6">
+      <section className="cn-modal relative w-full max-w-[560px] p-5 sm:p-6">
         <div className="flex items-start justify-between gap-4 border-b border-white/[0.06] pb-5">
           <div>
-            <p className="text-[9px] font-medium uppercase tracking-[0.2em] text-[#FF7F50]">Nova conexão</p>
-            <h2 id="connect-account-title" className="mt-1.5 text-lg font-semibold tracking-[-0.01em] text-white">Conectar uma conta</h2>
-            <p id="connect-account-description" className="mt-1 text-[10px] leading-relaxed text-[#808080]">Escolha a rede social que deseja conectar à Clicko.</p>
+            <p className="cn-eyebrow">Nova conexão</p>
+            <h2 id="connect-account-title" className="mt-3 text-xl font-semibold">Conectar uma conta</h2>
+            <p id="connect-account-description" className="cn-summary mt-1">Autorize o acesso na rede social para voltar à Clicko.</p>
           </div>
           <button ref={connectionPickerCloseRef} type="button" onClick={closeConnectionPicker} className="rounded-lg p-2 text-[#808080] transition hover:bg-white/[0.05] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7F50]/40" aria-label="Fechar"><X className="h-4 w-4" /></button>
         </div>
 
-        <div className="mt-5 grid gap-2 sm:grid-cols-2">
-          {socialPlatforms.map((definition) => {
-            const account = accountFor(definition.id);
-            const providerState = providerStates[definition.id];
-            const busy = busyPlatforms[definition.id];
-            const connected = Boolean(account?.connected);
-            const unavailable = !providerState?.configured;
-            const pending = providerState?.missingConfiguration || [];
-            const reason = !providerState ? 'Disponibilidade não confirmada' :
-              pending.some(key => key.includes('REDIRECT')) ? 'Verificar URL de retorno' :
-              pending.includes('SOCIAL_TOKEN_ENCRYPTION_KEY') ? 'Proteção de credenciais pendente' : 'Configurar aplicativo da rede';
-            return <button key={definition.id} type="button" disabled={Boolean(busy) || unavailable} onClick={() => connect(definition.id)} className="group flex min-h-[70px] items-center gap-3 rounded-xl border border-white/[0.065] bg-white/[0.018] p-3 text-left transition hover:border-white/[0.13] hover:bg-white/[0.035] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7F50]/35 disabled:cursor-not-allowed disabled:opacity-45">
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-white/[0.06] bg-black/20 text-[rgba(255,255,255,0.82)] transition group-hover:text-white"><SocialIcon definition={definition} /></span>
-              <span className="min-w-0 flex-1">
-                <strong className="block text-[10px] font-semibold text-white">{definition.name}</strong>
-                <span className={`mt-1 block text-[9px] ${unavailable ? 'text-[#808080]' : connected ? 'text-[#FF7F50]' : 'text-[#808080]'}`}>
-                  {busy === 'connecting' ? 'Abrindo autorização…' : unavailable ? reason : connected ? 'Conectada · adicionar outra' : 'Iniciar autorização'}
-                </span>
-              </span>
-              {busy === 'connecting' ? <ClickoLoader size="tiny" label="Conectando conta" /> : connected ? <Check className="h-4 w-4 text-[#FF7F50]" /> : <Plus className="h-4 w-4 text-[#808080] transition group-hover:text-[#FF7F50]" />}
-            </button>;
-          })}
-        </div>
-        <p className="mt-4 text-[9px] leading-relaxed text-[#808080]">A autorização acontece no site oficial de cada plataforma. A Clicko não solicita suas senhas.</p>
+        <div className="mt-4 grid gap-2">{available.map(loginButton)}</div>
+        {(providerStates.facebook?.configured || (!directInstagram && providerStates.instagram?.configured)) && <details className="mt-4 border-t border-white/10 pt-3">
+          <summary className="cursor-pointer text-sm font-medium">Página não apareceu? Usar ID da Página</summary>
+          <form className="mt-3 grid gap-3" onSubmit={event => {
+            event.preventDefault();
+            const button = (event.nativeEvent as SubmitEvent).submitter;
+            const platform = button?.getAttribute('value');
+            if (platform !== 'facebook' && platform !== 'instagram') return;
+            void connect(platform, true, false, String(new FormData(event.currentTarget).get('pageId')));
+          }}>
+            <label className="grid gap-2 text-sm">ID da Página do Facebook
+              <input name="pageId" required inputMode="numeric" autoComplete="off" pattern="[1-9][0-9]{4,23}" maxLength={24}
+                placeholder="Somente números" className="w-full rounded-xl border border-current/20 bg-transparent px-3 py-2" />
+            </label>
+            <p className="cn-summary">Use o ID do Meta Business Suite. Você confirma a conta antes de conectar. O Instagram usa a Página vinculada, sem conectar o Facebook.</p>
+            <div className="flex flex-wrap gap-2">
+              {!directInstagram && providerStates.instagram?.configured && <button type="submit" value="instagram" disabled={connecting || Boolean(busy)} className="cn-button">Localizar Instagram</button>}
+              {providerStates.facebook?.configured && <button type="submit" value="facebook" disabled={connecting || Boolean(busy)} className="cn-button">Localizar Facebook</button>}
+            </div>
+          </form>
+        </details>}
+        {!directInstagram && providerStates.instagram?.configured && <button type="button" disabled={connecting || Boolean(busy)}
+          className="mt-3 w-full rounded-lg py-2 text-sm text-[var(--cw-brand-ink)]"
+          onClick={() => connect('instagram', true, true)}>Instagram não apareceu? Escolher Página no Facebook</button>}
+        {unavailable.length > 0 && <details className="mt-4 border-t border-white/10 pt-4" open={!available.length || undefined}>
+          <summary className="cursor-pointer text-xs text-[#aaa]">Redes indisponíveis neste ambiente ({unavailable.length})</summary>
+          <ul className="mt-3 grid grid-cols-2 gap-2">{unavailable.map(item => <li key={item.id} className="flex items-center gap-2 py-1 text-xs text-[#aaa]"><SocialIcon definition={item} />{item.name}</li>)}</ul>
+        </details>}
+        <p className="cn-privacy mb-0"><ShieldCheck className="h-4 w-4 shrink-0 text-[#FF7F50]" />A Clicko não recebe sua senha.</p>
       </section>
     </div>}
 
-    {canManageConnections && managingAccount && <div className="fixed inset-0 z-[100] flex justify-end bg-black/70 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="manage-integration-title">
-      <button type="button" className="absolute inset-0" onClick={() => setManagingId(undefined)} aria-label="Fechar gerenciamento" />
-      <aside className="relative h-full w-full max-w-[460px] overflow-y-auto border-l border-white/[0.07] bg-[rgba(128,128,128,0.14)] p-5 shadow-2xl sm:p-6">
-        <div className="flex items-start justify-between gap-4 border-b border-white/[0.06] pb-5">
-          <div><p className="text-[9px] uppercase tracking-[0.18em] text-[#FF7F50]">Gerenciar conexão</p><h2 id="manage-integration-title" className="mt-1.5 text-lg font-semibold text-white">{platformLabel(managingAccount.platform)}</h2><p className="mt-1 text-[10px] text-[#808080]">Escolha exatamente o que será usado neste ambiente.</p></div>
-          <button type="button" onClick={() => setManagingId(undefined)} className="rounded-lg p-2 text-[#808080] transition hover:bg-white/[0.05] hover:text-white" aria-label="Fechar"><X className="h-4 w-4" /></button>
-        </div>
+    {canManageConnections && disconnectTarget && <dialog ref={disconnectDialog} aria-labelledby="disconnect-title" aria-describedby="disconnect-impact"
+      className="cn-modal m-auto w-[calc(100%_-_2rem)] max-w-md p-6"
+      onCancel={() => setDisconnectId(undefined)}>
+      <h2 id="disconnect-title" className="break-words text-lg font-semibold">Desconectar {accountLabel(disconnectTarget)}?</h2>
+      <p id="disconnect-impact" className="mt-3 text-sm leading-6">A Clicko removerá a conexão com o {platformLabel(disconnectTarget.platform)} neste ambiente e cancelará os agendamentos pendentes dessa conta. Sua conta na rede social não será excluída.</p>
+      {['instagram', 'facebook'].includes(disconnectTarget.platform) && <p className="mt-2 text-xs leading-5">As permissões compartilhadas da Meta serão mantidas para não afetar outras conexões.</p>}
+      <div className="mt-5 flex flex-wrap justify-end gap-2">
+        <button type="button" className="cn-button" onClick={() => setDisconnectId(undefined)}>Cancelar</button>
+        <button type="button" className="cn-button clicko-disconnect" onClick={() => runAccountAction(disconnectTarget, 'disconnecting')}>
+          <Unplug className="h-4 w-4" />Desconectar
+        </button>
+      </div>
+    </dialog>}
 
-        <section className="mt-6">
-          <h3 className="text-[9px] font-semibold uppercase tracking-[0.16em] text-[rgba(255,255,255,0.72)]">Perfis, páginas e canais</h3>
-          {managingAccount.availableResources?.length ? <div className="mt-3 space-y-2">{managingAccount.availableResources.map((resource) => {
-            const selected = selectedResources.includes(resource.id);
-            return <button key={resource.id} type="button" onClick={() => setSelectedResources((current) => selected ? current.filter((id) => id !== resource.id) : [...current, resource.id])} className={`flex w-full items-center gap-3 rounded-xl border p-3 text-left transition ${selected ? 'border-[#FF7F50]/25 bg-[#FF7F50]/[0.045]' : 'border-white/[0.06] bg-white/[0.018] hover:border-white/[0.11]'}`}>
-              {resource.avatar ? <img src={resource.avatar} alt="" className="h-9 w-9 rounded-lg object-cover" /> : <span className="grid h-9 w-9 place-items-center rounded-lg bg-black/20 text-[9px] font-semibold uppercase text-[#808080]">{resource.type.slice(0, 2)}</span>}
-              <span className="min-w-0 flex-1"><strong className="block truncate text-[10px] font-medium text-white">{resource.name}</strong><span className="mt-0.5 block truncate text-[9px] text-[#808080]">{resource.handle || ({ profile: 'Perfil', page: 'Página', channel: 'Canal', board: 'Pasta', organization: 'Organização' }[resource.type])}</span></span>
-              <span className={`grid h-4 w-4 place-items-center rounded border ${selected ? 'border-[#FF7F50] bg-[#FF7F50] text-[#000000]' : 'border-white/15'}`}>{selected && <Check className="h-3 w-3" />}</span>
-            </button>;
-          })}</div> : <div className="mt-3 rounded-xl border border-dashed border-white/[0.07] p-4 text-[9px] leading-relaxed text-[#808080]">Nenhum perfil foi disponibilizado pelo provedor. Verifique as permissões concedidas ou autorize novamente.</div>}
-        </section>
-
-        <section className="mt-7 border-t border-white/[0.06] pt-6">
-          <h3 className="text-[9px] font-semibold uppercase tracking-[0.16em] text-[rgba(255,255,255,0.72)]">Detalhes da conta</h3>
-          <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 rounded-xl border border-white/[0.055] bg-white/[0.015] p-3 text-[9px]">
-            <div><dt className="text-[#808080]">Identidade</dt><dd className="mt-1 truncate text-[rgba(255,255,255,0.82)]">{managingAccount.handle || managingAccount.name}</dd></div>
-            <div><dt className="text-[#808080]">Tipo</dt><dd className="mt-1 capitalize text-[rgba(255,255,255,0.82)]">{managingAccount.accountType || 'perfil'}</dd></div>
-            <div><dt className="text-[#808080]">Conectada em</dt><dd className="mt-1 text-[rgba(255,255,255,0.82)]">{managingAccount.connectedAt ? new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short' }).format(new Date(managingAccount.connectedAt)) : 'Não informado'}</dd></div>
-            <div><dt className="text-[#808080]">Permissões</dt><dd className="mt-1 text-[rgba(255,255,255,0.82)]"><span className="break-words">{managingAccount.permissions?.join(', ') || 'Não informadas pela rede'}</span></dd></div>
-          </dl>
-          <div className="mt-3 flex flex-wrap gap-1.5">
-            {enabledCapabilityLabels(managingAccount).length ? enabledCapabilityLabels(managingAccount).map(label => <span key={label} className="rounded-full border border-white/[0.06] bg-white/[0.02] px-2 py-1 text-[8px] text-[#808080]">{label}</span>) : <span className="text-[9px] text-[#808080]">Nenhuma capacidade adicional foi liberada por esta autorização.</span>}
-          </div>
-        </section>
-
-        {environmentMode === 'company' && <section className="mt-7">
-          <label htmlFor="social-client" className="text-[9px] font-semibold uppercase tracking-[0.16em] text-[rgba(255,255,255,0.72)]">Cliente vinculado</label>
-          <select id="social-client" value={selectedClientId} onChange={event => setSelectedClientId(event.target.value)} className="mt-3 h-10 w-full rounded-lg border border-white/[0.075] bg-[#111111] px-3 text-[10px] text-white">
-            <option value="">Sem cliente</option>
-            {clients.map(client => <option key={client.id} value={client.id}>{client.name}</option>)}
-          </select>
-          <p className="mt-2 text-[9px] text-[#808080]">Publicações deste cliente poderão usar apenas as contas vinculadas a ele.</p>
-        </section>}
-
-        <section className="mt-7">
-          <h3 className="text-[9px] font-semibold uppercase tracking-[0.16em] text-[rgba(255,255,255,0.72)]">Dados sincronizados</h3>
-          <div className="mt-3 space-y-2">{syncOptions.map((option) => {
-            const selected = selectedPreferences.includes(option.id);
-            const supported = supportsPreference(managingAccount, option.id);
-            return <button key={option.id} type="button" disabled={!supported} onClick={() => setSelectedPreferences((current) => selected ? current.filter((id) => id !== option.id) : [...current, option.id])} className="flex w-full items-center gap-3 rounded-xl border border-white/[0.055] bg-white/[0.015] p-3 text-left transition hover:border-white/[0.1] disabled:cursor-not-allowed disabled:opacity-45">
-              <span className={`relative h-5 w-9 shrink-0 rounded-full transition ${selected ? 'bg-[#FF7F50]' : 'bg-white/[0.09]'}`}><span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition ${selected ? 'left-[18px]' : 'left-0.5'}`} /></span>
-              <span><strong className="block text-[10px] font-medium text-[rgba(255,255,255,0.88)]">{option.label}{!supported ? ' · Indisponível nesta autorização' : ''}</strong><span className="mt-0.5 block text-[8px] leading-relaxed text-[#808080]">{option.description}</span></span>
-            </button>;
-          })}</div>
-        </section>
-
-        <div className="mt-7 flex items-center gap-2 rounded-xl bg-white/[0.025] p-3 text-[9px] text-[#808080]"><Clock3 className="h-4 w-4 shrink-0 text-[#FF7F50]" />{formatLastSync(managingAccount.lastSync)}</div>
-        <button type="button" onClick={saveManagement} className="mt-5 h-10 w-full rounded-lg bg-[#FF7F50] text-[10px] font-semibold text-[#000000] transition hover:bg-[#F28500]">Salvar preferências</button>
-      </aside>
-    </div>}
-
-    {canManageConnections && pendingSelection && <div className="fixed inset-0 z-[110] grid place-items-center bg-black/75 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="select-social-accounts-title">
-      <section className="w-full max-w-[520px] rounded-2xl border border-white/[0.08] bg-[#111111] p-5 shadow-2xl sm:p-6">
+    {canManageConnections && pendingSelection && <div className="cn-overlay fixed inset-0 z-[110] grid place-items-center p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="select-social-accounts-title">
+      <section className="cn-modal w-full max-w-[520px] p-5 sm:p-6">
         <div className="flex items-start justify-between gap-4 border-b border-white/[0.06] pb-4">
-          <div><p className="text-[9px] uppercase tracking-[0.18em] text-[#FF7F50]">Conexão autorizada</p><h2 id="select-social-accounts-title" className="mt-1.5 text-lg font-semibold text-white">Escolha as contas</h2><p className="mt-1 text-[10px] leading-relaxed text-[#808080]">A plataforma disponibilizou mais de um recurso. Selecione somente os que deseja vincular a este ambiente.</p></div>
+          <div>
+            <p className="cn-eyebrow">{platformLabel(pendingSelection.provider)}</p>
+            <h2 id="select-social-accounts-title" className="mt-1.5 text-lg font-semibold text-white">{pendingSelection.provider === 'instagram' && pendingSelection.accounts.length === 1 ? 'Este é o seu Instagram?' : 'Escolha as contas'}</h2>
+            <p className="mt-1 text-sm leading-relaxed text-[#aaa]">{pendingSelection.provider === 'instagram' ? 'Confira o @ antes de confirmar. Nenhuma conta do Facebook será adicionada.' : 'Selecione apenas as contas que deseja conectar a este ambiente.'}</p>
+          </div>
           <button type="button" onClick={() => setPendingSelection(undefined)} className="rounded-lg p-2 text-[#808080] transition hover:bg-white/[0.05] hover:text-white" aria-label="Fechar"><X className="h-4 w-4" /></button>
         </div>
         <div className="mt-4 max-h-[48vh] space-y-2 overflow-y-auto">{pendingSelection.accounts.map(item => {
           const selected = selectedPendingIds.includes(item.providerAccountId);
-          return <button key={item.providerAccountId} type="button" onClick={() => setSelectedPendingIds(current => selected ? current.filter(id => id !== item.providerAccountId) : [...current, item.providerAccountId])} className={`flex w-full items-center gap-3 rounded-xl border p-3 text-left transition ${selected ? 'border-[#FF7F50]/30 bg-[#FF7F50]/[0.05]' : 'border-white/[0.06] bg-white/[0.018] hover:border-white/[0.12]'}`}>
+          return <button key={item.providerAccountId} type="button" aria-pressed={selected} disabled={selectingAccounts} onClick={() => setSelectedPendingIds(current => selected ? current.filter(id => id !== item.providerAccountId) : [...current, item.providerAccountId])} className="cn-option flex w-full items-center gap-3 rounded-xl border p-3 text-left">
             {item.avatarUrl ? <img src={item.avatarUrl} alt="" className="h-10 w-10 rounded-lg object-cover" /> : <span className="grid h-10 w-10 place-items-center rounded-lg bg-white/[0.04] text-[9px] uppercase text-[#808080]">{item.accountType?.slice(0, 2) || 'ID'}</span>}
-            <span className="min-w-0 flex-1"><strong className="block truncate text-[10px] font-medium text-white">{item.displayName}</strong><span className="mt-0.5 block truncate text-[9px] text-[#808080]">{item.username ? `@${item.username.replace(/^@/, '')}` : item.accountType || 'Conta'}</span></span>
+            <span className="min-w-0 flex-1"><strong className="block truncate text-sm font-medium text-white">{accountLabel(item)}</strong>{item.username && <span className="mt-0.5 block truncate text-xs text-[#aaa]">{item.displayName}</span>}</span>
             <span className={`grid h-4 w-4 place-items-center rounded border ${selected ? 'border-[#FF7F50] bg-[#FF7F50] text-black' : 'border-white/15'}`}>{selected && <Check className="h-3 w-3" />}</span>
           </button>;
         })}</div>
-        <button type="button" disabled={!selectedPendingIds.length || selectingAccounts} onClick={confirmPendingSelection} className="mt-5 flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-[#FF7F50] text-[10px] font-semibold text-black transition hover:bg-[#F28500] disabled:cursor-not-allowed disabled:opacity-45">{selectingAccounts && <ClickoLoader size="tiny" tone="light" label="Adicionando contas" />}Adicionar {selectedPendingIds.length || ''} conta(s)</button>
+        <button type="button" disabled={!selectedPendingIds.length || selectingAccounts} onClick={confirmPendingSelection} className="cn-button cn-primary mt-5 w-full disabled:opacity-45">{selectingAccounts && <ClickoLoader size="tiny" tone="light" label="Adicionando contas" />}{selectedPendingIds.length === 1 ? 'Conectar conta selecionada' : selectedPendingIds.length ? `Conectar ${selectedPendingIds.length} contas` : 'Selecione uma conta'}</button>
+        {pendingSelection.sourceId && <button type="button" disabled={selectingAccounts} onClick={() => { setPendingSelection(undefined); void connect('instagram', true); }} className="mt-3 w-full py-2 text-sm text-[#aaa] hover:text-white">Usar outra conta via Facebook</button>}
       </section>
     </div>}
   </div>;

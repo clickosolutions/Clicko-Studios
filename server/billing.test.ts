@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import express from 'express';
 import { createHmac } from 'node:crypto';
 import { createGovernanceRouter } from './governance';
+import { createIntegrationsRouter } from './integrations';
 
 test('billing gates access and only signed idempotent provider events activate a subscription', async t => {
   const previous = { nodeEnv: process.env.NODE_ENV, verification: process.env.AUTH_EMAIL_VERIFICATION_REQUIRED, checkout: process.env.STRIPE_TEST_CHECKOUT, webhook: process.env.STRIPE_WEBHOOK_SECRET, managedPrice: process.env.STRIPE_MANAGED_OPERATION_PRICE_ID };
@@ -11,9 +12,17 @@ test('billing gates access and only signed idempotent provider events activate a
   process.env.STRIPE_TEST_CHECKOUT = 'true';
   process.env.STRIPE_WEBHOOK_SECRET = 'whsec_billing_test_only';
   process.env.STRIPE_MANAGED_OPERATION_PRICE_ID = 'price_managed_test_only';
+  const metaEnv = new Map(['META_APP_ID', 'META_APP_SECRET', 'META_REDIRECT_URI', 'SOCIAL_TOKEN_ENCRYPTION_KEY', 'PUBLIC_APP_URL'].map(key => [key, process.env[key]]));
+  t.after(() => metaEnv.forEach((value, key) => value === undefined ? delete process.env[key] : process.env[key] = value));
+  process.env.PUBLIC_APP_URL = 'http://localhost';
+  process.env.META_APP_ID = 'test-app';
+  process.env.META_APP_SECRET = 'test-only';
+  process.env.META_REDIRECT_URI = 'http://localhost/api/integrations/oauth/callback';
+  process.env.SOCIAL_TOKEN_ENCRYPTION_KEY = Buffer.alloc(32, 12).toString('base64url');
   const app = express();
   app.use(express.json({ verify: (req, _res, buffer) => { if (String(req.url).startsWith('/api/governance/billing/webhook')) (req as express.Request & { rawBody?: Buffer }).rawBody = Buffer.from(buffer); } }));
   app.use('/api/governance', createGovernanceRouter({ dataFile: null }));
+  app.use('/api/integrations', createIntegrationsRouter({ dataFile: null }));
   const server = app.listen(0, '127.0.0.1');
   await new Promise<void>(resolve => server.once('listening', resolve));
   t.after(async () => {
@@ -24,6 +33,11 @@ test('billing gates access and only signed idempotent provider events activate a
   const base = `http://127.0.0.1:${(server.address() as { port: number }).port}/api/governance`;
   const call = (path: string, method = 'GET', body?: unknown, cookie?: string) => fetch(base + path, { method, headers: { 'Content-Type': 'application/json', ...(cookie ? { cookie } : {}) }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
   const signup = await call('/auth/signup', 'POST', { name: 'Billing Test', email: 'billing@example.test', password: 'SenhaForte9', confirmation: 'SenhaForte9', termsAccepted: true, privacyAccepted: true, remember: true });
+  const metaScopes = async (provider: string, session: string) => {
+    const response = await call('/../integrations/' + provider + '/authorize', 'POST', { connectionOnly: false, planId: 'team' }, session);
+    assert.equal(response.status, 200);
+    return new URL((await response.json()).authorizationUrl).searchParams.get('scope');
+  };
   assert.equal(signup.status, 201);
   const created = await signup.json();
   const cookie = signup.headers.get('set-cookie')!.split(';')[0];
@@ -31,6 +45,31 @@ test('billing gates access and only signed idempotent provider events activate a
   assert.equal(created.account.subscriptionAccessAllowed, false);
   assert.equal((await call('/usage', 'GET', undefined, cookie)).status, 402);
   assert.equal((await call('/plans', 'GET', undefined, cookie)).status, 200);
+
+  await t.test('free is opt-in, isolated, idempotent and limited to social connections', async () => {
+    const signupFree = await call('/auth/signup', 'POST', { name: 'Free Test', email: 'free@example.test', password: 'SenhaForte9', confirmation: 'SenhaForte9', termsAccepted: true, privacyAccepted: true });
+    assert.equal(signupFree.status, 201);
+    const free = signupFree.headers.get('set-cookie')!.split(';')[0];
+    assert.equal((await call('/billing/free', 'POST', {})).status, 401);
+    assert.equal((await call('/billing/free', 'POST', {}, free)).status, 200);
+    assert.equal((await call('/billing/free', 'POST', {}, free)).status, 200);
+    const status = await (await call('/billing/status', 'GET', undefined, free)).json();
+    assert.equal(status.subscription.history.filter((item: {event:string}) => item.event === 'activated').length, 1);
+    assert.equal(status.subscription.provider, 'none');
+    assert.equal(status.subscription.planId, 'free');
+    const {account} = await (await call('/auth/session', 'GET', undefined, free)).json();
+    assert.equal(account.subscriptionAccessAllowed, true);
+    assert.deepEqual(account.capabilities, {dashboard:true, connected_accounts:true});
+    assert.equal((await call('/../integrations/connections', 'GET', undefined, free)).status, 200);
+    assert.equal(await metaScopes('facebook', free), 'pages_show_list,pages_read_engagement');
+    assert.equal(await metaScopes('instagram', free), 'pages_show_list,pages_read_engagement,instagram_basic');
+    assert.equal((await call('/../integrations/publications/schedule', 'POST', {}, free)).status, 403);
+    assert.equal((await call('/usage', 'GET', undefined, free)).status, 403);
+    assert.equal((await call('/billing/checkout', 'POST', {planId:'free'}, free)).status, 400);
+    assert.equal((await call('/billing/checkout', 'POST', {planId:'solo'}, free)).status, 201);
+    assert.equal((await call('/usage', 'GET', undefined, free)).status, 403);
+    assert.equal((await call('/usage', 'GET', undefined, cookie)).status, 402);
+  });
 
   const invalidCycle = await call('/billing/checkout', 'POST', { planId: 'solo', billingCycle: 'weekly' }, cookie);
   assert.equal(invalidCycle.status, 400);
@@ -57,6 +96,9 @@ test('billing gates access and only signed idempotent provider events activate a
   assert.equal((await (await sendEvent(completed)).json()).duplicate, true);
   const active = await (await call('/billing/status', 'GET', undefined, cookie)).json();
   assert.equal(active.subscription.status, 'active');
+  assert.equal(await metaScopes('facebook', cookie), 'pages_show_list,pages_read_engagement,pages_manage_posts,pages_manage_engagement');
+  assert.equal(await metaScopes('instagram', cookie), 'pages_show_list,pages_read_engagement,instagram_basic,instagram_content_publish,instagram_manage_insights,instagram_manage_comments');
+  assert.equal((await call('/billing/free', 'POST', {}, cookie)).status, 409);
   assert.equal(active.subscription.billingCycle, 'annual');
   assert.equal(active.subscription.pendingBillingCycle, undefined);
   assert.equal(active.accessAllowed, true);

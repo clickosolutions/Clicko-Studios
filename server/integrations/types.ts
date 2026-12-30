@@ -46,6 +46,9 @@ export type StoredSocialConnection = {
 };
 
 export type StoredOAuthState = {
+  metaPageHint?: string;
+  instagramLogin?: boolean;
+  instagramPageSelection?: boolean;
   stateHash: string;
   browserBindingHash: string;
   provider: SocialProviderId;
@@ -235,6 +238,7 @@ export type SocialAnalytics = {
 export type FetchLike = typeof fetch;
 
 export type ProviderRequestContext = {
+  metaPageHint?: string;
   credentials: ProviderCredentials;
   fetch: FetchLike;
   signal: AbortSignal;
@@ -246,7 +250,7 @@ export type SocialProvider = {
   requiredEnvironment: string[];
   credentials: () => ProviderCredentials | null;
   usesPkce: boolean;
-  authorizationUrl: (input: { credentials: ProviderCredentials; redirectUri: string; state: string; codeChallenge?: string }) => string;
+  authorizationUrl: (input: { credentials: ProviderCredentials; redirectUri: string; state: string; codeChallenge?: string; connectionOnly?: boolean }) => string;
   exchangeCode: (context: ProviderRequestContext, input: { code: string; redirectUri: string; codeVerifier?: string }) => Promise<ProviderTokenSet>;
   grantedScopes?: (context: ProviderRequestContext, token: ProviderTokenSet) => Promise<string[]>;
   accounts: (context: ProviderRequestContext, token: ProviderTokenSet) => Promise<ProviderAccount[]>;
@@ -260,7 +264,7 @@ export type SocialProvider = {
 };
 
 export type PublicSocialConnection = Omit<StoredSocialConnection,
-  'accessTokenEncrypted' | 'refreshTokenEncrypted' | 'providerMetadata' | 'ownerId' | 'actorId'> & { tokenExpiring?: boolean };
+  'accessTokenEncrypted' | 'refreshTokenEncrypted' | 'providerMetadata' | 'ownerId' | 'actorId'> & { tokenExpiring?: boolean; canRefresh?: boolean };
 
 export const emptyCapabilities = (): SocialCapabilities => ({
   canReadProfile: false,

@@ -172,7 +172,7 @@ export const GovernanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       const nextWorkspace = await request<GovernanceWorkspace>('/workspace', activeAccount);
       const nextPlans = hasPermission(nextSession.currentUser, 'subscription.read') ? await request<SaaSPlan[]>('/plans', activeAccount) : [];
       const nextSubscription = hasPermission(nextSession.currentUser, 'subscription.read') ? await request<WorkspaceSubscription>('/subscription', activeAccount) : undefined;
-      if (!activeAccount.subscriptionAccessAllowed) {
+      if (!activeAccount.subscriptionAccessAllowed || activeAccount.subscriptionStatus === 'free') {
         if (!isCurrent()) return;
         setPlans(nextPlans); setSubscription(nextSubscription); setSession(nextSession); setWorkspace(nextWorkspace);
         return;
@@ -295,7 +295,8 @@ export const GovernanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     approvals: approvals.filter(item => item.workspaceId === activeAccount.workspaceId),
     auditLogs: auditLogs.filter(item => item.workspaceId === activeAccount.workspaceId),
     isMaster: isPrivilegedRole(currentUser?.role),
-    canAccess: (tab) => canAccessNavigation(currentUser, tab, activeAccount.type) && (navigationCapability[tab] ? activeAccount.capabilities?.[navigationCapability[tab]!] === true : true),
+    canAccess: (tab) => (activeAccount.subscriptionStatus !== 'free' || ['dashboard', 'connected-accounts', 'subscription', 'settings'].includes(tab))
+      && canAccessNavigation(currentUser, tab, activeAccount.type) && (navigationCapability[tab] ? activeAccount.capabilities?.[navigationCapability[tab]!] === true : true),
     clearFeedback: () => setFeedback(null),
     inviteUser,
     updateUser,

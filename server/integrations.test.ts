@@ -72,6 +72,7 @@ test('social OAuth persists encrypted tokens, isolates owners, refreshes, valida
 
   let currentTime = Date.now();
   let revoked = false;
+  let rejectNextProfile = false;
   let refreshes = 0;
   let revocations = 0;
   let publications = 0;
@@ -91,6 +92,10 @@ test('social OAuth persists encrypted tokens, isolates owners, refreshes, valida
     if (url.includes('/v2/post/publish/video/init/')) { publications += 1; return publicationRateLimited
       ? json({ error: { code: 'rate_limit_exceeded' } }, 429) : json({ data: { publish_id: 'tt-post-1' } }); }
     if (url.includes('/v2/user/info/')) assert.equal(new URL(url).searchParams.get('fields'), 'open_id,display_name,avatar_url');
+    if (url.includes('/v2/user/info/') && rejectNextProfile) {
+      rejectNextProfile = false;
+      return json({ error: { code: 'invalid_token' } }, 401);
+    }
     if (url.includes('/v2/user/info/')) return revoked ? json({ error: { code: 'invalid_token' } }, 401) : json({ data: { user: { open_id: 'tt-account-1', username: 'clicko', display_name: 'Clicko TikTok', avatar_url: 'https://example.test/avatar.png' } } });
     return json({ error: { code: 'unexpected_request' } }, 400);
   }) as typeof fetch;
@@ -280,9 +285,15 @@ test('social OAuth persists encrypted tokens, isolates owners, refreshes, valida
   assert.equal((await (await request('/publications/scheduled')).json()).publications.find((job: { id: string }) => job.id === failedId).status, 'indeterminate');
   publicationRateLimited = false;
 
+  const previousRefreshes = refreshes;
+  rejectNextProfile = true;
+  const recovered = await request('/tiktok/sync', { method: 'POST', body: JSON.stringify({ connectionId }) });
+  assert.equal((await recovered.json()).status, 'synced');
+  assert.equal(refreshes, previousRefreshes + 1);
   revoked = true;
   const failedSync = await request('/tiktok/sync', { method: 'POST', body: JSON.stringify({ connectionId }) });
   assert.equal(failedSync.ok, false);
+  assert.equal(refreshes, previousRefreshes + 2, 'only one refresh allowed after an early rejection');
   assert.equal((await (await request('/connections')).json()).connections[0].status, 'authorization_revoked');
   const unhealthy = await (await request('/tiktok/test', { method: 'POST', body: '{}' })).json();
   assert.equal(unhealthy.healthy, false);
@@ -303,6 +314,161 @@ test('social OAuth persists encrypted tokens, isolates owners, refreshes, valida
   const expiredState = new URL(expiredBegin.data.authorizationUrl).searchParams.get('state')!;
   currentTime += 11 * 60_000;
   assert.equal((await fetch(`${base}/oauth/callback?state=${encodeURIComponent(expiredState)}&code=late`, { redirect: 'manual', headers: { Cookie: expiredBegin.cookie } })).status, 400);
+});
+
+test('Meta sync persists a verified profile and disconnect removes only the selected link, not the shared grant', async t => {
+  const keys = ['META_APP_ID', 'META_APP_SECRET', 'META_REDIRECT_URI', 'SOCIAL_TOKEN_ENCRYPTION_KEY'];
+  const previous = new Map(keys.map(key => [key, process.env[key]]));
+  t.after(() => previous.forEach((value, key) => value === undefined ? delete process.env[key] : process.env[key] = value));
+  process.env.META_APP_ID = 'meta-test';
+  process.env.META_APP_SECRET = 'test-secret';
+  process.env.META_REDIRECT_URI = 'http://localhost/api/integrations/oauth/callback';
+  process.env.SOCIAL_TOKEN_ENCRYPTION_KEY = Buffer.alloc(32, 29).toString('base64url');
+  const directory = mkdtempSync(path.join(tmpdir(), 'clicko-social-unlink-'));
+  const filename = path.join(directory, 'accounts.json');
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const repository = new SocialIntegrationRepository(filename);
+  const owner = { ownerType: 'workspace' as const, ownerId: 'ws-1' };
+  const shared = { ...owner, displayName: 'Antes', scopes: ['instagram_basic'], status: 'connected' as const,
+    accessTokenEncrypted: createTokenCipher(process.env.SOCIAL_TOKEN_ENCRYPTION_KEY)!.encrypt('test-page-only'),
+    capabilities: emptyCapabilities(), providerMetadata: {} };
+  const page = repository.upsert({ ...shared, provider: 'facebook', providerAccountId: '11' });
+  const ig = repository.upsert({ ...shared, provider: 'instagram', providerAccountId: '22' });
+  const another = repository.upsert({ ...shared, provider: 'instagram', providerAccountId: '33' });
+  let revoked = false;
+  let calls = 0;
+  const app = express();
+  app.use(express.json());
+  app.use('/api/governance', createGovernanceRouter({ dataFile: null }));
+  app.use('/api/integrations', createIntegrationsRouter({ repository, fetch: async (input, init) => {
+    calls++;
+    assert.notEqual(init?.method, 'DELETE');
+    assert.ok(new URL(String(input)).pathname.endsWith('/22'));
+    return revoked ? json({ error: { type: 'OAuthException', code: 190 } }, 400) : json({ id: '22', username: 'after', name: 'Depois' });
+  } }));
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise<void>(resolve => server.once('listening', resolve));
+  t.after(() => new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve())));
+  const base = `http://127.0.0.1:${(server.address() as { port: number }).port}/api/integrations/instagram`;
+  const request = (action: string, connectionId?: string) => fetch(base + '/' + action, { method: 'POST',
+    headers: { 'x-workspace-id': 'ws-1', 'x-user-id': 'usr-master', 'Content-Type': 'application/json' }, body: JSON.stringify({ connectionId }) });
+  const result = await (await request('sync', ig.id)).json();
+  assert.equal(result.status, 'synced');
+  const profile = new SocialIntegrationRepository(filename).list(owner, 'instagram')[0];
+  assert.equal(profile.username, 'after');
+  assert.equal(profile.lastSyncedAt, result.syncedAt);
+  revoked = true;
+  assert.equal((await (await request('sync', ig.id)).json()).code, 'SOCIAL_AUTHORIZATION_REVOKED');
+  assert.equal(repository.list(owner, 'instagram')[0].status, 'authorization_revoked');
+  assert.equal((await request('disconnect')).status, 400);
+  assert.equal((await request('disconnect', '')).status, 400);
+  assert.equal((await (await request('disconnect', page.id)).json()).count, 0);
+  assert.deepEqual(await (await request('disconnect', ig.id)).json(), { disconnected: true, count: 1, revocation: 'local_only' });
+  assert.equal((await (await request('disconnect', ig.id)).json()).count, 0);
+  assert.equal(calls, 2);
+  assert.deepEqual(new SocialIntegrationRepository(filename).list(owner).map(item => item.id).sort(), [page.id, another.id].sort());
+});
+
+test('Instagram reconnection requires the same actor, live Page grant, explicit confirmation and exact profile', async t => {
+  const env = { META_APP_ID: 'test', META_APP_SECRET: 'test-secret', META_REDIRECT_URI: 'http://localhost/api/integrations/oauth/callback',
+    SOCIAL_TOKEN_ENCRYPTION_KEY: Buffer.alloc(32, 12).toString('base64url') };
+  const previous = Object.keys(env).map(key => [key, process.env[key]] as const);
+  t.after(() => { for (const [k, v] of previous) if (v === undefined) delete process.env[k]; else process.env[k] = v; });
+  Object.assign(process.env, env);
+  const directory = mkdtempSync(path.join(tmpdir(), 'clicko-reconnect-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const file = path.join(directory, 'store.json');
+  const repository = new SocialIntegrationRepository(file);
+  const owner = { ownerType: 'workspace' as const, ownerId: 'ws-1' };
+  const page = repository.upsert({ ...owner, actorId: 'usr-master', provider: 'facebook', providerAccountId: '12', accountType: 'page',
+    status: 'connected', scopes: ['pages_show_list'], displayName: 'Página', capabilities: emptyCapabilities(),
+    accessTokenEncrypted: createTokenCipher(env.SOCIAL_TOKEN_ENCRYPTION_KEY)!.encrypt('test-only-private'), providerMetadata: {} });
+  let granted = true;
+  const app = express();
+  app.use(express.json());
+  app.use('/api/governance', createGovernanceRouter({ dataFile: null }));
+  app.use('/api/integrations', createIntegrationsRouter({ repository, fetch: async input => {
+    const url = new URL(String(input));
+    assert.equal(url.hostname, 'graph.facebook.com');
+    if (url.pathname.endsWith('/debug_token')) return json({ data: { app_id: 'test', type: 'PAGE', is_valid: true, scopes: granted ? ['instagram_basic'] : [] } });
+    assert.ok(url.pathname.endsWith('/me'));
+    return json({ id: '12', instagram_business_account: { id: '34', username: 'perfil' } });
+  } }));
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise<void>(resolve => server.once('listening', resolve));
+  t.after(() => new Promise<void>(resolve => server.close(() => resolve())));
+  const url = `http://127.0.0.1:${(server.address() as { port: number }).port}/api/integrations/instagram/linked-profile`;
+  const post = (values = {}, personal = false) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json',
+    'x-workspace-id': personal ? 'ws-personal' : 'ws-1', 'x-user-id': personal ? 'usr-master-personal' : 'usr-master' },
+    body: JSON.stringify({ connectionId: page.id, ...values }) });
+  const confirm = { confirm: true, username: 'perfil', providerAccountId: '34' };
+  assert.equal((await post(confirm, true)).status, 404);
+  repository.update(page.id, owner, { actorId: 'other' });
+  assert.equal((await post(confirm)).status, 404);
+  const originalPage = repository.update(page.id, owner, { actorId: 'usr-master' });
+  assert.equal((await (await post()).json()).profile.username, 'perfil');
+  assert.equal((await post({ ...confirm, providerAccountId: '12' })).status, 409);
+  granted = false;
+  assert.equal((await (await post(confirm)).json()).profile, null);
+  assert.equal(repository.list(owner, 'instagram').length, 0);
+  granted = true;
+  const saved = await post(confirm);
+  assert.equal(saved.status, 201);
+  assert.doesNotMatch(await saved.text(), /test-only-private|accessTokenEncrypted/);
+  assert.equal((await (await post(confirm)).json()).profile, null);
+  const persisted = new SocialIntegrationRepository(file);
+  assert.deepEqual(persisted.list(owner, 'facebook'), [originalPage]);
+  assert.deepEqual(persisted.list(owner, 'instagram').map(row => [row.providerAccountId, row.capabilities.canPublishImage]), [['34', false]]);
+});
+
+test('Instagram Login uses only the Instagram app and API, including sync and renewal after callback', async t => {
+  const env = { INSTAGRAM_APP_ID: '123', INSTAGRAM_APP_SECRET: 'test-secret', INSTAGRAM_REDIRECT_URI: 'http://localhost/api/integrations/oauth/callback',
+    SOCIAL_TOKEN_ENCRYPTION_KEY: Buffer.alloc(32, 13).toString('base64url') };
+  const previous = Object.keys(env).map(key => [key, process.env[key]] as const);
+  t.after(() => { for (const [k, v] of previous) if (v === undefined) delete process.env[k]; else process.env[k] = v; });
+  Object.assign(process.env, env);
+  let refreshes = 0;
+  const repository = new SocialIntegrationRepository(null);
+  const app = express();
+  app.use(express.json());
+  app.use('/api/governance', createGovernanceRouter({ dataFile: null }));
+  app.use('/api/integrations', createIntegrationsRouter({ repository, fetch: async (input, init) => {
+    const url = new URL(String(input));
+    if (url.href === 'https://api.instagram.com/oauth/access_token') {
+      assert.equal((init?.body as FormData).get('client_id'), '123');
+      return json({ data: [{ access_token: 'short-test', permissions: 'instagram_business_basic' }] });
+    }
+    assert.equal(url.hostname, 'graph.instagram.com');
+    if (url.pathname === '/access_token') return json({ access_token: 'long-test', expires_in: 86400 * 5 });
+    if (url.pathname === '/refresh_access_token') {
+      refreshes++;
+      assert.equal(url.searchParams.get('access_token'), 'long-test');
+      return json({ access_token: 'fresh-test', expires_in: 86400 * 60 });
+    }
+    assert.ok(url.pathname.endsWith('/me'));
+    assert.equal(new Headers(init?.headers).get('Authorization'), refreshes ? 'Bearer fresh-test' : 'Bearer long-test');
+    return json({ id: '1234', user_id: '5678', username: 'profissional' });
+  } }));
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise<void>(resolve => server.once('listening', resolve));
+  t.after(() => new Promise<void>(resolve => server.close(() => resolve())));
+  const base = `http://127.0.0.1:${(server.address() as { port: number }).port}/api/integrations`;
+  const headers = { 'Content-Type': 'application/json', 'x-workspace-id': 'ws-1', 'x-user-id': 'usr-master' };
+  const start = await fetch(base + '/instagram/authorize', { method: 'POST', headers, body: '{}' });
+  const login = new URL((await start.json()).authorizationUrl);
+  assert.equal(login.hostname, 'www.instagram.com');
+  assert.equal(login.searchParams.get('enable_fb_login'), 'false');
+  assert.equal(login.searchParams.get('force_reauth'), 'true');
+  assert.doesNotMatch(login.href, /pages_|test-secret|config_id/);
+  const callback = await fetch(base + '/oauth/callback?code=test&state=' + login.searchParams.get('state'), {
+    headers: { Cookie: start.headers.get('set-cookie')!.split(';')[0] }, redirect: 'manual' });
+  assert.match(callback.headers.get('location') || '', /status=connected/);
+  const ig = repository.list({ ownerType: 'workspace', ownerId: 'ws-1' }, 'instagram')[0];
+  assert.equal(ig.providerAccountId, '5678');
+  assert.equal(ig.capabilities.canPublishImage, false);
+  const sync = await fetch(base + '/instagram/sync', { method: 'POST', headers, body: JSON.stringify({ connectionId: ig.id }) });
+  assert.equal(sync.status, 200);
+  assert.equal(refreshes, 1);
 });
 
 test('provider analytics snapshots remain scoped to the social account and feed KLIC with normalized metrics', async () => {
@@ -331,6 +497,251 @@ test('provider analytics snapshots remain scoped to the social account and feed 
   assert.deepEqual(await readKlicAnalytics('ws-1', 'company', 'client-vitalis'), []);
   repository.remove(owner, 'youtube', [connection.id]);
   assert.deepEqual(repository.listAnalyticsSnapshots(owner), []);
+});
+
+test('Meta business login isolates free and paid configurations and reports missing permissions', async t => {
+  const ids = ['META_FACEBOOK_FREE_CONFIG_ID', 'META_FACEBOOK_CONFIG_ID', 'META_INSTAGRAM_FREE_CONFIG_ID', 'META_INSTAGRAM_CONFIG_ID'];
+  const saved = ids.map(key => process.env[key]);
+  t.after(() => ids.forEach((key, i) => { if (saved[i] === undefined) delete process.env[key]; else process.env[key] = saved[i]; }));
+  ids.forEach((key, i) => { process.env[key] = String(1000 + i); });
+  const redirectUri = 'http://localhost/api/integrations/oauth/callback';
+  const credentials = { clientId: 'app', clientSecret: 'test-only', redirectUri };
+  for (const provider of ['facebook', 'instagram'] as const) {
+    const adapter = socialProviderRegistry().get(provider)!;
+    for (const connectionOnly of [true, false]) {
+      const params = new URL(adapter.authorizationUrl({ credentials, redirectUri, state: 'state', connectionOnly })).searchParams;
+      assert.equal(params.get('config_id'), String((provider === 'facebook' ? 1000 : 1002) + (connectionOnly ? 0 : 1)));
+      assert.equal(params.has('scope'), false);
+      assert.equal(params.get('state'), 'state');
+    }
+    const context = { credentials, signal: AbortSignal.timeout(1000), fetch: async () => { throw new Error('Unexpected fetch'); } };
+    await assert.rejects(adapter.accounts(context, { accessToken: 'test-only', scopes: ['public_profile'] }), /META_PAGES_NOT_GRANTED/);
+    if (provider === 'instagram') await assert.rejects(adapter.accounts(context, { accessToken: 'test-only', scopes: ['pages_show_list'] }), /META_INSTAGRAM_NOT_GRANTED/);
+  }
+});
+
+test('Meta resolves only granted Pages on empty discovery and requires a matching Page and token', async () => {
+  const credentials = { clientId: '123', clientSecret: 'fake-test', redirectUri: 'http://localhost' };
+  const token = { accessToken: 'example-user', scopes: ['pages_show_list', 'instagram_basic'] };
+  const grant = { is_valid: true, app_id: '123', type: 'USER', granular_scopes: [
+    { scope: 'pages_show_list', target_ids: ['456', '456', '../other'] },
+    { scope: 'other', target_ids: ['789'] },
+  ] };
+  const page = { id: '456', name: 'Test', access_token: 'example-page', instagram_business_account: { id: '999' } };
+  const context = { credentials, signal: AbortSignal.timeout(5000), fetch: (async (input, init) => {
+    const url = new URL(String(input));
+    assert.equal(url.hostname, 'graph.facebook.com');
+    if (url.pathname.endsWith('/me/accounts')) return json({ data: [] });
+    if (url.pathname.endsWith('/debug_token')) {
+      assert.equal(url.searchParams.get('input_token'), token.accessToken);
+      assert.equal(url.href.includes(credentials.clientSecret), false);
+      return json({ data: grant });
+    }
+    assert.equal(new Headers(init?.headers).get('Authorization'), 'Bearer example-user');
+    assert.ok(url.pathname.endsWith('/456'));
+    return json(page);
+  }) as typeof fetch };
+  const facebook = socialProviderRegistry().get('facebook')!;
+  const instagram = socialProviderRegistry().get('instagram')!;
+  assert.deepEqual((await facebook.accounts(context, token)).map(item => [item.id, item.accessToken]), [['456', 'example-page']]);
+  assert.deepEqual((await instagram.accounts(context, token)).map(item => [item.id, item.metadata?.pageId]), [['999', '456']]);
+  page.id = '789';
+  await assert.rejects(facebook.accounts(context, token), /META_PAGE_ACCESS_MISSING/);
+  page.id = '456';
+  page.access_token = '';
+  await assert.rejects(facebook.accounts(context, token), /META_PAGE_ACCESS_MISSING/);
+  grant.granular_scopes = [];
+  await assert.rejects(facebook.accounts(context, token), /META_NO_PAGE_TARGET/);
+  grant.app_id = 'another-app';
+  await assert.rejects(facebook.accounts(context, token), /SOCIAL_AUTHORIZATION_REVOKED/);
+});
+
+test('Instagram can discover a verified professional target without a saved Facebook connection or Page targets', async () => {
+  const token = { accessToken: 'test-user', scopes: ['instagram_basic', 'pages_read_engagement', 'pages_show_list'] };
+  const grant = { app_id: '123', type: 'USER', is_valid: true, granular_scopes: [
+    { scope: 'instagram_basic', target_ids: ['77', '77', '../other', '78', '79'] },
+    { scope: 'other', target_ids: ['80'] },
+  ] };
+  const context = { credentials: { clientId: '123', clientSecret: 'test', redirectUri: 'http://localhost' },
+    signal: AbortSignal.timeout(3000), fetch: (async (input, init) => {
+      const url = new URL(String(input));
+      assert.equal(url.hostname, 'graph.facebook.com');
+      if (url.pathname.endsWith('/me/accounts')) return json({ data: [] });
+      if (url.pathname.endsWith('/debug_token')) return json({ data: grant });
+      assert.equal(url.searchParams.get('ids'), '77,78,79');
+      assert.equal(new Headers(init?.headers).get('Authorization'), 'Bearer test-user');
+      return json({ '77': { id: '77', username: 'perfil', media_count: 0 },
+        '78': { id: '78', username: 'not-ig' }, '79': { id: '80', username: 'wrong-id', media_count: 2 },
+        '80': { id: '80', username: 'unexpected', media_count: 2 } });
+    }) as typeof fetch };
+  const adapter = socialProviderRegistry().get('instagram')!;
+  const profiles = await adapter.accounts(context, token);
+  assert.deepEqual(profiles.map(item => [item.id, item.username, item.accountType]), [['77', 'perfil', 'professional']]);
+  assert.equal(profiles[0].metadata?.pageId, undefined);
+  await assert.rejects(socialProviderRegistry().get('facebook')!.accounts(context, token), /META_NO_PAGE_TARGET/);
+  await assert.rejects(adapter.accounts(context, { ...token, scopes: ['instagram_basic', 'pages_show_list'] }), /META_NO_PAGE_TARGET/);
+  grant.app_id = 'other';
+  await assert.rejects(adapter.accounts(context, token), /SOCIAL_AUTHORIZATION_REVOKED/);
+  grant.app_id = '123';
+  grant.granular_scopes = [];
+  await assert.rejects(adapter.accounts(context, token), /META_NO_PAGE_TARGET/);
+});
+
+test('Instagram resolves incomplete Page listings with the current grant and never accepts a Page without a matching token', async () => {
+  const adapter = socialProviderRegistry().get('instagram')!;
+  const token = { accessToken: 'test-user', scopes: ['pages_show_list', 'instagram_basic', 'pages_read_engagement'] };
+  let source = 'expanded';
+  const page = { id: '123', access_token: 'page-test', instagram_business_account: { id: '789', username: 'sample' } };
+  const context = { credentials: { clientId: '9', clientSecret: 'test', redirectUri: 'http://localhost' },
+    signal: AbortSignal.timeout(5000), fetch: (async (input, init) => {
+      const url = new URL(String(input));
+      if (url.pathname.endsWith('/debug_token')) return json({ data: { is_valid: true, type: 'USER', app_id: '9',
+        granular_scopes: source === 'grant' ? [{ scope: 'pages_read_engagement', target_ids: ['123', '../invalid'] }]
+          : source === 'unreadable' ? [{ scope: 'instagram_basic', target_ids: ['789'] }] : [] } });
+      assert.equal(new Headers(init?.headers).get('Authorization'), 'Bearer test-user');
+      if (url.pathname.endsWith('/me/accounts')) {
+        const minimal = url.searchParams.get('fields') === 'id';
+        return json({ data: source === (minimal ? 'minimal' : 'expanded') ? [{ id: '123' }] : [] });
+      }
+      if (source === 'unreadable') return json({ error: { code: 10 } }, 403);
+      assert.ok(url.pathname.endsWith('/123'));
+      return json(page);
+    }) as typeof fetch };
+  for (source of ['expanded', 'minimal', 'grant']) {
+    const results = await adapter.accounts(context, token);
+    assert.deepEqual(results.map(p => [p.id, p.username, p.metadata?.pageId, p.accessToken]), [['789', 'sample', '123', 'page-test']]);
+  }
+  await assert.rejects(adapter.accounts(context, { ...token, scopes: ['pages_show_list', 'instagram_basic'] }), /META_NO_PAGE_TARGET/);
+  page.id = '321';
+  await assert.rejects(adapter.accounts(context, token), /META_PAGE_ACCESS_MISSING/);
+  page.id = '123';
+  page.access_token = '';
+  await assert.rejects(adapter.accounts(context, token), /META_PAGE_ACCESS_MISSING/);
+  source = 'unreadable';
+  await assert.rejects(adapter.accounts(context, token), /META_INSTAGRAM_UNREADABLE/);
+});
+
+test('Meta Page hint requires matching live Page identity, app and grant on both networks', async () => {
+  const token = { accessToken: 'user-test', scopes: ['pages_show_list', 'instagram_basic', 'pages_read_engagement'] };
+  const user = { app_id: 'app', type: 'USER', is_valid: true, granular_scopes: [{ scope: 'pages_show_list', target_ids: [] as string[] }] };
+  const grant = { app_id: 'app', type: 'PAGE', is_valid: true, scopes: ['instagram_basic'] };
+  const page = { id: '1234567', access_token: 'page-test' };
+  const profile = { id: '1234567', name: 'Page', instagram_business_account: { id: '7654321', username: 'sample' } };
+  const context = { credentials: { clientId: 'app', clientSecret: 'test', redirectUri: 'http://localhost' },
+    signal: AbortSignal.timeout(5000), metaPageHint: '1234567', fetch: (async (input, init) => {
+      const url = new URL(String(input));
+      assert.equal(url.hostname, 'graph.facebook.com');
+      if (url.pathname.endsWith('/debug_token')) return json({ data: url.searchParams.get('input_token') === 'user-test' ? user : grant });
+      if (url.pathname.endsWith('/1234567')) {
+        assert.equal(new Headers(init?.headers).get('Authorization'), 'Bearer user-test');
+        return json(page);
+      }
+      assert.ok(url.pathname.endsWith('/me'));
+      assert.equal(new Headers(init?.headers).get('Authorization'), 'Bearer page-test');
+      return json(profile);
+    }) as typeof fetch };
+  const fb = socialProviderRegistry().get('facebook')!;
+  const ig = socialProviderRegistry().get('instagram')!;
+  assert.deepEqual((await fb.accounts(context, token)).map(a => a.id), ['1234567']);
+  assert.deepEqual((await ig.accounts(context, token)).map(a => a.id), ['7654321']);
+  grant.scopes = [];
+  await assert.rejects(ig.accounts(context, token), /META_INSTAGRAM_NOT_GRANTED/);
+  grant.scopes = ['instagram_basic'];
+  for (const provider of [fb, ig]) {
+    const denied = () => assert.rejects(provider.accounts(context, token), /META_PAGE_ACCESS_MISSING/);
+    user.granular_scopes[0].target_ids = ['99999'];
+    await denied();
+    user.granular_scopes[0].target_ids = [];
+    grant.app_id = 'other';
+    await denied();
+    grant.app_id = 'app';
+    profile.id = '99999';
+    await denied();
+    profile.id = '1234567';
+    page.access_token = token.accessToken;
+    await denied();
+    page.access_token = 'page-test';
+    await assert.rejects(provider.accounts({ ...context, metaPageHint: '../other' }, token), /META_PAGE_ACCESS_MISSING/);
+  }
+});
+
+test('Free Instagram recovery returns only the verified Instagram for confirmation, not the Facebook Page', async t => {
+  const env = { META_APP_ID: '123', META_APP_SECRET: 'test-only', META_REDIRECT_URI: 'http://localhost/api/integrations/oauth/callback',
+    META_FACEBOOK_FREE_CONFIG_ID: '444', META_INSTAGRAM_FREE_CONFIG_ID: '555', INSTAGRAM_APP_ID: '',
+    AUTH_EMAIL_VERIFICATION_REQUIRED: 'false', PUBLIC_APP_URL: 'http://localhost', SOCIAL_TOKEN_ENCRYPTION_KEY: Buffer.alloc(32, 10).toString('base64url') };
+  const previous = Object.keys(env).map(key => [key, process.env[key]] as const);
+  t.after(() => { for (const [k, v] of previous) if (v === undefined) delete process.env[k]; else process.env[k] = v; });
+  Object.assign(process.env, env);
+  const app = express();
+  app.use(express.json());
+  app.use('/api/governance', createGovernanceRouter({ dataFile: null }));
+  let authorized = false;
+  app.use('/api/integrations', createIntegrationsRouter({ dataFile: null, fetch: async input => {
+    const url = new URL(String(input));
+    if (url.pathname.endsWith('/oauth/access_token')) return json({ access_token: 'fake-test-only', expires_in: 3600 });
+    if (url.pathname.endsWith('/me/permissions')) return json({ data: ['instagram_basic', 'pages_show_list', 'pages_read_engagement'].map(permission => ({ permission, status: 'granted' })) });
+    if (url.pathname.endsWith('/me/accounts')) return json({ data: authorized ? [{ id: '44', name: 'Page', access_token: 'private-page-test',
+      instagram_business_account: { id: '99', username: 'perfil' } }] : [] });
+    if (url.pathname.endsWith('/debug_token')) return json({ data: { app_id: '123', type: 'USER', is_valid: true, granular_scopes: [] } });
+    throw new Error('unexpected request');
+  } }));
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise<void>(resolve => server.once('listening', resolve));
+  t.after(() => new Promise<void>(resolve => server.close(() => resolve())));
+  const base = `http://127.0.0.1:${(server.address() as { port: number }).port}/api`;
+  const signup = await fetch(base + '/governance/auth/signup', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'Recovery Test', email: 'ig-recovery@example.test', password: 'SenhaForte9', confirmation: 'SenhaForte9', termsAccepted: true, privacyAccepted: true }) });
+  const headers = { 'Content-Type': 'application/json', Cookie: signup.headers.get('set-cookie')!.split(';')[0] };
+  assert.equal((await fetch(base + '/governance/billing/free', { method: 'POST', headers, body: '{}' })).status, 200);
+  for (const metaPageHint of ['../me', '1234?secret', ['1234567'], 1234567]) {
+    const invalid = await fetch(base + '/integrations/instagram/authorize', { method: 'POST', headers, body: JSON.stringify({ metaPageHint }) });
+    assert.equal(invalid.status, 400);
+  }
+  const login = async (selectPage: boolean) => {
+    const start = await fetch(base + '/integrations/instagram/authorize', { method: 'POST', headers, body: JSON.stringify({ selectPage }) });
+    const auth = new URL((await start.json()).authorizationUrl);
+    assert.equal(auth.searchParams.get('config_id'), selectPage ? '444' : '555');
+    const callback = await fetch(base + '/integrations/oauth/callback?code=test&state=' + auth.searchParams.get('state'),
+      { redirect: 'manual', headers: { Cookie: start.headers.get('set-cookie')!.split(';')[0] } });
+    return new URL(callback.headers.get('location')!);
+  };
+  assert.equal((await login(false)).searchParams.get('reason'), 'meta_no_page_target');
+  assert.equal((await login(true)).searchParams.get('reason'), 'instagram_page_unavailable');
+  authorized = true;
+  const result = await login(true);
+  assert.equal(result.searchParams.get('status'), 'selection_required');
+  const accounts = async () => (await (await fetch(base + '/integrations/connections', { headers })).json()).connections;
+  assert.deepEqual(await accounts(), []);
+  const selected = await fetch(base + '/integrations/oauth/selections', { method: 'POST',
+    headers: { ...headers, 'X-Clicko-Selection': new URLSearchParams(result.hash.slice(1)).get('selection')! },
+    body: JSON.stringify({ providerAccountIds: ['99'] }) });
+  assert.equal(selected.status, 201);
+  assert.doesNotMatch(await selected.text(), /private-page-test/);
+  assert.deepEqual((await accounts()).map((a: StoredSocialConnection) => [a.provider, a.username]), [['instagram', 'perfil']]);
+});
+
+test('Meta follows only cursors on Graph, deduplicates and limits fallback to granted IDs', async () => {
+  const credentials = { clientId: '123', clientSecret: 'fake-test', redirectUri: 'http://localhost' };
+  const token = { accessToken: 'example-user', scopes: ['pages_show_list'] };
+  const page = { id: '456', name: 'Test', access_token: 'example-page' };
+  let empty = false;
+  const context = { credentials, signal: AbortSignal.timeout(5000), fetch: (async input => {
+    const url = new URL(String(input));
+    assert.equal(url.host, 'graph.facebook.com');
+    if (url.pathname.endsWith('/me/accounts')) {
+      if (empty) return json({ data: [] });
+      if (!url.searchParams.has('after')) return json({ data: [page], paging: { next: 'https://example.com/', cursors: { after: 'next' } } });
+      assert.equal(url.searchParams.get('after'), 'next');
+      return json({ data: [page, { ...page, id: '789' }] });
+    }
+    if (url.pathname.endsWith('/debug_token')) return json({ data: { is_valid: true, app_id: '123', type: 'USER', granular_scopes: [{ scope: 'pages_show_list', target_ids: ['456', '789'] }] } });
+    assert.equal(url.searchParams.get('ids'), '456,789');
+    return json({ '456': page, '789': { ...page, id: '789' }, '123': { ...page, id: '123' } });
+  }) as typeof fetch };
+  const facebook = socialProviderRegistry().get('facebook')!;
+  assert.deepEqual((await facebook.accounts(context, token)).map(item => item.id), ['456', '789']);
+  empty = true;
+  assert.deepEqual((await facebook.accounts(context, token)).map(item => item.id), ['456', '789']);
 });
 
 test('OAuth cancellation is explicit and multi-resource selection is one-time and tenant isolated', async t => {
@@ -521,6 +932,86 @@ test('social webhook verification requires the exact raw body and constant-time 
   assert.equal(verifySocialWebhookChallenge('challenge-token', 'other-token'), false);
 });
 
+test('YouTube OAuth checks the channel, refreshes a read-only connection and disconnects it', async t => {
+  const env = { GOOGLE_CLIENT_ID: 'local-test', GOOGLE_CLIENT_SECRET: 'secret-test',
+    GOOGLE_REDIRECT_URI: 'http://localhost/api/integrations/oauth/callback', PUBLIC_APP_URL: 'http://localhost',
+    AUTH_EMAIL_VERIFICATION_REQUIRED: 'false', SOCIAL_TOKEN_ENCRYPTION_KEY: Buffer.alloc(32, 6).toString('base64url') };
+  const previous = Object.keys(env).map(key => [key, process.env[key]] as const);
+  t.after(() => { for (const [k, v] of previous) if (v === undefined) delete process.env[k]; else process.env[k] = v; });
+  Object.assign(process.env, env);
+  const app = express();
+  app.use(express.json());
+  app.use('/api/governance', createGovernanceRouter({ dataFile: null }));
+  let channel = '';
+  let refreshed = false;
+  let revoked = false;
+  const scope = 'https://www.googleapis.com/auth/youtube.readonly';
+  app.use('/api/integrations', createIntegrationsRouter({ dataFile: null, fetch: async (input, init) => {
+    const url = new URL(String(input));
+    const form = new URLSearchParams(String(init?.body));
+    if (url.href === 'https://oauth2.googleapis.com/token') {
+      assert.equal(form.get('client_secret'), env.GOOGLE_CLIENT_SECRET);
+      if (form.get('grant_type') === 'refresh_token') {
+        assert.equal(form.get('refresh_token'), 'refresh-test');
+        refreshed = true;
+        return json({ access_token: 'renewed-test', expires_in: 3600 });
+      }
+      assert.ok(form.get('code_verifier'));
+      assert.equal(form.get('redirect_uri'), env.GOOGLE_REDIRECT_URI);
+      return json({ access_token: 'oauth-test', refresh_token: 'refresh-test', expires_in: 30, scope });
+    }
+    if (url.href === 'https://oauth2.googleapis.com/revoke') {
+      revoked = form.get('token') === 'renewed-test';
+      return json({});
+    }
+    assert.equal(url.origin + url.pathname, 'https://www.googleapis.com/youtube/v3/channels');
+    assert.equal(url.searchParams.get('mine'), 'true');
+    assert.equal(new Headers(init?.headers).get('Authorization'), refreshed ? 'Bearer renewed-test' : 'Bearer oauth-test');
+    return json({ items: channel ? [{ id: 'channel-test', snippet: { title: channel, customUrl: '@test' } }] : [] });
+  } }));
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise<void>(resolve => server.once('listening', resolve));
+  t.after(() => new Promise<void>(resolve => server.close(() => resolve())));
+  const base = `http://127.0.0.1:${(server.address() as { port: number }).port}/api`;
+  const signup = await fetch(base + '/governance/auth/signup', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'YouTube Test', email: 'youtube@example.test', password: 'SenhaForte9', confirmation: 'SenhaForte9', termsAccepted: true, privacyAccepted: true }) });
+  const headers = { 'Content-Type': 'application/json', Cookie: signup.headers.get('set-cookie')!.split(';')[0] };
+  const post = (route: string, body = {}) => fetch(base + route, { method: 'POST', headers, body: JSON.stringify(body) });
+  assert.equal((await post('/governance/billing/free')).status, 200);
+  const login = async () => {
+    const start = await post('/integrations/youtube/authorize');
+    const auth = new URL((await start.json()).authorizationUrl);
+    assert.equal(auth.origin, 'https://accounts.google.com');
+    assert.equal(auth.searchParams.get('scope'), scope);
+    assert.equal(auth.searchParams.get('access_type'), 'offline');
+    assert.equal(auth.searchParams.get('code_challenge_method'), 'S256');
+    assert.match(auth.searchParams.get('prompt')!, /select_account/);
+    assert.ok(!auth.href.includes(env.GOOGLE_CLIENT_SECRET));
+    const callback = await fetch(base + '/integrations/oauth/callback?code=test&state=' + auth.searchParams.get('state'),
+      { redirect: 'manual', headers: { Cookie: start.headers.get('set-cookie')!.split(';')[0] } });
+    return new URL(callback.headers.get('location')!).searchParams;
+  };
+  const list = async () => {
+    const data = await (await fetch(base + '/integrations/connections', { headers })).text();
+    assert.doesNotMatch(data, /secret-test|refresh-test|oauth-test|renewed-test/);
+    return JSON.parse(data).connections;
+  };
+  assert.equal((await login()).get('reason'), 'youtube_channel_missing');
+  assert.deepEqual(await list(), []);
+  channel = 'Canal';
+  assert.equal((await login()).get('status'), 'connected');
+  const [stored] = await list();
+  assert.equal(stored.providerAccountId, 'channel-test');
+  assert.equal(stored.capabilities.canPublishVideo, false);
+  channel = 'Atualizado';
+  assert.equal((await post('/integrations/youtube/sync', { connectionId: stored.id })).status, 200);
+  assert.ok(refreshed);
+  assert.equal((await list())[0].displayName, channel);
+  assert.equal((await post('/integrations/youtube/disconnect', { connectionId: stored.id })).status, 200);
+  assert.ok(revoked);
+  assert.deepEqual(await list(), []);
+});
+
 test('official YouTube and X profile snapshots preserve provider metrics and only map equivalent totals', async () => {
   const connection = (provider: 'youtube' | 'x', providerAccountId: string): StoredSocialConnection => ({
     id: `social-${provider}`, ownerType: 'workspace', ownerId: 'ws-analytics', provider, providerAccountId,
@@ -535,6 +1026,13 @@ test('official YouTube and X profile snapshots preserve provider metrics and onl
   }, { accessToken: 'token', scopes: [] }, connection('youtube', 'channel-1'), { from: '2026-09-01', to: '2026-09-13' });
   assert.deepEqual(youtubeAnalytics.metrics, { followers: 1250, views: 8400 });
   assert.deepEqual(youtubeAnalytics.providerMetrics, { subscriberCount: 1250, viewCount: 8400, videoCount: 19 });
+  const hidden = await youtube.analytics!({
+    credentials: { clientId: 'test', clientSecret: 'test', redirectUri: 'http://localhost/callback' }, signal: AbortSignal.timeout(1_000),
+    fetch: async () => json({ items: [{ statistics: { hiddenSubscriberCount: true, subscriberCount: null, viewCount: '0' } }] }),
+  }, { accessToken: 'token', scopes: [] }, connection('youtube', 'channel-1'), { from: '2026-09-01', to: '2026-09-13' });
+  assert.deepEqual(hidden.providerMetrics, { viewCount: 0 });
+  assert.deepEqual(hidden.metrics, { views: 0 });
+  assert.equal(hidden.rawMetadata?.hiddenSubscriberCount, true);
 
   const x = registry.get('x')!;
   const xAnalytics = await x.analytics!({

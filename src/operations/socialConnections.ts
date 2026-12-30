@@ -16,6 +16,7 @@ export type SocialConnectionSummary = {
   lastSyncedAt?: string;
   lastError?: string;
   tokenExpiring?: boolean;
+  canRefresh?: boolean;
   accountType?: string;
 };
 
@@ -40,6 +41,7 @@ export function connectedAccountsFromServer(workspaceId: string, records: Social
       lastSync: record.lastSyncedAt || existing?.lastSync || 'Nunca',
       lastError: record.lastError,
       tokenExpiring: record.tokenExpiring,
+      canRefresh: record.canRefresh,
       accountType: record.accountType,
       connectedAt: record.createdAt,
       followers: existing?.followers || '—',

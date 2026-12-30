@@ -23,7 +23,8 @@ function retryDelay(response: Response, attempt: number) {
 function providerFailure(response: Response, body: Record<string, unknown>) {
   const error = body.error as Record<string, unknown> | string | undefined;
   const providerCode = typeof error === 'string' ? error : typeof error?.code === 'string' || typeof error?.code === 'number' ? String(error.code) : '';
-  if (response.status === 401 || providerCode === 'invalid_grant' || providerCode === 'invalid_token') {
+  const graphAuthError = typeof error === 'object' && error?.type === 'OAuthException' && ['190', '102'].includes(providerCode);
+  if (response.status === 401 || graphAuthError || ['invalid_grant', 'invalid_token', 'access_token_invalid', 'invalid_refresh_token'].includes(providerCode)) {
     return new SocialIntegrationError('SOCIAL_AUTHORIZATION_REVOKED', 401, 'A autorização foi revogada ou expirou. Reconecte a conta.');
   }
   if (response.status === 403) return new SocialIntegrationError('SOCIAL_PERMISSION_INSUFFICIENT', 403, 'As permissões concedidas não são suficientes para esta ação.');

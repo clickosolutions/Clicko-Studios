@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { SocialIntegrationError } from './errors';
 import { Pool, type PoolClient } from 'pg';
 import type { SocialIntegrationRepositoryPort, SocialOwner } from './repository';
 import type { SocialProviderId, StoredOAuthSelection, StoredOAuthState, StoredSocialAuditEvent, StoredSocialConnection, StoredSocialPublication, StoredSocialAnalyticsSnapshot, StoredScheduledPublication } from './types';
@@ -206,7 +207,7 @@ export class PostgresSocialIntegrationRepository implements SocialIntegrationRep
     });
   }
 
-  async upsert(input: Omit<StoredSocialConnection, 'id' | 'createdAt' | 'updatedAt'>, timestamp = new Date().toISOString()) {
+  async upsert(input: Omit<StoredSocialConnection, 'id' | 'createdAt' | 'updatedAt'>, timestamp = new Date().toISOString(), insertOnly = false) {
     return this.transaction(async client => {
       const owner = { ownerType: input.ownerType, ownerId: input.ownerId, clientId: input.clientId };
       const key = connectionKey(owner, input.provider, input.providerAccountId);
@@ -219,7 +220,8 @@ export class PostgresSocialIntegrationRepository implements SocialIntegrationRep
         DO UPDATE SET data=(EXCLUDED.data - 'id' - 'createdAt' - 'clientId')
           || jsonb_build_object('id',clicko_social_connections.id,'createdAt',clicko_social_connections.data->'createdAt')
           || CASE WHEN clicko_social_connections.data ? 'clientId' THEN jsonb_build_object('clientId',clicko_social_connections.data->'clientId') ELSE '{}'::jsonb END,
-          updated_at=EXCLUDED.updated_at RETURNING data`, [connection.id, owner.ownerType, owner.ownerId, connection.clientId || '', input.provider, input.providerAccountId, JSON.stringify(connection), connection.createdAt, connection.updatedAt]);
+          updated_at=EXCLUDED.updated_at WHERE NOT $10::boolean RETURNING data`, [connection.id, owner.ownerType, owner.ownerId, connection.clientId || '', input.provider, input.providerAccountId, JSON.stringify(connection), connection.createdAt, connection.updatedAt, insertOnly]);
+      if (!saved.rows.length) throw new SocialIntegrationError('SOCIAL_ALREADY_CONNECTED', 409, 'Conta já conectada.');
       return structuredClone(saved.rows[0].data);
     });
   }

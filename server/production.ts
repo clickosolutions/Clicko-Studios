@@ -64,7 +64,12 @@ export function validateProductionEnvironment() {
     } catch { failures.push('SOCIAL_DATABASE_URL_INVALID'); }
   }
   if (!configured('SOCIAL_DATABASE_SSL') || process.env.SOCIAL_DATABASE_SSL === 'disable') failures.push('SOCIAL_DATABASE_SSL_REQUIRED');
-  try { createTokenCipherFromEnvironment(); } catch { failures.push('SOCIAL_TOKEN_ENCRYPTION_KEY_INVALID'); }
+  try {
+    const cipher = createTokenCipherFromEnvironment();
+    if (!cipher && providerVariables.some(([, id, secret, redirect]) => [id, secret, redirect].every(configured))) {
+      failures.push('SOCIAL_TOKEN_ENCRYPTION_KEY_REQUIRED');
+    }
+  } catch { failures.push('SOCIAL_TOKEN_ENCRYPTION_KEY_INVALID'); }
 
   const callback = publicUrl ? new URL('/api/integrations/oauth/callback', publicUrl).toString() : '';
   for (const [provider, clientKey, secretKey, redirectKey] of providerVariables) {

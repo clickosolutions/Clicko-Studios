@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { validateProductionEnvironment } from './production';
 
 const keys = [
+  'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'GOOGLE_REDIRECT_URI',
   'AUTH_DATABASE_URL','AUTH_MIGRATION_DATABASE_URL','AUTH_EMAIL_VERIFICATION_REQUIRED','AUTH_MAIL_VALIDATED',
   'NODE_ENV', 'PUBLIC_APP_URL', 'SOCIAL_STORAGE_DRIVER', 'SOCIAL_DATABASE_URL',
   'SOCIAL_DATABASE_SSL', 'SOCIAL_TOKEN_ENCRYPTION_KEY', 'META_APP_ID',
@@ -33,6 +34,18 @@ const valid = {
 
 test('production environment accepts a secure PostgreSQL configuration', () => {
   withEnvironment(valid, () => assert.doesNotThrow(validateProductionEnvironment));
+});
+
+test('YouTube production preflight requires the matching callback and a working token cipher', () => {
+  const youtube = { ...valid, GOOGLE_CLIENT_ID: 'test', GOOGLE_CLIENT_SECRET: 'fixture',
+    GOOGLE_REDIRECT_URI: valid.PUBLIC_APP_URL + '/api/integrations/oauth/callback' };
+  withEnvironment(youtube, () => assert.doesNotThrow(validateProductionEnvironment));
+  withEnvironment({ ...youtube, SOCIAL_TOKEN_ENCRYPTION_KEY: undefined }, () =>
+    assert.throws(validateProductionEnvironment, /SOCIAL_TOKEN_ENCRYPTION_KEY_REQUIRED/));
+  withEnvironment({ ...youtube, SOCIAL_TOKEN_ENCRYPTION_KEY: 'invalid' }, () =>
+    assert.throws(validateProductionEnvironment, /SOCIAL_TOKEN_ENCRYPTION_KEY_INVALID/));
+  withEnvironment({ ...youtube, GOOGLE_REDIRECT_URI: valid.PUBLIC_APP_URL }, () =>
+    assert.throws(validateProductionEnvironment, /GOOGLE_REDIRECT_URI_MISMATCH/));
 });
 
 test('identity requires a distinct database, runtime credentials and validated delivery when required',()=>{

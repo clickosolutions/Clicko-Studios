@@ -1,5 +1,89 @@
 # Devlog
 
+## YouTube — escopo de leitura confirmado
+
+Após recarregar Acesso a dados no Google Cloud, youtube.readonly aparece na lista salva. Render aponta para clickosolutions/Clicko-Studios main (7f73059), com o primeiro deploy cancelado. A versão remota não inclui a rota de adesão gratuita do teste local. A consulta ao health do Render expirou; na Vercel, /api/health e /api/integrations/oauth/callback retornaram 404. Nenhum canal autorizado nesta validação.
+
+## YouTube — credenciais de homologação
+
+Confirmado um testador no Google. Conferidos projeto, ID do cliente web, final do segredo ativo e retorno público no console. GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET e SOCIAL_TOKEN_ENCRYPTION_KEY adicionados ao serviço Clicko-Studios no Render com Save only. Nomes das variáveis confirmados após recarregar. Sem deploy, autorização de canal ou teste real de tokens. Escopo youtube.readonly localizado, ainda não confirmado no Google.
+
+## YouTube — validação anterior à implantação
+
+Render vinculado a clickosolutions/Clicko-Studios main (7f73059). Primeiro deploy cancelado na compilação; variáveis dos bancos salvas depois com Save only. Console Google: retorno da Vercel confirmado no cliente ativo, YouTube Data API v3 habilitada, zero usuários de teste e zero escopos cadastrados. Na prévia, health e callback HTTP 404. A preparação autenticada exige ready com Studios disponível. Não substituir o retorno pelo endereço raiz do JSON antigo.
+
+Local: a validação de produção agora rejeita provedor configurado sem chave de criptografia. Com NODE_ENV=test, 33 testes passaram (integrações, produção, billing e origens). Google simulado nesses testes; canal real e acesso aos bancos via Render não homologados.
+
+## Neon — acessos de execução
+
+Criados clicko_auth_runtime e clicko_social_runtime sem senha. Em cada banco, leitura de 10 tabelas e escrita em 9, com migrações somente para leitura. Consultas de privilégios em public: zero tabelas com acesso cruzado nos dois sentidos. Isso não comprova bloqueio de CONNECT nem login real. Render não alterado nesta etapa.
+
+## YouTube — inicialização dos bancos Neon e conferência do retorno
+
+No console do Neon, dois bancos exclusivos no mesmo projeto, sem alteração em neondb. Aplicação via editor SQL dos esquemas do repositório com proteção por nome do banco, schema public vazio e trava transacional. Consultas finais: clicko_auth com 10 tabelas, revisão inicial 1, estado sem usuários; clicko_social com 10 tabelas e 5 migrações. Não repetir a inicialização. Não testado com logins da aplicação.
+
+Render: formulário Docker Free, repositório oficial e main, seis variáveis públicas; sem serviço criado ou segredos neste passo. Google Auth Platform confirmou a URI pública completa; app externo em teste, zero usuários de teste e listas de escopos vazias. Revalidação HTTP sem sessão: Conexões 200, health, ready, callback e connections 404, connect-src 'none'. A prévia estática ainda não serve a API. Não houve autorização de canal.
+
+## YouTube — destino público confirmado, sem homologação
+
+Destino escolhido: a URL pública da Clicko na Vercel, não localhost. Console Google: apenas a raiz pública cadastrada. GET sem sessão em / e /connected-accounts: 200 HTML; /api/health, /api/ready, /api/governance/auth/session, /api/integrations/connections e /api/integrations/oauth/callback: 404 NOT_FOUND. A resposta de Conexões trouxe connect-src 'none' e form-action 'none', coerentes com scripts/stage-clicko-preview.mjs. O Express espera o caminho de callback completo e responde 400 sem state. Dois testes de scripts/public-origins.test.mjs aprovados localmente. Sem deploy, gravação de credenciais no servidor ou acesso a canais.
+
+## YouTube — cliente Web criado, retorno local pendente
+
+Google Auth Platform confirmou a criação do cliente. Windows: o JSON do projeto contém ID e segredo, mas a única URI é a raiz da prévia, sem o caminho do callback. O mesmo foi confirmado na tela de edição. A URI local esperada pelo backend não consta no cliente. Sem credenciais no Git e sem autorização real de canal até esta verificação.
+
+## YouTube — ativação da API no projeto oficial
+
+No Chrome, a conta oficial não apresentava projeto disponível no seletor. Projeto Clicko Studios criado; console de APIs e serviços confirmou youtube.googleapis.com com status Ativado. Configuração de marca iniciada, ainda sem envio. Windows: rota local de Conexões HTTP 200 e URI de retorno local correspondente ao callback do servidor. Ainda faltam ID e segredo do cliente OAuth web e autorização real de um canal. Sem ativação de cobrança ou publicação.
+
+## YouTube — preparação para conexão real
+
+Selecionar conta Google ao autorizar, informar ausência de canal e não converter flags ou contagens ausentes em métricas. Windows: 27/27 testes de integrações, transporte e operações sociais com provedores controlados; fluxo YouTube de autorização, sincronização com renovação e desconexão; interface isolada, TypeScript e builds Vite/Node aprovados. A conta oficial no Google Cloud apresentou o aceite inicial. O servidor tem callback local, mas não o par de credenciais. Não houve conexão real do YouTube nem publicação.
+
+## Meta — recuperação por Página específica
+
+Após novos retornos reais META_NO_PAGE_TARGET em ambas as redes, confirmados no Chrome a Página gerenciada e os três controles de permissão ativos. Adicionada recuperação opcional por ID sem substituir a busca automática. Verificado em Windows: 24/24 testes com respostas controladas, interface isolada para as duas redes, TypeScript e builds Vite/Node. Modal exibido no Chrome; autorização real pelo titular e confirmação do vínculo ainda pendentes.
+
+## Meta — reconexão com listagem incompleta
+
+META_NO_PAGE_TARGET voltou a ocorrer nos dois fluxos de autorização após a desconexão local. Aplicativo ativo em Integrações comerciais no Chrome; seleção de ativos não verificada. Incluída consulta mínima e resolução individual de Páginas indicadas pela Meta, com mensagens específicas e link para revisar permissões. Windows: 23/23 testes de integrações e planos com respostas controladas, interface isolada, TypeScript, Vite, bundle Node e HTTP 200 local. Nenhum perfil conectado ou pendente no último controle. A validação real requer autorização do titular e nova leitura do perfil; não há credenciais de Instagram Login direto neste ambiente.
+
+## Instagram — recuperação sem nenhuma conexão salva
+
+Reprodução local de META_NO_PAGE_TARGET após remoção dos dois vínculos. Implementada busca de perfis profissionais autorizados por ID do Instagram, além da recuperação via seletor de Página, com confirmação do @ e sem criação de vínculo Facebook. Windows: 22 testes de integrações e planos, TypeScript, builds e interface isolada aprovados. A última tentativa real não deixou perfis pendentes. Aguardando novo consentimento na Meta e confirmação pelo usuário. O navegador autenticado não estava acessível à automação.
+
+## Conexões — apresentação alinhada ao Dashboard
+
+Painel integrado, indicação de estado vazio, atalhos neutros, botões com retorno elástico e preferência por movimento reduzido. Sem alteração na autorização ou nos vínculos. No Windows: TypeScript, build Vite e teste isolado da interface com oito redes, estado vazio, seletor, Escape, sincronização, reconexão e desconexão. Rota local HTTP 200. Sem acesso à aba autenticada para revisão visual dos temas e tamanhos reais.
+
+## Conexões — reconexão do Instagram sem repetir a seleção de Página
+
+Dois retornos META_NO_PAGE_TARGET após a desconexão. A consulta real à Meta confirmou que a autorização de Página ainda permitia identificar e ler o perfil profissional. Adicionados reconhecimento e confirmação explícita do @, proteção contra duplicatas e um adaptador independente de Instagram Login quando configurado. Windows: 20 testes de integrações e planos, interface isolada com cancelamento e confirmação, TypeScript e builds locais. O teste de OAuth direto usou respostas controladas. Faltam confirmação na sessão real da Clicko, credenciais próprias do Instagram Login e validação em PostgreSQL.
+
+## Conexões — sincronização e desconexão por conta
+
+Removidos Testar e Detalhes da linha de conta; a associação de cliente continua disponível no Corporativo. Sincronização com nova tentativa após renovação quando suportada e distinção entre falha transitória e autorização inválida. Desconexão confirmada por ID no ambiente autorizado, sem revogar permissões compartilhadas da Meta. Validação: 18 testes locais de integrações e planos, builds de frontend e servidor, teste isolado de interface das oito redes e leitura real dos perfis Facebook e Instagram. A desconexão foi exercitada com dados de teste, sem remover vínculos reais.
+
+## Conexões — retorno real confirmado e login simplificado
+
+Após os consentimentos, o servidor local registrou sucesso para Facebook e Instagram no Gratuito. Conferidos os dois vínculos após recarregar a página. O seletor mostra contas já conectadas, atalhos para redes disponíveis e o destino do login. Proteção contra autorizações simultâneas e recuperação ao voltar pelo navegador. Validação no Windows: TypeScript e 17 testes locais aprovados; abertura, expansão das demais redes, Escape e larguras efetivas de 373, 500 e 1700 px verificadas. Não houve nova autorização, publicação nem troca do método de login nesta revisão. O login unificado exige portfólio empresarial no painel Meta.
+
+## Meta — Página ausente após consentimento
+
+Dois retornos reais sem conta compatível no Facebook Gratuito. Implementada descoberta complementar restrita aos IDs do consentimento. A tela oferece conexão direta, exibe nomes já vinculados no seletor e não cria registros provisórios nem desmarca outra conta em caso de erro. Windows: TypeScript sem erros; 17 testes de billing e integrações passaram, com respostas controladas para os novos cenários. Pendente comprovar o vínculo após nova autorização real.
+
+## Meta — configuração por rede e tratamento do retorno
+
+O primeiro retorno do Facebook registrou permissão insuficiente e nenhum vínculo. Configurados dois modelos de login com token de usuário para o Gratuito. O retorno diferencia ausência de conta elegível de permissão insuficiente e preserva o aviso durante a remontagem da tela. TypeScript e 15 testes locais de integrações e billing aprovados. A criação dos modelos não comprova um vínculo real nem aprovação pública.
+
+## Meta — permissões mínimas na conexão gratuita
+
+O Gratuito não solicita mais gestão de posts, comentários ou insights do Instagram. Verificação no Windows: TypeScript e 14 testes de billing/integrações passaram, incluindo escopos de Gratuito e Solo e tentativa de sobrescrever o plano no corpo da requisição. No painel da Meta, os oito escopos distintos dos dois conectores constam como prontos para teste; não confundir com autorização do usuário ou aprovação para produção.
+
+## Planos — entrada gratuita
+
+Tela responsiva com ativação sem cartão separada dos quatro planos comerciais. Validação local (Windows): TypeScript, build e 14 testes de billing/integrações passaram. No navegador, ativação, persistência ao navegar, bloqueio da rota de Imagem e retorno a Conexões verificados. Facebook e Instagram oferecem autorização; sem concluir consentimento externo ou cobrança.
+
 ## Conexões e isolamento de anexos
 
 Contas Conectadas: restringimos os resultados por cliente/conta, validamos o retorno contra a origem configurada e consultamos a identidade autorizada antes de registrar uma sincronização de perfil. O teste individual não valida as demais contas. TikTok solicita username somente com user.info.profile. Testes de contrato não comprovam consentimento real.

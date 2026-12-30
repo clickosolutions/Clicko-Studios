@@ -688,6 +688,24 @@ html[data-theme="light"] .clicko-radar-dialog-panel {
   color: #171717;
 }
 
+.clicko-app-shell[data-current-tab="connected-accounts"] button.clicko-disconnect {
+  --disconnect-color: #ff6868;
+  color: var(--disconnect-color) !important;
+  border-color: color-mix(in srgb, var(--disconnect-color) 32%, transparent) !important;
+  background: color-mix(in srgb, var(--disconnect-color) 7%, transparent) !important;
+}
+.clicko-app-shell[data-current-tab="connected-accounts"][data-theme="light"] button.clicko-disconnect {
+  --disconnect-color: #b91c1c;
+}
+.clicko-app-shell[data-current-tab="connected-accounts"] button.clicko-disconnect svg {
+  color: var(--disconnect-color) !important;
+  stroke: currentColor !important;
+}
+.clicko-app-shell[data-current-tab="connected-accounts"] button.clicko-disconnect:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--disconnect-color) 14%, transparent) !important;
+  border-color: var(--disconnect-color) !important;
+}
+
 .clicko-app-shell :is(.klic-workspace, .klic-floating-root, [data-klic-surface]) [class*="text-[#6EB8F5]"] {
   color: #6eb8f5 !important;
 }

@@ -1,12 +1,13 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { Router, type Request, type Response } from 'express';
-import { assertGovernanceAccess, authenticate, permissionOnly, publicationApprovalStage, readGovernanceAccountType, workspaceOwnsClient, type AuthContext } from './governance';
+import { assertGovernanceAccess, authenticate, isFreeSocialWorkspace, permissionOnly, publicationApprovalStage, readGovernanceAccountType, workspaceOwnsClient, type AuthContext } from './governance';
 import { createTokenCipherFromEnvironment, type TokenCipher } from './integrations/crypto';
 import { callbackReason, publicIntegrationError, SocialIntegrationError } from './integrations/errors';
 import { validatePublishRequest } from './integrations/publishing';
 import { supportsClickoScheduling, validateScheduledProviderRequest } from './integrations/scheduling';
 import { socialProviderRegistry } from './integrations/providers/registry';
+import { facebookProvider, instagramLoginProvider, instagramProvider, linkedInstagramProfile } from './integrations/providers/meta';
 import { SocialIntegrationRepository, type SocialIntegrationRepositoryPort, type SocialOwner } from './integrations/repository';
 import { PostgresSocialIntegrationRepository } from './integrations/postgresRepository';
 import { socialProviderIds, type FetchLike, type PublicSocialConnection, type SocialProvider, type SocialProviderId, type SocialPublishRequest, type StoredOAuthSelectionAccount, type StoredSocialConnection, type StoredScheduledPublication } from './integrations/types';
@@ -45,6 +46,9 @@ const OAUTH_BINDING_COOKIE = 'clicko_social_oauth';
 const cookieValue = (req: Request, name: string) => String(req.headers.cookie || '').split(';').map(part => part.trim()).find(part => part.startsWith(`${name}=`))?.slice(name.length + 1) || '';
 const oauthBindingCookie = (value: string, maxAgeSeconds: number) => `${OAUTH_BINDING_COOKIE}=${value}; Path=/api/integrations/oauth/callback; HttpOnly; SameSite=Lax; Max-Age=${maxAgeSeconds}${process.env.NODE_ENV === 'production' ? '; Secure' : ''}`;
 const clearOauthBindingCookie = () => oauthBindingCookie('', 0);
+// Login credentials can change without changing how an existing token must be used.
+const forConnection = (provider: SocialProvider, connection: StoredSocialConnection) =>
+  connection.provider === 'instagram' ? (connection.providerMetadata.login === 'instagram' ? instagramLoginProvider : instagramProvider) : provider;
 const effectiveCapabilities = (connection: StoredSocialConnection) => ({ ...connection.capabilities,
   canReadAnalytics: Boolean(connection.capabilities.canReadAnalytics && socialProviderRegistry().get(connection.provider)?.analytics),
   canSchedule: Boolean(socialProviderRegistry().get(connection.provider)?.publish && supportsClickoScheduling(connection)) });
@@ -52,7 +56,9 @@ const publicConnection = (connection: StoredSocialConnection, now = Date.now()):
   const { accessTokenEncrypted: _accessToken, refreshTokenEncrypted: _refreshToken, providerMetadata: _metadata, ownerId: _ownerId, actorId: _actorId, ...safe } = connection;
   const expired = Boolean(connection.tokenExpiresAt && Date.parse(connection.tokenExpiresAt) <= now);
   const status = expired && connection.status === 'connected' ? 'expired' : connection.status;
-  return { ...safe, status, capabilities: effectiveCapabilities(connection), tokenExpiring: status === 'connected' && Boolean(connection.tokenExpiresAt && Date.parse(connection.tokenExpiresAt) <= now + 24 * 60 * 60_000) };
+  const canRefresh = Boolean(connection.refreshTokenEncrypted && forConnection(socialProviderRegistry().get(connection.provider)!, connection).refresh
+    && (!connection.refreshTokenExpiresAt || Date.parse(connection.refreshTokenExpiresAt) > now));
+  return { ...safe, status, canRefresh, capabilities: effectiveCapabilities(connection), tokenExpiring: status === 'connected' && Boolean(connection.tokenExpiresAt && Date.parse(connection.tokenExpiresAt) <= now + 24 * 60 * 60_000) };
 };
 
 function validateDataFile(filename: string | null) {
@@ -78,7 +84,7 @@ function ownerFor(req: AuthenticatedRequest): SocialOwner {
 }
 
 function assertSocialScope(req: AuthenticatedRequest, input: { clientId?: string | null; connectionId?: string | null }) {
-  try { assertGovernanceAccess(req.auth!, { clientId: input.clientId, socialAccountId: input.connectionId }); }
+  try { assertGovernanceAccess(req.auth!, { module: 'connected-accounts', clientId: input.clientId, socialAccountId: input.connectionId }); }
   catch (error) {
     const failure = error as Error & { status?: number; code?: string };
     throw new SocialIntegrationError(failure.code || 'SOCIAL_SCOPE_DENIED', failure.status || 403, failure.message || 'Recurso fora do seu escopo.');
@@ -141,12 +147,20 @@ function validRedirectUri(value: string, checkOrigin = true) {
 
 function statusFor(error: unknown): StoredSocialConnection['status'] {
   const failure = publicIntegrationError(error);
+  if (failure.code === 'SOCIAL_AUTHORIZATION_EXPIRED') return 'expired';
   if (failure.code === 'SOCIAL_AUTHORIZATION_REVOKED') return 'authorization_revoked';
   if (failure.code === 'SOCIAL_PERMISSION_INSUFFICIENT') return 'permission_insufficient';
   return 'error';
 }
 
+function forLogin(provider: SocialProvider) {
+  if (provider.id !== 'instagram') return provider;
+  const credentials = instagramLoginProvider.credentials();
+  return credentials && validRedirectUri(credentials.redirectUri) ? instagramLoginProvider : instagramProvider;
+}
+
 function providerSummary(provider: SocialProvider, cipher: TokenCipher | null) {
+  provider = forLogin(provider);
   const credentials = provider.credentials();
   const missingConfiguration = [
     ...(!credentials ? provider.requiredEnvironment.filter(key => !process.env[key]?.trim()) : []),
@@ -154,7 +168,8 @@ function providerSummary(provider: SocialProvider, cipher: TokenCipher | null) {
   ];
   if (credentials && !validRedirectUri(credentials.redirectUri)) missingConfiguration.push('HTTPS_REDIRECT_URI');
   const configured = Boolean(credentials && validRedirectUri(credentials.redirectUri) && cipher);
-  return { id: provider.id, name: provider.label, configured, status: configured ? 'ready' : 'configuration_required', missingConfiguration };
+  return { id: provider.id, name: provider.label, configured, status: configured ? 'ready' : 'configuration_required', missingConfiguration,
+    ...(provider.id === 'instagram' ? { instagramLogin: provider === instagramLoginProvider } : {}) };
 }
 
 export async function readKlicConnections(workspaceId: string, accountType: 'personal' | 'company', clientId: string | null = null) {
@@ -239,6 +254,7 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
   }
 
   async function readProfile(provider: SocialProvider, connection: StoredSocialConnection) {
+    provider = forConnection(provider, connection);
     const token = { accessToken: requireCipher().decrypt(connection.accessTokenEncrypted), scopes: connection.scopes };
     const context = providerContext(provider, fetcher);
     const account = provider.account
@@ -254,9 +270,11 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
   };
 
   async function refreshConnection(owner: SocialOwner, provider: SocialProvider, connection: StoredSocialConnection, force = false) {
-    const expiresSoon = connection.tokenExpiresAt && Date.parse(connection.tokenExpiresAt) <= now() + 60_000;
+    provider = forConnection(provider, connection);
+    const renewalWindow = provider === instagramLoginProvider ? 7 * 86400_000 : 60_000;
+    const expiresSoon = connection.tokenExpiresAt && Date.parse(connection.tokenExpiresAt) <= now() + renewalWindow;
     if (!force && !expiresSoon) return connection;
-    if (!connection.refreshTokenEncrypted || !provider.refresh) {
+    if (!connection.refreshTokenEncrypted || !provider.refresh || (connection.refreshTokenExpiresAt && Date.parse(connection.refreshTokenExpiresAt) <= now())) {
       await repository.update(connection.id, owner, { status: 'expired', lastError: 'Reconexão necessária.' });
       throw new SocialIntegrationError('SOCIAL_AUTHORIZATION_EXPIRED', 401, 'O token expirou. Reconecte a conta.');
     }
@@ -265,7 +283,7 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
       const currentRefreshToken = encrypted.decrypt(connection.refreshTokenEncrypted);
       const token = await provider.refresh(providerContext(provider, fetcher), currentRefreshToken);
       const scopes = token.scopes.length ? token.scopes : connection.scopes;
-      return (await repository.update(connection.id, owner, {
+      const updated = await repository.update(connection.id, owner, {
         accessTokenEncrypted: encrypted.encrypt(token.accessToken),
         refreshTokenEncrypted: encrypted.encrypt(token.refreshToken || currentRefreshToken),
         tokenExpiresAt: token.expiresAt,
@@ -274,7 +292,9 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
         capabilities: provider.capabilities(scopes),
         status: 'connected',
         lastError: undefined,
-      }))!;
+      });
+      if (!updated) throw new SocialIntegrationError('SOCIAL_CONNECTION_REQUIRED', 404, 'A conta foi desconectada.');
+      return updated;
     } catch (error) {
       await repository.update(connection.id, owner, { status: statusFor(error), lastError: publicIntegrationError(error).publicMessage });
       throw error;
@@ -315,7 +335,7 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
           if ((job.approvalId && approval?.id !== job.approvalId) || (approval && approval.stage !== 'approved')) {
             throw new SocialIntegrationError('APPROVAL_REQUIRED', 409, 'A publicação ainda não foi aprovada.');
           }
-          const provider = providers.get(connection.provider)!;
+          const provider = forConnection(providers.get(connection.provider)!, connection);
           if (!provider.publish) throw new SocialIntegrationError('SOCIAL_PUBLISHING_NOT_IMPLEMENTED', 409, 'Esta rede não oferece publicação nesta configuração.');
           const active = await refreshConnection(owner, provider, connection);
           validatePublishRequest(job.request, active.capabilities, now());
@@ -399,7 +419,7 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
       return res.redirect(destination.toString());
     }
     try {
-      const provider = providers.get(state.provider)!;
+      const provider = state.provider === 'instagram' && state.instagramLogin ? instagramLoginProvider : providers.get(state.provider)!;
       const encrypted = requireCipher();
       const code = String(req.query.code || '');
       if (!code || code.length > 4096) throw new SocialIntegrationError('SOCIAL_CALLBACK_INCOMPLETE', 400, 'A resposta de autorização está incompleta.');
@@ -408,7 +428,13 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
       const exchanged = await provider.exchangeCode(context, { code, redirectUri: state.redirectUri, codeVerifier: state.codeVerifier });
       const scopes = provider.grantedScopes ? await provider.grantedScopes(context, exchanged) : exchanged.scopes;
       const token = { ...exchanged, scopes };
-      const accounts = await provider.accounts(context, token);
+      const accounts = await provider.accounts({ ...context, metaPageHint: state.metaPageHint }, token);
+      if (!accounts.length && provider.id === 'youtube') {
+        throw new SocialIntegrationError('YOUTUBE_CHANNEL_MISSING', 422, 'O Google não retornou nenhum canal do YouTube nesta conta.');
+      }
+      if (!accounts.length && (provider.id === 'facebook' || provider.id === 'instagram')) {
+        throw new SocialIntegrationError('META_NO_COMPATIBLE_ACCOUNT', 403, 'Nenhum perfil compatível foi retornado pela Meta.');
+      }
       if (!accounts.length) throw new SocialIntegrationError('SOCIAL_PERMISSION_INSUFFICIENT', 403, 'Nenhuma conta compatível foi disponibilizada pela plataforma.');
       const timestamp = new Date(now()).toISOString();
       const pendingAccounts: StoredOAuthSelectionAccount[] = accounts.map(account => ({
@@ -419,7 +445,7 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
         tokenExpiresAt: token.expiresAt, refreshTokenExpiresAt: token.refreshTokenExpiresAt,
         scopes, capabilities: provider.capabilities(scopes), providerMetadata: account.metadata || {},
       }));
-      if (pendingAccounts.length > 1) {
+      if (pendingAccounts.length > 1 || state.metaPageHint || state.instagramPageSelection || accounts.some(account => account.metadata?.login === 'facebook-instagram-target')) {
         const selectionToken = randomBytes(32).toString('base64url');
         await repository.addSelection({
           tokenHash: sha256(selectionToken), provider: state.provider, ownerType: state.ownerType,
@@ -436,6 +462,7 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
       const connection = await storeAccount(pendingAccounts[0], state, timestamp);
       await repository.audit({ ownerType: state.ownerType, ownerId: state.ownerId, actorId: state.actorId, provider: state.provider, action: 'connected', outcome: 'success', connectionIds: [connection.id] }, timestamp);
       destination.searchParams.set('status', 'connected');
+      destination.hash = new URLSearchParams({ connection: connection.id }).toString();
       destination.searchParams.set('count', String(accounts.length));
       return res.redirect(destination.toString());
     } catch (error) {
@@ -443,7 +470,8 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
       await repository.audit({ ownerType: state.ownerType, ownerId: state.ownerId, actorId: state.actorId, provider: state.provider, action: 'oauth_failed', outcome: 'failure', code: failure.code }, new Date(now()).toISOString());
       console.warn('SOCIAL_INTEGRATION_EVENT', { requestId, provider: state.provider, code: failure.code, status: failure.status });
       destination.searchParams.set('status', 'error');
-      destination.searchParams.set('reason', callbackReason(error));
+      destination.searchParams.set('reason', state.instagramPageSelection && failure.code === 'META_NO_PAGE_TARGET'
+        ? 'instagram_page_unavailable' : callbackReason(error));
       return res.redirect(destination.toString());
     }
   });
@@ -695,7 +723,7 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
       if ((stored.clientId || req.body?.clientId != null) && (typeof req.body?.clientId !== 'string' || stored.clientId !== req.body.clientId || !workspaceOwnsClient(req.auth!.workspaceId, req.body.clientId))) {
         throw new SocialIntegrationError('SOCIAL_CLIENT_MISMATCH', 409, 'A conta social não pertence ao cliente selecionado.');
       }
-      const provider = providers.get(stored.provider)!;
+      const provider = forConnection(providers.get(stored.provider)!, stored);
       if (!provider.publish) throw new SocialIntegrationError('SOCIAL_PUBLISHING_NOT_IMPLEMENTED', 409, 'A publicação por esta rede ainda depende da configuração do fluxo oficial de mídia.');
       const input = req.body && typeof req.body === 'object' ? req.body : {};
       if (input.scheduledAt) throw new SocialIntegrationError('SOCIAL_SCHEDULE_INVALID', 400, 'Use o agendamento da Clicko para publicar no futuro.');
@@ -726,9 +754,45 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
     }
   });
 
+  // Discovery and confirmation both validate the live grant. No pending token
+  // is sent to the browser, and a disconnected Instagram record is never reused.
+  router.post('/instagram/linked-profile', permissionOnly('connections.manage'), async (req: AuthenticatedRequest, res) => {
+    res.setHeader('Cache-Control', 'private, no-store');
+    try {
+      const owner = ownerFor(req);
+      const actorId = req.auth!.user.id;
+      const source = (await visibleConnections(req, facebookProvider)).find(row => row.id === req.body?.connectionId
+        && row.actorId === actorId && row.status === 'connected' && row.accountType === 'page'
+        && (!row.tokenExpiresAt || Date.parse(row.tokenExpiresAt) > now()));
+      if (!source) throw new SocialIntegrationError('SOCIAL_CONNECTION_REQUIRED', 404, 'Conexão indisponível neste ambiente.');
+      const cipher = requireCipher();
+      const accessToken = cipher.decrypt(source.accessTokenEncrypted);
+      const profile = await linkedInstagramProfile(providerContext(facebookProvider, fetcher), accessToken, source.providerAccountId);
+      const existing = await repository.list(owner, 'instagram');
+      if (!profile || existing.some(row => row.providerAccountId === profile.providerAccountId)) return res.json({ profile: null });
+      const { expiresAt, ...identity } = profile;
+      if (req.body?.confirm !== true) return res.json({ profile: identity });
+      if (identity.providerAccountId !== req.body.providerAccountId || identity.username !== req.body.username
+        || !(await visibleConnections(req, facebookProvider)).some(row => row.id === source.id && row.status === 'connected'
+          && row.actorId === actorId && row.accessTokenEncrypted === source.accessTokenEncrypted && row.clientId === source.clientId)) {
+        throw new SocialIntegrationError('SOCIAL_SELECTION_INVALID', 409, 'A autorização mudou. Confira a conta e tente novamente.');
+      }
+      const scopes = ['instagram_basic'];
+      const timestamp = new Date(now()).toISOString();
+      const connection = await repository.upsert({
+        ...owner, actorId, clientId: source.clientId, provider: 'instagram', accountType: 'professional', ...identity,
+        accessTokenEncrypted: cipher.encrypt(accessToken), scopes, capabilities: instagramProvider.capabilities(scopes),
+        tokenExpiresAt: [source.tokenExpiresAt, expiresAt].filter((v): v is string => Boolean(v)).sort()[0],
+        providerMetadata: { pageId: source.providerAccountId }, status: 'connected', lastSyncedAt: timestamp,
+      }, timestamp, true);
+      await repository.audit({ ...owner, actorId, provider: 'instagram', action: 'reconnected', outcome: 'success', connectionIds: [connection.id] }, timestamp);
+      return res.status(201).json({ connection: publicConnection(connection, now()) });
+    } catch (error) { return respondError(res, error); }
+  });
+
   router.post('/:provider/authorize', permissionOnly('connections.manage'), async (req: AuthenticatedRequest, res) => {
     try {
-      const provider = getProvider(req);
+      const provider = forLogin(getProvider(req));
       requireCipher();
       const credentials = provider.credentials();
       if (!credentials || !validRedirectUri(credentials.redirectUri)) throw new SocialIntegrationError('SOCIAL_CONFIGURATION_REQUIRED', 503, 'A integração precisa ser configurada pelo administrador.');
@@ -737,14 +801,32 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
       const browserBinding = randomBytes(32).toString('base64url');
       const codeVerifier = provider.usesPkce ? randomBytes(64).toString('base64url') : undefined;
       const callback = redirectUri(provider, req);
+      const connectionOnly = (provider.id === 'facebook' || provider.id === 'instagram') && isFreeSocialWorkspace(req.auth!);
+      // Ask the Page picker for the missing asset, not for a second Clicko
+      // connection. The callback must still verify the Instagram grant.
+      const pageConfig = process.env.META_FACEBOOK_FREE_CONFIG_ID?.trim();
+      const metaPageHint = req.body?.metaPageHint;
+      if (metaPageHint !== undefined && ((provider !== instagramProvider && provider !== facebookProvider)
+        || typeof metaPageHint !== 'string' || !/^[1-9]\d{4,23}$/.test(metaPageHint))) {
+        throw new SocialIntegrationError('META_PAGE_HINT_INVALID', 400, 'Informe somente o ID numérico da Página do Facebook.');
+      }
+      const instagramPageSelection = !metaPageHint && provider === instagramProvider && req.body?.selectPage === true;
+      const pagePicker = instagramPageSelection && connectionOnly && pageConfig && /^\d+$/.test(pageConfig)
+        && pageConfig !== process.env.META_INSTAGRAM_FREE_CONFIG_ID?.trim();
+      const login = pagePicker ? facebookProvider : provider;
+      const url = new URL(login.authorizationUrl({ credentials, redirectUri: callback, state, connectionOnly, codeChallenge: codeVerifier ? sha256(codeVerifier) : undefined }));
+      if (instagramPageSelection) url.searchParams.set('auth_type', 'rerequest');
       await repository.addState({
         stateHash: sha256(state), browserBindingHash: sha256(browserBinding), provider: provider.id, ...owner, actorId: req.auth!.user.id,
+        instagramLogin: provider === instagramLoginProvider,
+        metaPageHint,
+        instagramPageSelection,
         redirectUri: callback, returnTo: safeReturnTo(req.body?.returnTo), codeVerifier,
         expiresAt: new Date(now() + 10 * 60_000).toISOString(), createdAt: new Date(now()).toISOString(),
       });
       await repository.audit({ ...owner, actorId: req.auth!.user.id, provider: provider.id, action: 'oauth_started', outcome: 'success' }, new Date(now()).toISOString());
       res.setHeader('Set-Cookie', oauthBindingCookie(browserBinding, 10 * 60));
-      return res.json({ authorizationUrl: provider.authorizationUrl({ credentials, redirectUri: callback, state, codeChallenge: codeVerifier ? sha256(codeVerifier) : undefined }) });
+      return res.json({ authorizationUrl: url.href });
     } catch (error) { return respondError(res, error); }
   });
 
@@ -834,7 +916,12 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
       if (requestedConnection) connections = connections.filter(item => item.id === requestedConnection);
       if (!connections.length) throw new SocialIntegrationError('SOCIAL_CONNECTION_REQUIRED', 401, 'Esta plataforma precisa ser autorizada.');
       const refreshed: StoredSocialConnection[] = [];
-      for (const connection of connections) refreshed.push(await refreshConnection(owner, provider, connection));
+      const refreshedIds = new Set<string>();
+      for (const connection of connections) {
+        const current = await refreshConnection(owner, provider, connection);
+        if (current !== connection) refreshedIds.add(connection.id);
+        refreshed.push(current);
+      }
       connections = refreshed;
       const selected = Array.isArray(req.body?.selectedResourceIds) ? req.body.selectedResourceIds.filter((id: unknown): id is string => typeof id === 'string') : [];
       if (selected.length) {
@@ -853,17 +940,32 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
       if (wantsAnalytics && !connections.some(item => item.capabilities.canReadAnalytics)) {
         throw new SocialIntegrationError('SOCIAL_PERMISSION_INSUFFICIENT', 403, 'As permissões concedidas não liberam Analytics para esta conexão.');
       }
-      const active = connections;
-      const syncedAt = new Date(now()).toISOString();
-      for (const connection of active) {
+      const active: StoredSocialConnection[] = [];
+      for (let connection of connections) {
         try {
-          const profile = await readProfile(provider, connection);
-          await repository.update(connection.id, owner, { ...profile, lastSyncedAt: syncedAt, status: 'connected', lastError: undefined });
+          let profile;
+          try {
+            profile = await readProfile(provider, connection);
+          } catch (error) {
+            // Providers can invalidate access before the advertised expiry. Retry
+            // the read once, but never rotate a token twice in one sync.
+            if (publicIntegrationError(error).code !== 'SOCIAL_AUTHORIZATION_REVOKED'
+              || !forConnection(provider, connection).refresh || !connection.refreshTokenEncrypted || refreshedIds.has(connection.id)) throw error;
+            connection = await refreshConnection(owner, provider, connection, true);
+            profile = await readProfile(provider, connection);
+          }
+          const updated = await repository.update(connection.id, owner, {
+            ...profile, lastSyncedAt: new Date(now()).toISOString(), status: 'connected', lastError: undefined,
+          });
+          if (!updated) throw new SocialIntegrationError('SOCIAL_CONNECTION_REQUIRED', 404, 'A conta foi desconectada.');
+          active.push(updated);
         } catch (error) {
           await repository.update(connection.id, owner, { status: statusFor(error), lastError: publicIntegrationError(error).publicMessage });
           throw error;
         }
       }
+      const syncedAt = active.at(-1)?.lastSyncedAt;
+      if (!syncedAt) throw new SocialIntegrationError('SOCIAL_RESOURCE_INVALID', 400, 'Nenhum perfil foi sincronizado.');
       return res.json({
         status: 'synced', syncedAt, selectedResources: active.length,
         capabilities: active.map(item => ({ connectionId: item.id, providerAccountId: item.providerAccountId, ...effectiveCapabilities(item) })),
@@ -877,15 +979,27 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
     try {
       const provider = getProvider(req);
       const owner = ownerFor(req);
-      const requestedId = typeof req.body?.connectionId === 'string' ? req.body.connectionId : undefined;
-      const connections = (await visibleConnections(req, provider)).filter(item => !requestedId || item.id === requestedId);
-      if (!connections.length) return res.json({ disconnected: true, count: 0 });
-      if (provider.revoke && provider.credentials() && cipher) {
-        for (const connection of connections) await provider.revoke(providerContext(provider, fetcher), cipher.decrypt(connection.accessTokenEncrypted));
+      const requestedId = req.body?.connectionId;
+      const visible = await visibleConnections(req, provider);
+      if ((requestedId !== undefined && (typeof requestedId !== 'string' || !requestedId.trim())) ||
+          (requestedId === undefined && visible.length > 1)) {
+        throw new SocialIntegrationError('SOCIAL_CONNECTION_REQUIRED', 400, 'Escolha a conta que deseja desconectar.');
       }
-      await repository.remove(owner, provider.id, connections.map(item => item.id));
-      await repository.audit({ ...owner, actorId: req.auth!.user.id, provider: provider.id, action: 'disconnected', outcome: 'success', connectionIds: connections.map(connection => connection.id) }, new Date(now()).toISOString());
-      return res.json({ disconnected: true, count: connections.length });
+      const connections = visible.filter(item => requestedId === undefined || item.id === requestedId);
+      if (!connections.length) return res.json({ disconnected: true, count: 0 });
+      const removed = await repository.remove(owner, provider.id, connections.map(item => item.id));
+      let revocation: 'local_only' | 'confirmed' | 'unconfirmed' = 'local_only';
+      if (removed.length && provider.revoke && provider.credentials() && cipher) {
+        try {
+          await provider.revoke(providerContext(provider, fetcher), cipher.decrypt(removed[0].accessTokenEncrypted));
+          revocation = 'confirmed';
+        } catch {
+          // An expired token or an unavailable provider must not keep credentials in Clicko.
+          revocation = 'unconfirmed';
+        }
+      }
+      await repository.audit({ ...owner, actorId: req.auth!.user.id, provider: provider.id, action: 'disconnected', outcome: 'success', code: revocation, connectionIds: removed.map(connection => connection.id) }, new Date(now()).toISOString());
+      return res.json({ disconnected: true, count: removed.length, revocation });
     } catch (error) { return respondError(res, error); }
   });
 

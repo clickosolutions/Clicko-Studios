@@ -16,6 +16,7 @@ const number = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
 const money = (value: number | null | undefined) => value === undefined ? '—' : value === null ? 'Personalizado' : new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }).format(value);
 const date = (value?: string) => value && Number.isFinite(Date.parse(value)) ? new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' }).format(new Date(value)) : 'Não informada';
 const statuses: Record<SubscriptionStatus, string> = {
+  free: 'Gratuito',
   no_plan: 'Sem plano', pending_checkout: 'Checkout iniciado', pending_payment: 'Pagamento em processamento',
   active: 'Ativa', trialing: 'Período de teste', past_due: 'Cobrança em atraso', payment_failed: 'Pagamento não confirmado',
   canceled: 'Cancelada', suspended: 'Suspensa', ended: 'Encerrada',

@@ -94,6 +94,7 @@ export default function App() {
   const [isCompact, setIsCompact] = React.useState(false);
   const [showSplash, setShowSplash] = React.useState(() => window.location.pathname !== '/login');
   const compliancePage = publicCompliancePage(window.location.pathname);
+  const free = auth.account?.subscriptionStatus === 'free';
   const subscriptionAccessAllowed = auth.account?.subscriptionAccessAllowed ?? ['active', 'trialing'].includes(auth.account?.subscriptionStatus || '');
 
   const navigateStudio = React.useCallback((tool: StudioTool, replace = false) => {
@@ -104,6 +105,7 @@ export default function App() {
     if (window.location.pathname !== tool.path) window.history[replace ? 'replaceState' : 'pushState']({}, '', tool.path);
   }, [currentTab]);
   const navigate = React.useCallback((tab: NavigationTab, replace = false) => {
+    if (free && !['dashboard', 'connected-accounts', 'settings', 'subscription'].includes(tab)) tab = 'subscription';
     if (isStudioModule(tab)) { navigateStudio(tab === currentTab ? selectedStudioTool : defaultStudioTool(tab), replace); return; }
     if (isStudioModule(currentTab) && !studioNavigationAllowed()) return;
     setKlicActiveModule(tab);
@@ -112,7 +114,7 @@ export default function App() {
     if (window.location.pathname !== nextPath) {
       window.history[replace ? 'replaceState' : 'pushState']({}, '', nextPath);
     }
-  }, [currentTab, navigateStudio, selectedStudioTool]);
+  }, [currentTab, navigateStudio, selectedStudioTool, free]);
 
   React.useEffect(() => {
     const openCommandCenter = (event: KeyboardEvent) => {
@@ -234,13 +236,13 @@ export default function App() {
     return <LoginView />;
   }
 
-  if (!subscriptionAccessAllowed) {
+  if (!subscriptionAccessAllowed || (free && (utilityOpen || !['dashboard', 'connected-accounts', 'settings'].includes(currentTab)))) {
     return <SubscriptionGateView />;
   }
 
   return (
     <div data-theme={theme} data-current-tab={currentTab} data-atmosphere="solid" className={`clicko-app-shell ${currentTab === 'create-image' || currentTab === 'create-video' ? '' : 'clicko-creative-workspace'} flex min-h-screen font-sans antialiased selection:bg-[rgba(255,255,255,0.72)] selection:text-[#000000]`}>
-      {currentTab !== 'create-image' && currentTab !== 'create-video' && <React.Suspense fallback={null}><KlicOperationalBridge module={currentTab} /></React.Suspense>}
+      {!free && currentTab !== 'create-image' && currentTab !== 'create-video' && <React.Suspense fallback={null}><KlicOperationalBridge module={currentTab} /></React.Suspense>}
       {showSplash && (
         <div className="clicko-splash fixed inset-0 z-[100] grid place-items-center bg-black">
           <ClickoLoader size="large" label="Carregando Clicko" />
@@ -339,7 +341,7 @@ export default function App() {
         onNavigate={navigate}
       />
       <GovernanceFeedback />
-      {currentTab !== 'ai-chat' && currentTab !== 'dashboard' && <React.Suspense fallback={null}><FloatingAIAssistant currentTab={currentTab} onOpenFullChat={() => navigate('ai-chat')} /></React.Suspense>}
+      {!free && currentTab !== 'ai-chat' && currentTab !== 'dashboard' && <React.Suspense fallback={null}><FloatingAIAssistant currentTab={currentTab} onOpenFullChat={() => navigate('ai-chat')} /></React.Suspense>}
     </div>
   );
 }

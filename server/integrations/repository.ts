@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { SocialIntegrationError } from './errors';
 import { AtomicJsonStore } from '../atomicJsonStore';
 import { emptyCapabilities, socialProviderIds, type SocialIntegrationSnapshot, type SocialOwnerType, type SocialProviderId, type StoredOAuthSelection, type StoredOAuthState, type StoredSocialAuditEvent, type StoredSocialConnection, type StoredSocialPublication, type StoredSocialAnalyticsSnapshot, type StoredScheduledPublication } from './types';
 
@@ -197,10 +198,11 @@ export class SocialIntegrationRepository {
     });
   }
 
-  upsert(input: Omit<StoredSocialConnection, 'id' | 'createdAt' | 'updatedAt'>, timestamp = new Date().toISOString()) {
+  upsert(input: Omit<StoredSocialConnection, 'id' | 'createdAt' | 'updatedAt'>, timestamp = new Date().toISOString(), insertOnly = false) {
     return this.mutate(draft => {
       const existing = draft.connections.find(item => item.ownerType === input.ownerType && item.ownerId === input.ownerId && item.provider === input.provider && item.providerAccountId === input.providerAccountId);
       if (existing) {
+        if (insertOnly) throw new SocialIntegrationError('SOCIAL_ALREADY_CONNECTED', 409, 'Conta já conectada.');
         Object.assign(existing, input, { id: existing.id, clientId: existing.clientId, createdAt: existing.createdAt, updatedAt: timestamp });
         return structuredClone(existing);
       }

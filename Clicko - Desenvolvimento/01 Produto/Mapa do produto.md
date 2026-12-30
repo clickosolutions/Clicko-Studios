@@ -1,8 +1,38 @@
 # Mapa do produto
 
+- Neon: `clicko_auth_runtime` para `clicko_auth` e `clicko_social_runtime` para `clicko_social`. URLs diretas salvas no Render sem deploy. Verificar login real no backend. A configuração completa de um provedor exige chave de criptografia dos tokens no preflight de produção.
+
+- Homologação Neon: no projeto clicko-studios (São Paulo), branch padrão production, clicko_auth tem a estrutura de identidade v1 e estado vazio v4; clicko_social tem as revisões 001 a 005. Usar acessos de execução separados, sem propriedade ou DDL, endpoint direto com TLS validado pelo servidor e URLs sem parâmetros. Não usar o proprietário no Render. A prontidão completa inclui o serviço Studios, não apenas o PostgreSQL.
+
+- YouTube público: origem escolhida `https://clicko-studios-previa.vercel.app` (PUBLIC_APP_URL). A URI autorizada do cliente Web e GOOGLE_REDIRECT_URI no Express devem coincidir: `https://clicko-studios-previa.vercel.app/api/integrations/oauth/callback`. Nem a página inicial nem o localhost são o retorno desta homologação. Aguardar API pública funcional antes de autorizar canais. Não versionar o JSON do cliente.
+
+- YouTube: login Google com seleção de conta, PKCE e youtube.readonly. A descoberta consulta canais do usuário autenticado; sem canal não há vínculo. Estatísticas representam totais do canal, preservando zero, ausência e privacidade dos inscritos. O cliente OAuth web é configurado no servidor com GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET e GOOGLE_REDIRECT_URI. Sem permissão de upload.
+
+- Em Conectar conta, o ID de Página do Meta Business Suite é uma opção de recuperação quando a descoberta automática falha. Apenas para Facebook Login: guardar a pista numérica no estado OAuth de uso único, validar a autorização atual e alvos explícitos, obter um token da Página, verificar aplicativo e identidade via Graph e exigir confirmação na Clicko. Não há ID padrão nem reutilização de autorização removida. O login direto do Instagram não depende desse fluxo.
+
+- Meta: se a consulta expandida não resolver a Página, consultar a listagem mínima de IDs quando necessário. Priorizar os alvos de pages_show_list; na ausência deles, aceitar como pistas apenas IDs da listagem atual e de pages_read_engagement concedida. Exigir resposta com ID correspondente e token de Página para o vínculo via Página. Distinguir Página ausente, acesso negado, Página sem Instagram e perfil ilegível. Em caso de falha, oferecer revisão em Integrações comerciais, sem revogar o aplicativo.
+
+- Instagram sem vínculo local: se a Meta não listar Páginas, verificar também os IDs de instagram_basic no token válido do app e o perfil retornado pelo Graph. Exigir confirmação na Clicko. A ação “Escolher Página no Facebook” solicita uma nova autorização para Instagram; no Gratuito pode usar o seletor de Páginas do mesmo aplicativo. A Página não é salva como conexão do Facebook e não substitui a permissão instagram_basic.
+
+- Conexões: `ConnectedAccountsView.tsx` e `ConnectedAccountsView.css` usam superfícies e cores do Creative Workspace. O painel reúne o resumo, as contas e os atalhos; os atalhos usam classes próprias para não herdar o fundo coral da ação principal. A distribuição responde à largura útil do painel.
+
+- Conexões: cada conta tem duas ações. Sincronizar atualiza o perfil e passa a Reconectar quando é necessária nova autorização. Desconectar exige confirmação e remove apenas o vínculo selecionado na Clicko. Na Meta, a permissão compartilhada do aplicativo não é revogada para não afetar outras contas.
+
+- Conexões: o login direto de Instagram profissional usa INSTAGRAM_APP_ID, INSTAGRAM_APP_SECRET e INSTAGRAM_REDIRECT_URI no servidor (callback /api/integrations/oauth/callback). Sem essas credenciais, permanece o fluxo via Facebook. O estado OAuth e os metadados do vínculo preservam o método de cada conta na sincronização, renovação e publicação. A Clicko não recebe senhas.
+
+- Reconexão do Instagram via Meta: com uma única Página conectada e nenhum Instagram, o botão consulta POST /api/integrations/instagram/linked-profile. A autorização de Página deve pertencer ao mesmo usuário e ambiente, incluir instagram_basic e corresponder ao app e à Página na Meta. Após confirmação do @, o servidor revalida o perfil, mantém a associação de cliente e grava apenas um novo vínculo de leitura. Não restaura agendamentos nem substitui vínculos existentes.
+
+- Conexões: `/me/accounts` paginado e, sem Páginas utilizáveis, consulta dos IDs de `pages_show_list` no token do aplicativo via `/debug_token`. Exigir identidade e token de Página da Meta. O retorno de uma conta aponta para o ID interno no fragmento; a tela confirma o vínculo pela lista autenticada do ambiente, sem abrir Detalhes automaticamente.
+
+- Login do Facebook para Empresas: o servidor usa `META_FACEBOOK_FREE_CONFIG_ID` ou `META_INSTAGRAM_FREE_CONFIG_ID` para o Gratuito; os demais planos usam `META_FACEBOOK_CONFIG_ID` ou `META_INSTAGRAM_CONFIG_ID`. A configuração usa token de usuário. Sem ID numérico, a autorização continua com escopos explícitos do respectivo plano.
+
+- OAuth Meta: `server/integrations.ts` consulta o plano no servidor antes de gerar a URL. Em `server/integrations/providers/meta.ts`, Gratuito solicita apenas `pages_show_list` e `pages_read_engagement` para Facebook, mais `instagram_basic` para Instagram. Os demais planos mantêm os escopos anteriores. Ao migrar de plano, reautorizar a rede para obter permissões adicionais.
+
+- Planos: `SubscriptionExperience.tsx` apresenta o Gratuito e as opções pagas. Em `server/governance.ts`, POST `/billing/free` exige proprietário de workspace independente sem assinatura e registra a ativação sem Stripe. Dashboard e Contas Conectadas liberados, sem Studios ou créditos de IA. Disponibilidade das redes depende da configuração OAuth.
+
 Contas Conectadas: `src/components/ConnectedAccountsView.tsx` → `server/integrations.ts`. Testar e sincronizar usam o ID da conexão e conferem o perfil retornado. A coleta de métricas é separada. Para a KLIC, `server/klic/attachmentProcessing.ts` usa IPC no Windows e worker_threads nos demais sistemas, com o mesmo parser em `attachmentWorker.ts`.
 
-Prévia estática: https://clicko-studios-previa.vercel.app — workflow CI, job clicko-preview. Sem API, login funcional ou dados reais. Não usar como callback. O pacote exclui protótipos e o servidor.
+Hospedagem atual de https://clicko-studios-previa.vercel.app: prévia estática do job clicko-preview. Sem API ou login funcional. Para a versão autenticada usar scripts/stage-auth-vercel.mjs com CLICKO_API_ORIGIN HTTPS distinta e validada, substituir a publicação estática nesse destino e verificar com scripts/check-public.mjs. Não ativar um deploy autenticado avulso que o próximo CI estático sobrescreva.
 
 Frontend público: a origem anterior foi retirada. A homologação exige PUBLIC_APP_URL HTTPS explícita e a origem privada do proxy é configurada separadamente.
 

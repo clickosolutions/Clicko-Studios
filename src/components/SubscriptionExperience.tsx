@@ -27,7 +27,7 @@ export const comparisonRows: ComparisonRow[] = [
   { group: 'Colaboração', label: 'Aprovações', capability: 'approvals' }, { group: 'Colaboração', label: 'Equipe', capability: 'team' }, { group: 'Colaboração', label: 'Licenças incluídas', licenses: true },
 ];
 export const questions = [
-  ['Quando meu acesso é liberado?', 'Após a confirmação do pagamento pelo provedor, os recursos do plano são liberados automaticamente para o seu ambiente.'],
+  ['Quando meu acesso é liberado?', 'O Gratuito é ativado na hora, sem cartão. Nos planos pagos, o acesso depende da confirmação do pagamento.'],
   ['Posso mudar de plano depois?', 'Sim. A gestão da assinatura e dos planos disponíveis fica na área de Planos e Assinatura da Clicko.'],
   ['Como funcionam os limites de criação?', 'Imagens, minutos de vídeo e créditos KLIC seguem os limites apresentados no comparativo de cada plano.'],
   ['Como funcionam as licenças de equipe?', 'Os planos corporativos incluem a quantidade de licenças indicada no catálogo. O acesso principal administra o ambiente e os demais usuários ocupam licenças disponíveis.'],
@@ -40,6 +40,7 @@ async function billingRequest<T>(path: string, init?: RequestInit): Promise<T> {
   return body as T;
 }
 export function allowance(plan: SaaSPlan, key: UsageResource, suffix = '') {
+  if (plan.id === 'free' && key === 'social_accounts') return 'Conexão e teste';
   if (!plan.entitlements || !(key in plan.entitlements)) return '—';
   const value = plan.entitlements[key];
   if (value === null) return 'Ilimitado';
@@ -60,10 +61,10 @@ export function PlanComparison({ plans }: { plans: SaaSPlan[] }) {
   </tbody></table></div></section>;
 }
 export function PlanAfterAndFaq() {
-  return <><section className="clicko-plan-after" aria-labelledby="clicko-plan-after-title"><div><span className="clicko-plan-eyebrow">SIMPLES DO INÍCIO AO USO</span><h2 id="clicko-plan-after-title">Da escolha à criação.</h2></div><ol><li><span>01</span>Escolha seu plano</li><li><span>02</span>Conclua o pagamento seguro</li><li><span>03</span>Aguarde a confirmação</li><li><span>04</span>Crie com os recursos liberados</li></ol></section><section className="clicko-plan-faq" aria-labelledby="clicko-plan-faq-title"><div className="clicko-plan-section-heading"><div><span className="clicko-plan-eyebrow">ANTES DE COMEÇAR</span><h2 id="clicko-plan-faq-title">Dúvidas frequentes.</h2></div></div><div>{questions.map(([question, answer]) => <details key={question}><summary>{question}<ChevronDown size={16} /></summary><p>{answer}</p></details>)}</div></section></>;
+  return <><section className="clicko-plan-after" aria-labelledby="clicko-plan-after-title"><div><span className="clicko-plan-eyebrow">PLANOS PAGOS</span><h2 id="clicko-plan-after-title">Da escolha à criação.</h2></div><ol><li><span>01</span>Escolha seu plano</li><li><span>02</span>Conclua o pagamento seguro</li><li><span>03</span>Aguarde a confirmação</li><li><span>04</span>Crie com os recursos liberados</li></ol></section><section className="clicko-plan-faq" aria-labelledby="clicko-plan-faq-title"><div className="clicko-plan-section-heading"><div><span className="clicko-plan-eyebrow">ANTES DE COMEÇAR</span><h2 id="clicko-plan-faq-title">Dúvidas frequentes.</h2></div></div><div>{questions.map(([question, answer]) => <details key={question}><summary>{question}<ChevronDown size={16} /></summary><p>{answer}</p></details>)}</div></section></>;
 }
 export function SubscriptionExperience() {
-  const { refresh, logout } = useAuth();
+  const { refresh, logout, account } = useAuth();
   const { theme } = useTheme();
   const [plans, setPlans] = React.useState<SaaSPlan[]>([]);
   const [status, setStatus] = React.useState<BillingStatus>();
@@ -76,7 +77,7 @@ export function SubscriptionExperience() {
       const [catalog, nextStatus] = await Promise.all([billingRequest<{ plans: SaaSPlan[] }>('/catalog'), billingRequest<BillingStatus>('/status')]);
       if (!Array.isArray(catalog.plans) || !nextStatus?.subscription) throw new Error('O servidor de assinatura ainda não está disponível. Reinicie o backend da Clicko.');
       setPlans(catalog.plans); setStatus(nextStatus); setError('');
-      if (nextStatus.accessAllowed) await refresh();
+      if (nextStatus.accessAllowed && nextStatus.subscription.status !== 'free') await refresh();
     } catch (reason) { setError(reason instanceof Error ? reason.message : 'Não foi possível carregar os planos.'); }
     finally { setLoading(false); }
   }, [refresh]);
@@ -86,7 +87,20 @@ export function SubscriptionExperience() {
     const timer = window.setInterval(() => { void load(); }, 5000);
     return () => window.clearInterval(timer);
   }, [load, status?.subscription?.status]);
-  const activePlan = plans.find(plan => plan.id === selected);
+  const freePlan = plans.find(plan => plan.id === 'free');
+  const isFree = account?.subscriptionStatus === 'free';
+  const activateFree = async () => {
+    if (busy) return;
+    setBusy(true); setError('');
+    try {
+      await billingRequest('/free', { method: 'POST', body: '{}' });
+      window.location.replace('/connected-accounts');
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Não foi possível ativar o plano gratuito.');
+      setBusy(false);
+    }
+  };
+  const activePlan = plans.find(plan => plan.id === selected && plan.id !== 'free');
   const compatible = (plan: SaaSPlan) => !status?.workspace?.kind || plan.audience === 'both' || plan.audience === (status.workspace.kind === 'personal' ? 'personal' : 'organization');
   const checkout = async () => {
     if (!activePlan || activePlan.monthlyPrice === null || !compatible(activePlan)) return;
@@ -97,12 +111,28 @@ export function SubscriptionExperience() {
     } catch (reason) { setError(reason instanceof Error ? reason.message : 'Não foi possível iniciar o checkout.'); setBusy(false); }
   };
   return <main data-theme={theme} className="clicko-app-shell clicko-subscription-gate"><div className="clicko-subscription-gate__inner">
-    <header className="clicko-subscription-gate__top"><ClickoLogo appearance="seamless" className="h-12 w-32" /><button type="button" onClick={() => void logout()}>Sair</button></header>
-    <section className="clicko-plan-hero" aria-labelledby="clicko-plan-title"><div className="clicko-plan-hero__copy"><span className="clicko-plan-eyebrow"><span /> PLANOS E ASSINATURA</span><h1 id="clicko-plan-title">Sua próxima etapa começa aqui.</h1><p>Crie, organize e evolua sua operação em um só lugar. Escolha a capacidade que acompanha seu momento — e cresça com a Clicko.</p><div className="clicko-plan-hero__meta"><span><Check size={14} /> Conteúdo e inteligência</span><span><Check size={14} /> Gestão conectada</span></div></div><PlanScene /></section>
-    {status?.subscription && !['no_plan', 'active', 'trialing'].includes(status.subscription.status) && <div className="clicko-plan-notice" role="status"><ShieldCheck size={17} /><span>{statusCopy[status.subscription.status] || 'Acompanhe o estado da sua assinatura.'}</span></div>}
+    <header className="clicko-subscription-gate__top">
+      <ClickoLogo appearance="seamless" className="plan-brand" />
+      <nav>{isFree && <a href="/dashboard">Voltar ao painel</a>}<button type="button" onClick={() => void logout()}>Sair</button></nav>
+    </header>
+    <section className="plan-intro" aria-labelledby="clicko-plan-title">
+      <div><span className="clicko-plan-eyebrow"><span /> Planos e assinatura</span>
+        <h1 id="clicko-plan-title">Escolha seu <em>plano.</em></h1>
+        <p>Conecte suas redes agora. Adicione criação e gestão quando precisar.</p>
+      </div>
+      {freePlan && status && ['free','no_plan'].includes(status.subscription.status) && <article className="plan-start">
+        <div className="plan-start-title"><h2>Gratuito</h2><span>{isFree ? 'Seu plano' : 'Sem cartão'}</span></div>
+        <strong>R$ 0</strong>
+        <p>Dashboard e conexão de contas sociais. Sem Studios, KLIC ou publicação.</p>
+        <button type="button" disabled={busy} onClick={() => isFree ? window.location.assign('/connected-accounts') : void activateFree()}>
+          {isFree ? 'Gerenciar contas' : busy && !activePlan ? 'Ativando…' : 'Começar grátis'} <ArrowRight size={17} />
+        </button>
+      </article>}
+    </section>
+    {status?.subscription && !['free', 'no_plan', 'active', 'trialing'].includes(status.subscription.status) && <div className="clicko-plan-notice" role="status"><ShieldCheck size={17} /><span>{statusCopy[status.subscription.status] || 'Acompanhe o estado da sua assinatura.'}</span></div>}
     {error && <div className="clicko-plan-error" role="alert">{error}<button type="button" onClick={() => void load()}>Tentar novamente</button></div>}
-    <section className="clicko-plan-catalog" aria-labelledby="clicko-plan-catalog-title"><div className="clicko-plan-section-heading"><div><span className="clicko-plan-eyebrow">ESCOLHA SEU ESPAÇO</span><h2 id="clicko-plan-catalog-title">Planos para cada forma de criar.</h2><p>Valores mensais e recursos definidos pelo catálogo atual da Clicko.</p></div><span className="clicko-plan-period">Cobrança mensal</span></div>
-    {loading ? <div className="clicko-plan-loading"><ClickoLoader context="section" label="Carregando planos" message="Carregando planos…" /></div> : <div className="clicko-plan-grid">{plans.map(plan => {
+    <section className="clicko-plan-catalog" aria-labelledby="clicko-plan-catalog-title"><div className="clicko-plan-section-heading"><h2 id="clicko-plan-catalog-title">Planos pagos</h2><span className="clicko-plan-period">Valores mensais em reais</span></div>
+    {loading ? <div className="clicko-plan-loading"><ClickoLoader context="section" label="Carregando planos" message="Carregando planos…" /></div> : <div className="clicko-plan-grid">{plans.filter(plan => plan.id !== 'free').map(plan => {
       const isSelected = selected === plan.id;
       const isCurrent = status?.accessAllowed && status.subscription.planId === plan.id;
       const available = compatible(plan);
@@ -111,12 +141,12 @@ export function SubscriptionExperience() {
         <h3>{plan.name}</h3><p className="clicko-plan-card__description">{plan.description}</p><div className="clicko-plan-card__price">{money(plan.monthlyPrice)}{plan.monthlyPrice !== null && <small>/ mês</small>}</div>
         <div className="clicko-plan-card__rule" /><div className="clicko-plan-card__metrics"><span><strong>{allowance(plan, 'image_generations')}</strong><small>imagens</small></span><span><strong>{allowance(plan, 'video_minutes')}</strong><small>min de vídeo</small></span></div>
         <ul>{plan.features.map(feature => <li key={feature}><Check size={13} />{feature}</li>)}</ul>
-        <div className="clicko-plan-card__foot"><span><Users size={14} /> {plan.maxUsers === null ? 'Licenças personalizadas' : `${plan.includedLicenses ?? plan.maxUsers} licença${(plan.includedLicenses ?? plan.maxUsers) === 1 ? '' : 's'} incluídas`}</span>{!available && <small>Disponível para {plan.audience === 'personal' ? 'Perfil Pessoal' : 'Workspace Corporativo'}</small>}</div>
+        <div className="clicko-plan-card__foot"><span><Users size={14} /> {plan.maxUsers === null ? 'Licenças personalizadas' : `${plan.includedLicenses ?? plan.maxUsers} ${(plan.includedLicenses ?? plan.maxUsers) === 1 ? 'licença incluída' : 'licenças incluídas'}`}</span>{!available && <small>Disponível para {plan.audience === 'personal' ? 'Perfil Pessoal' : 'Workspace Corporativo'}</small>}</div>
         {plan.monthlyPrice === null ? <a className="clicko-plan-card__action" href="https://vexelbr.com/#/contato" target="_blank" rel="noopener noreferrer">Falar com atendimento <ArrowRight size={15} /></a> : <button type="button" className="clicko-plan-card__action" disabled={!available || isCurrent} aria-pressed={isSelected} onClick={() => setSelected(plan.id)}>{isCurrent ? 'Plano atual' : !available ? 'Perfil não compatível' : isSelected ? 'Plano selecionado' : 'Escolher plano'}{available && !isCurrent && <ArrowRight size={15} />}</button>}
       </article>;
     })}</div>}</section>
     {activePlan && <section className="clicko-plan-summary" aria-label="Resumo da assinatura"><div><span className="clicko-plan-eyebrow">SUA ESCOLHA</span><h2>{activePlan.name} <span>· {money(activePlan.monthlyPrice)} / mês</span></h2><p>{activePlan.includedLicenses ?? 1} licença{(activePlan.includedLicenses ?? 1) === 1 ? '' : 's'} incluída{(activePlan.includedLicenses ?? 1) === 1 ? '' : 's'} · {allowance(activePlan, 'image_generations')} imagens · {allowance(activePlan, 'video_minutes', ' min')} de vídeo</p><small><ShieldCheck size={14} /> O acesso é liberado após a confirmação do pagamento.</small></div><button type="button" disabled={busy} onClick={() => void checkout()}>{busy ? <><ClickoLoader size="small" tone="light" label="Processando pagamento" /> Processando pagamento…</> : <><CreditCard size={16} /> Continuar para pagamento <ArrowRight size={16} /></>}</button></section>}
-    <PlanComparison plans={plans} /><PlanAfterAndFaq />
+    <PlanComparison plans={plans.filter(plan => plan.id !== 'free' || isFree || status?.subscription.status === 'no_plan')} /><PlanAfterAndFaq />
     <footer className="clicko-plan-footer"><span>Clicko — Desenvolvido pela VEXEL</span><nav aria-label="Informações legais"><a href="/terms">Termos de Uso</a><a href="/privacy">Privacidade</a><a href="/support">Ajuda e suporte</a></nav></footer>
   </div></main>;
 }
