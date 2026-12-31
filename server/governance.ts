@@ -270,6 +270,7 @@ export function assertScheduledPublisher(workspaceId: string, actorId: string | 
   const auth = { workspaceId, user };
   assertGovernanceAccess(auth, { permission: 'content.publish' });
   assertGovernanceAccess(auth, { module: 'connected-accounts', socialAccountId: connectionId, clientId });
+  return auth;
 }
 
 export function publicationApprovalStage(workspaceId: string, contentId: string) {

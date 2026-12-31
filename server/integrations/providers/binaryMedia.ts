@@ -27,12 +27,15 @@ export function validateBinaryMedia(account: StoredSocialConnection, request: So
 }
 
 export async function readBinaryMedia(context: ProviderRequestContext, account: StoredSocialConnection, request: SocialPublishRequest) {
-  const url = validateBinaryMedia(account, request);
   if (process.env.CLICKO_DEV_MODE === 'true' || process.env.CLICKO_YOUTUBE_TRIAL === 'true') throw reject();
-  const response = await context.fetch(url, { signal: context.signal, redirect: 'error', credentials: 'omit' });
+  const url = request.libraryUploadId ? null : validateBinaryMedia(account, request);
+  const response = url ? await context.fetch(url, { signal: context.signal, redirect: 'error', credentials: 'omit' })
+    : await context.readLibraryUpload?.(context.signal);
+  if (!response) throw reject();
   const length = Number(response.headers.get('content-length'));
   const type = response.headers.get('content-type')?.split(';')[0];
-  const expected = /\.mp4$/i.test(url) ? 'video/mp4' : /\.png$/i.test(url) ? 'image/png' : 'image/jpeg';
+  const expected = url ? (/\.mp4$/i.test(url) ? 'video/mp4' : /\.png$/i.test(url) ? 'image/png' : 'image/jpeg')
+    : request.kind === 'image' ? (type === 'image/png' ? 'image/png' : 'image/jpeg') : 'video/mp4';
   if (response.status !== 200 || !response.body || type !== expected || !Number.isSafeInteger(length) || length < 1 ||
     length > (type === 'video/mp4' ? 64 : 5) * 1024 * 1024) {
     await response.body?.cancel();

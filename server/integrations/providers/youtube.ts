@@ -1,5 +1,6 @@
 import { providerJson } from '../http';
 import { mediaOrigin, readBinaryMedia } from './binaryMedia';
+import { libraryOrigin } from '../libraryMedia';
 import { SocialIntegrationError } from '../errors';
 import { normalizeSocialAnalytics } from '../analytics';
 import type { SocialProvider } from '../types';
@@ -8,7 +9,7 @@ import { capabilities, configured, postForm, requireToken } from './shared';
 const credentials = () => configured(process.env.GOOGLE_CLIENT_ID, process.env.GOOGLE_CLIENT_SECRET, process.env.GOOGLE_REDIRECT_URI);
 const readonly = 'https://www.googleapis.com/auth/youtube.readonly';
 const upload = 'https://www.googleapis.com/auth/youtube.upload';
-const uploadEnabled = () => !!mediaOrigin() && process.env.YOUTUBE_UPLOAD_ENABLED === 'true' && process.env.CLICKO_YOUTUBE_TRIAL !== 'true';
+const uploadEnabled = () => !!(mediaOrigin() || libraryOrigin()) && process.env.YOUTUBE_UPLOAD_ENABLED === 'true' && process.env.CLICKO_YOUTUBE_TRIAL !== 'true';
 
 export const youtubeProvider: SocialProvider = {
   id: 'youtube',

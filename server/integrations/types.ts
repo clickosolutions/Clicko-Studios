@@ -197,6 +197,7 @@ export type ProviderResource = {
 export type SocialPublishKind = 'text' | 'image' | 'carousel' | 'video' | 'short_video' | 'story' | 'document';
 
 export type SocialPublishRequest = {
+  libraryUploadId?: string;
   kind: SocialPublishKind;
   text?: string;
   title?: string;
@@ -243,6 +244,7 @@ export type SocialAnalytics = {
 export type FetchLike = typeof fetch;
 
 export type ProviderRequestContext = {
+  readLibraryUpload?: (signal: AbortSignal) => Promise<Response>;
   metaPageHint?: string;
   credentials: ProviderCredentials;
   fetch: FetchLike;

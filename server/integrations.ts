@@ -4,6 +4,7 @@ import { Router, type Request, type Response } from 'express';
 import { cookieValue } from './security/cookies';
 import { isDeepStrictEqual } from 'node:util';
 import { validateBinaryMedia } from './integrations/providers/binaryMedia';
+import { prepareLibraryUpload } from './integrations/libraryMedia';
 import { tiktokPrivacyOptions } from './integrations/providers/tiktok';
 import { assertGovernanceAccess, assertScheduledPublisher, authenticate, isFreeSocialWorkspace, permissionOnly, publicationApprovalStage, readGovernanceAccountType, workspaceOwnsClient, type AuthContext } from './governance';
 import { createTokenCipherFromEnvironment, type TokenCipher } from './integrations/crypto';
@@ -314,7 +315,8 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
     }
   }
 
-  async function validateDestination(provider: SocialProvider, connection: StoredSocialConnection, request: SocialPublishRequest) {
+  async function validateDestination(provider: SocialProvider, connection: StoredSocialConnection, request: SocialPublishRequest, auth: AuthContext) {
+    if (request.libraryUploadId) return prepareLibraryUpload(auth, connection, request, fetcher);
     if (provider.id === 'youtube' || (provider.id === 'x' && request.mediaUrls?.length)) validateBinaryMedia(connection, request);
     if (!request.destinationId) return;
     if (provider.resources) {
@@ -381,7 +383,8 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
           if ((connection.clientId || null) !== (job.clientId || null) || (job.clientId && !workspaceOwnsClient(job.ownerId, job.clientId))) {
             throw new SocialIntegrationError('SOCIAL_CLIENT_MISMATCH', 409, 'A conta social não pertence ao cliente selecionado.');
           }
-          try { assertScheduledPublisher(job.ownerId, job.scheduledBy, job.connectionId, job.clientId); }
+          let publisher: AuthContext;
+          try { publisher = assertScheduledPublisher(job.ownerId, job.scheduledBy, job.connectionId, job.clientId); }
           catch { throw new SocialIntegrationError('SOCIAL_PUBLISHER_UNAUTHORIZED', 403, 'A autorização de quem agendou não está mais disponível.'); }
           const approval = publicationApprovalStage(job.ownerId, job.contentId);
           if ((job.approvalId && approval?.id !== job.approvalId) || (approval && approval.stage !== 'approved')) {
@@ -392,7 +395,7 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
           const active = await refreshConnection(owner, provider, connection);
           validatePublishRequest(job.request, active.capabilities, now());
           validateScheduledProviderRequest(active.provider, job.request);
-          await validateDestination(provider, active, job.request);
+          const readLibraryUpload = await validateDestination(provider, active, job.request, publisher);
           const key = job.id;
           const requestHash = sha256(JSON.stringify(job.request));
           const existing = await repository.publication(owner, key);
@@ -412,7 +415,7 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
           const token = { accessToken: requireCipher().decrypt(active.accessTokenEncrypted), scopes: active.scopes };
           const context = providerContext(provider, fetcher);
           if (['instagram', 'threads', 'youtube', 'x'].includes(provider.id)) context.signal = AbortSignal.timeout(120_000);
-          const result = await provider.publish(context, token, active, job.request);
+          const result = await provider.publish({ ...context, readLibraryUpload }, token, active, job.request);
           await repository.updatePublication(owner, reserved.id, { status: result.status, providerPostId: result.providerPostId }, new Date(now()).toISOString());
           await repository.updateScheduled(owner, job.id, { status: result.status, providerPostId: result.providerPostId }, new Date(now()).toISOString());
           console.info('SOCIAL_SCHEDULE_EVENT', { publicationId: job.id, socialAccountId: job.connectionId, workspaceId: job.ownerId, provider: connection.provider, status: result.status });
@@ -656,8 +659,8 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
       if (req.body?.request?.scheduledAt) throw new SocialIntegrationError('SOCIAL_SCHEDULE_INVALID', 400, 'Informe o horário somente no campo de agendamento da Clicko.');
       const request = validatePublishRequest(req.body?.request, connection.capabilities, now());
       validateScheduledProviderRequest(connection.provider, request);
-      await validateDestination(provider, connection, request);
-      if (!request.text?.trim() && !request.mediaUrls?.length && !request.providerAssetIds?.length) {
+      await validateDestination(provider, connection, request, req.auth!);
+      if (!request.libraryUploadId && !request.text?.trim() && !request.mediaUrls?.length && !request.providerAssetIds?.length) {
         throw new SocialIntegrationError('SOCIAL_CONTENT_INVALID', 422, 'Informe texto ou mídia válida para a publicação.');
       }
       const approval = publicationApprovalStage(req.auth!.workspaceId, contentId);
@@ -831,7 +834,7 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
       const connection = await refreshConnection(owner, provider, stored);
       const request = validatePublishRequest(input, connection.capabilities, now());
       const token = { accessToken: requireCipher().decrypt(connection.accessTokenEncrypted), scopes: connection.scopes };
-      await validateDestination(provider, connection, request);
+      const readLibraryUpload = await validateDestination(provider, connection, request, req.auth!);
       const requestHash = sha256(JSON.stringify(request));
       const existing = await repository.publication(owner, idempotencyKey);
       if (existing) {
@@ -846,7 +849,7 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
       claimedId = claimed.id;
       const context = providerContext(provider, fetcher);
       if (['instagram', 'threads', 'youtube', 'x'].includes(provider.id)) context.signal = AbortSignal.timeout(120_000);
-      const result = await provider.publish(context, token, connection, request);
+      const result = await provider.publish({ ...context, readLibraryUpload }, token, connection, request);
       await repository.updatePublication(owner, claimed.id, { status: result.status, providerPostId: result.providerPostId, errorCode: undefined }, new Date(now()).toISOString());
       return res.status(201).json({ ...result, replayed: false });
     } catch (error) {

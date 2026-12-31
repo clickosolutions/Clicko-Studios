@@ -15,6 +15,10 @@ LinkedIn e Pinterest permanecem suspensos. Estes são caminhos de código e não
 
 ## Verificação local
 
+**Biblioteca privada (X e YouTube)**: a opção de uploads no Calendário utiliza o serviço existente da Biblioteca, configurado por CLICKO_STUDIOS_ORIGIN e CLICKO_STUDIOS_BRIDGE_SECRET. Para esses uploads não é preciso exportar o arquivo para um bucket público. O agendamento guarda apenas a referência do upload, sem URL assinada ou token do usuário. A leitura revalida o autor, o ambiente, o cliente, a presença no catálogo ativo e o tamanho recebido. A conta precisa manter a autorização e o arquivo deve permanecer disponível até o envio. Isso não torna a Biblioteca acessível às redes que exigem download por URL. Não habilitar o worker sem uma revisão prévia dos trabalhos e das permissões.
+
+**Alternativa via CDN**: as instruções a seguir são para links externos e não para os uploads privados.
+
 Para os envios binários, configurar SOCIAL_MEDIA_ORIGIN com a origem HTTPS de um bucket dedicado e controlado pela Clicko, sem redirecionamentos ou cookies. O formato estrito é /social/{personal ou workspace}/{id do workspace}/{identificador}.mp4 (ou .jpg, .jpeg e .png no X). Não use uma origem compartilhada com gravação pública. O servidor valida tipo e tamanho declarado e efetivo (máximo de 64 MiB por vídeo, 5 MiB por imagem), sem encaminhar credenciais para o bucket. É necessário provisionar o armazenamento e a exportação da Biblioteca para esse caminho. Para o YouTube habilitar YOUTUBE_UPLOAD_ENABLED=true somente após aprovação e consentimento; para X verificar media.write em X_SCOPES caso use escopos personalizados. Não ampliar permissões de sessões anteriores. Um vídeo privado processado não é um vídeo público.
 
 - npm.cmd run lint, npm.cmd run build, npm.cmd test. Os testes de contrato não acionam provedores externos.

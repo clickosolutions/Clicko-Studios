@@ -24,6 +24,7 @@ import { calendarIncludesDate, calendarPeriodBounds, calendarPeriodDates, calend
 import { ClickoLoader } from './ClickoLoader';
 import { createRequestGuard } from '../utils/requestGuard';
 import { calendarPublishRequest } from '../operations/publicationRequest';
+import { studioLibraryApi, type LibraryUpload } from './library/studioLibrary';
 import { PublishedHistory, type ConfirmedPublication } from './PublishedHistory';
 import { KlicSymbol } from './KlicSymbol';
 import { klicPageScope, useKlicPageDetails, type KlicPageDetails } from '../klic/pageContext';
@@ -343,6 +344,7 @@ export const EditorialCalendarView: React.FC<EditorialCalendarViewProps> = ({ po
       responsibleId: responsible?.id, responsibleName: responsible?.name, campaignId: form.campaignId || undefined,
       strategyId: form.campaignId || undefined, assetIds: form.assetIds, socialAccountIds: form.accountIds,
       youtubePrivacy: form.youtubePrivacy,
+      ...(form.status === 'scheduled' && form.upload ? { libraryUploadId: form.upload.id, libraryUploadType: form.upload.kind } : {}),
       tiktokPrivacy: form.privacy, ...(mediaUrl ? form.mediaType === 'video' ? { videoUrl: mediaUrl } : { imageUrl: mediaUrl } : {}),
       clientId: form.clientId || undefined, tiktokConsentConfirmed: form.tiktokConsent, origin: 'manual', contextRevision: contextSnapshot.revision,
       history: [{ id: `post-history-${Date.now()}`, action: 'created', detail: needsApproval ? 'Conteúdo criado e enviado para aprovação' : 'Conteúdo criado pelo Calendário', actorName: currentUser?.name || 'Usuário', createdAt }],
@@ -695,7 +697,7 @@ function ListView({ posts, onOpen }: { posts: Post[]; onOpen: (post: Post) => vo
   return <div className="overflow-hidden rounded-xl border border-white/[0.06] bg-[rgba(128,128,128,0.14)]">{sorted.length ? sorted.map((post) => <button key={post.id} onClick={() => onOpen(post)} className="grid w-full grid-cols-[92px_1fr_auto] items-center gap-3 border-b border-white/[0.045] px-4 py-3 text-left last:border-0 hover:bg-white/[0.018] sm:grid-cols-[125px_1fr_110px_130px]"><span className="text-[8px] text-[#808080]">{post.scheduledAt ? new Date(post.scheduledAt).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }) : 'Sem data'}<strong className="ml-1 font-medium text-[rgba(255,255,255,0.72)]">{scheduledTime(post)}</strong></span><span className="min-w-0"><strong className="block truncate text-[9px] font-medium text-white">{post.title}</strong><span className="mt-1 block truncate text-[8px] text-[#808080]">{formatPlatform(post.platform)} · {formatName(post.format)} · {post.responsibleName || post.author}</span></span><span className="hidden text-[8px] text-[#808080] sm:block">{post.channels?.length || 1} canal(is)</span><span className={`justify-self-end rounded-full px-2 py-1 text-[7px] ${statusStyle[post.status]}`}>{postStatusLabel[post.status]}</span></button>) : <div className="p-10 text-center text-[9px] text-[#808080]">Nenhum conteúdo encontrado.</div>}</div>;
 }
 
-type CreationForm = { title: string; copy: string; date: string; time: string; channels: SocialPlatform[]; accountIds: string[]; clientId: string; format: PostFormat; status: Extract<PostStatus, 'draft' | 'in_production' | 'scheduled'>; responsibleId: string; campaignId: string; assetIds: string[]; requiresApproval: boolean; tiktokConsent: boolean; privacy?: string; youtubePrivacy?: string; mediaUrl?: string; mediaType?: string };
+type CreationForm = { title: string; copy: string; date: string; time: string; channels: SocialPlatform[]; accountIds: string[]; clientId: string; format: PostFormat; status: Extract<PostStatus, 'draft' | 'in_production' | 'scheduled'>; responsibleId: string; campaignId: string; assetIds: string[]; requiresApproval: boolean; tiktokConsent: boolean; privacy?: string; youtubePrivacy?: string; mediaUrl?: string; mediaType?: string; upload?: { id: string; kind: 'image' | 'video' } };
 
 const privacyLabels: Record<string, string> = { SELF_ONLY: 'Só eu', MUTUAL_FOLLOW_FRIENDS: 'Amigos', FOLLOWER_OF_CREATOR: 'Seguidores', PUBLIC_TO_EVERYONE: 'Todos' };
 
@@ -706,6 +708,25 @@ function CreatePanel({ form, setForm, connectedPlatforms, connectedAccounts, cli
   const tiktokId = form.status === 'scheduled' && form.channels.includes('tiktok')
     ? connectedAccounts.find(item => item.platform === 'tiktok' && form.accountIds.includes(item.id))?.id : undefined;
   const [privacyOptions, setPrivacyOptions] = React.useState<string[]>([]);
+  const uploadTarget = form.status === 'scheduled' && form.channels.length === 1 && ['x','youtube'].includes(form.channels[0]) ? form.channels[0] : null;
+  const [uploads, setUploads] = React.useState<LibraryUpload[]>([]);
+  const [uploadHint, setUploadHint] = React.useState('');
+  React.useEffect(() => {
+    setUploads([]);
+    setForm(current => current.upload ? { ...current, upload: undefined } : current);
+    if (!uploadTarget) return;
+    const controller = new AbortController();
+    setUploadHint('Consultando arquivos…');
+    void studioLibraryApi({ workspaceId: activeWorkspace.id, clientId: form.clientId || undefined }, 'library')
+      .uploads(controller.signal).then(items => {
+        if (controller.signal.aborted) return;
+        const allowed = items.filter(item => !item.trashed && (!item.linkedClient || item.linkedClient === form.clientId) &&
+          (item.mediaType === 'video/mp4' || (uploadTarget === 'x' && ['image/jpeg','image/png'].includes(item.mediaType || ''))));
+        setUploads(allowed);
+        setUploadHint(allowed.length ? 'Selecionar arquivo' : 'Nenhum upload compatível');
+      }).catch(() => { if (!controller.signal.aborted) setUploadHint('Biblioteca indisponível'); });
+    return () => controller.abort();
+  }, [uploadTarget, activeWorkspace.id, form.clientId, setForm]);
   const [privacyMessage, setPrivacyMessage] = React.useState('Consultando o TikTok…');
   React.useEffect(() => {
     setPrivacyOptions([]);
@@ -734,7 +755,16 @@ function CreatePanel({ form, setForm, connectedPlatforms, connectedAccounts, cli
       <div className="grid grid-cols-2 gap-3"><Field label="Formato"><select value={form.format} onChange={(event) => setForm((current) => ({ ...current, format: event.target.value as PostFormat }))}>{formats.map((format) => <option key={format.id} value={format.id}>{format.label}</option>)}</select></Field><Field label="Etapa"><select value={form.status} onChange={(event) => setForm((current) => ({ ...current, status: event.target.value as CreationForm['status'] }))}><option value="draft">Rascunho</option><option value="in_production">Em produção</option><option value="scheduled">Agendado</option></select></Field></div>
       <div className="grid grid-cols-2 gap-3"><Field label="Data"><input type="date" value={form.date} onChange={(event) => setForm((current) => ({ ...current, date: event.target.value }))} /></Field><Field label="Horário"><input type="time" value={form.time} onChange={(event) => setForm((current) => ({ ...current, time: event.target.value }))} /></Field></div>
       <p className="text-xs opacity-75">Horário local · {Intl.DateTimeFormat().resolvedOptions().timeZone}</p>
-      {form.status === 'scheduled' && (!form.assetIds.length || form.mediaUrl) && <div className="flex flex-wrap gap-2">
+      {uploadTarget && <Field label="Uploads privados da Biblioteca">
+        <select value={form.upload?.id || ''} disabled={!uploads.length} onChange={event => {
+          const item = uploads.find(row => row.id === event.target.value);
+          setForm(current => ({ ...current, assetIds: [], mediaUrl: '', upload: item ? { id: item.id, kind: item.mediaType === 'video/mp4' ? 'video' : 'image' } : undefined }));
+        }}>
+          <option value="">{uploadHint}</option>
+          {uploads.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
+        </select>
+      </Field>}
+      {!form.upload && form.status === 'scheduled' && (!form.assetIds.length || form.mediaUrl) && <div className="flex flex-wrap gap-2">
         <Field label="Link direto da mídia (opcional)"><input type="url" placeholder="https://…" value={form.mediaUrl || ''} onChange={event => setForm(current => ({ ...current, mediaUrl: event.target.value, tiktokConsent: false }))} /></Field>
         {form.mediaUrl && <Field label="Tipo"><select value={form.mediaType || 'image'} onChange={event => setForm(current => ({ ...current, mediaType: event.target.value, tiktokConsent: false }))}><option value="image">Imagem</option><option value="video">Vídeo</option></select></Field>}
         <p className="text-xs opacity-75">O arquivo precisa estar acessível à rede no horário da publicação. Não use links com senhas ou tokens.</p>

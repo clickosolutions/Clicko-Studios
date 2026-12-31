@@ -1,12 +1,13 @@
 import { providerJson } from '../http';
 import { mediaOrigin, uploadX } from './binaryMedia';
+import { libraryOrigin } from '../libraryMedia';
 import { normalizeSocialAnalytics } from '../analytics';
 import { SocialIntegrationError } from '../errors';
 import type { SocialProvider } from '../types';
 import { basic, capabilities, configured, hasAny, requireToken, scopeList } from './shared';
 
 const defaultScopes = ['tweet.read', 'tweet.write', 'users.read', 'offline.access'];
-const requestedScopes = () => scopeList(process.env.X_SCOPES || (mediaOrigin() ? [...defaultScopes, 'media.write'] : defaultScopes).join(' '));
+const requestedScopes = () => scopeList(process.env.X_SCOPES || (mediaOrigin() || libraryOrigin() ? [...defaultScopes, 'media.write'] : defaultScopes).join(' '));
 const credentials = () => configured(process.env.X_CLIENT_ID, process.env.X_CLIENT_SECRET, process.env.X_REDIRECT_URI);
 
 async function tokenRequest(fetcher: typeof fetch, auth: { clientId: string; clientSecret: string }, values: Record<string, string>, signal: AbortSignal) {
@@ -69,7 +70,7 @@ export const xProvider: SocialProvider = {
     const text = request.text?.trim();
     if (!text && request.kind === 'text') throw new SocialIntegrationError('SOCIAL_TEXT_REQUIRED', 422, 'Informe o texto da publicação.');
     const payload: Record<string, unknown> = text ? { text } : {};
-    if (request.mediaUrls?.length) {
+    if (request.mediaUrls?.length || request.libraryUploadId) {
       if (!token.scopes.includes('media.write') || request.kind === 'text') throw new SocialIntegrationError('SOCIAL_PERMISSION_INSUFFICIENT', 403, 'Autorize o envio de mídia no X.');
       payload.media = { media_ids: [await uploadX(context, token.accessToken, account, request)] };
     } else if (request.providerAssetIds?.length) payload.media = { media_ids: request.providerAssetIds };

@@ -704,6 +704,8 @@ export interface Post {
   tiktokConsentConfirmed?: boolean;
   tiktokPrivacy?: string;
   youtubePrivacy?: string;
+  libraryUploadId?: string;
+  libraryUploadType?: 'image' | 'video';
   publicationError?: string;
   history?: Array<{
     id: string;

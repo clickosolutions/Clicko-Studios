@@ -11,7 +11,7 @@ export function supportsClickoScheduling(connection: StoredSocialConnection) {
 }
 
 export function validateScheduledProviderRequest(provider: SocialProviderId, request: SocialPublishRequest) {
-  const media = request.mediaUrls || [];
+  const media = request.libraryUploadId ? [request.libraryUploadId] : request.mediaUrls || [];
   if (request.kind === 'text' ? media.length !== 0 || !request.text?.trim() : request.kind !== 'carousel' && media.length !== 1) {
     throw new SocialIntegrationError('SOCIAL_MEDIA_REQUIRED', 422, 'Use texto sem anexos ou uma única mídia compatível com o formato.');
   }

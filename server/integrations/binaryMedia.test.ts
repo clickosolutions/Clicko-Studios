@@ -2,7 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { youtubeProvider } from './providers/youtube';
 import { xProvider } from './providers/x';
-import { validateBinaryMedia } from './providers/binaryMedia';
+import { validateBinaryMedia, readBinaryMedia } from './providers/binaryMedia';
+import { prepareLibraryUpload } from './libraryMedia';
+import { createGovernanceRouter, assertScheduledPublisher } from '../governance';
 import type { ProviderRequestContext, StoredSocialConnection, SocialPublishRequest } from './types';
 
 const origin = 'https://cdn.example.test';
@@ -14,6 +16,36 @@ const context = (fetch: typeof globalThis.fetch): ProviderRequestContext => ({
   fetch, credentials: { clientId: 'test', clientSecret: 'test', redirectUri: 'http://localhost/' }, signal: AbortSignal.timeout(3000),
 });
 const video = () => new Response('clip', { headers: { 'Content-Type': 'video/mp4', 'Content-Length': '4' } });
+
+test('private library delivery rechecks the tenant, client, trash and actual streamed size', async t => {
+  const previous = process.env;
+  process.env = { ...previous, CLICKO_STUDIOS_ORIGIN: 'https://library.example.test',
+    CLICKO_STUDIOS_BRIDGE_SECRET: 'test-only-bridge-secret-for-local-fixtures', CLICKO_DEV_MODE: 'false', CLICKO_YOUTUBE_TRIAL: 'false' };
+  t.after(() => { process.env = previous; });
+  createGovernanceRouter({ dataFile: null });
+  const auth = assertScheduledPublisher('ws-1', 'usr-master', 'social-1');
+  const destination = { ...account, provider: 'youtube' as const, id: 'social-1', ownerId: 'ws-1', ownerType: 'workspace' as const };
+  const input = { ...request, mediaUrls: undefined, libraryUploadId: 'upload-1' };
+  let item = { id: 'upload-1', mediaType: 'video/mp4', sizeBytes: 4, linkedClient: '', trashed: false };
+  let bytes = 'clip';
+  const transport: typeof fetch = async (url, init) => {
+    assert.equal(init?.redirect, 'error');
+    assert.match(new Headers(init?.headers).get('authorization') || '', /^Bearer /);
+    if (String(url).endsWith('/uploads')) return Response.json([item]);
+    assert.equal(String(url), 'https://library.example.test/api/v1/studios/v1/library/uploads/upload-1/content');
+    return new Response(bytes, { headers: { 'Content-Type': item.mediaType } });
+  };
+  const resolve = () => prepareLibraryUpload(auth, destination, input, transport);
+  const read = async () => readBinaryMedia({ ...context(transport), readLibraryUpload: await resolve() }, destination, input);
+  assert.equal((await read()).bytes.toString(), 'clip');
+  bytes = 'oversized';
+  await assert.rejects(read(), /SOCIAL_MEDIA_URL_INVALID/);
+  item.trashed = true;
+  await assert.rejects(resolve(), /SOCIAL_LIBRARY_UNAVAILABLE/);
+  item = { ...item, trashed: false, linkedClient: 'other-client' };
+  await assert.rejects(resolve(), /SOCIAL_LIBRARY_UNAVAILABLE/);
+  await assert.rejects(prepareLibraryUpload(auth, account, input, transport), /SOCIAL_LIBRARY_UNAVAILABLE/);
+});
 
 test('binary delivery enforces storage, channel identity, scoped consent and completion', async t => {
   const previous = process.env;
