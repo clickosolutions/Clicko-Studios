@@ -110,7 +110,11 @@ export const AnalyticsView: React.FC<{ onOpenStudio?: () => void; onNavigate?: (
   const [granularity, setGranularity] = React.useState<'daily' | 'weekly' | 'monthly'>('daily');
   const [selected, setSelected] = React.useState<AnalyticsContent | null>(null);
   const focusedMetrics = focusedPublication ? r.contents.find(content => content.id === focusedPublication.id && content.accountId === focusedPublication.account) : undefined;
-  const metrics = availableMetrics(r.points);
+  const metrics = availableMetrics(r.points).filter(key => key !== 'posts' || r.demoMode || r.contents.length > 0);
+  const fallbackMetric = metrics.includes(metric) ? undefined : metrics[0];
+  React.useEffect(() => {
+    if (fallbackMetric) setMetric(fallbackMetric);
+  }, [fallbackMetric]);
   const anomalies = React.useMemo(() => detectContentAnomalies(r.contents), [r.contents]);
   const change = r.compare ? percentChange(r.totals[metric], r.priorTotals[metric]) : null;
   const dateRange = `${formatDate(r.start)} — ${formatDate(r.end)}`;
@@ -136,6 +140,7 @@ export const AnalyticsView: React.FC<{ onOpenStudio?: () => void; onNavigate?: (
     <header className="aw-header"><div><div className="aw-heading-line"><h1>Analytics</h1>{r.demoMode && <span className="aw-demo-label">Demonstração</span>}</div><p>Entenda os resultados. Encontre seu próximo passo.</p></div><div className="aw-header-actions">{r.demoMode ? <button className="aw-button" onClick={() => r.changeSource(false)}>Sair da demonstração</button> : <>{r.dataset && <button className="aw-button" disabled={r.refreshing} onClick={() => void r.refresh()}>{r.refreshing ? <ClickoLoader size="tiny" label="Atualizando Analytics" /> : <RefreshCw />}{r.refreshing ? 'Atualizando' : 'Atualizar'}</button>}<button className="aw-button" onClick={() => onNavigate?.('connected-accounts')}><Link2 />Conexões</button></>}</div></header>
     {!r.dataset ? <section className="aw-connect"><span className="aw-connect-icon"><BarChart3 /></span><span className="aw-eyebrow">Seus resultados, em perspectiva</span><h2>Uma visão clara de tudo<br />que o seu conteúdo alcança.</h2><p>Conecte suas redes para acompanhar desempenho, comparar períodos e descobrir quais conteúdos fazem a diferença.</p><div><button className="aw-button aw-primary" onClick={() => onNavigate?.('connected-accounts')}>Conectar uma conta<ArrowRight /></button></div><footer><span><Eye />Alcance e audiência</span><span><Activity />Interações</span><span><FileText />Conteúdo</span></footer></section> : <>
       <ReportFilters report={r} />
+      {!r.demoMode && <p className="aw-feedback">Seguidores e visualizações do canal são totais na data da coleta, não ganhos do período. Use Atualizar para obter a leitura atual.</p>}
       <nav className="aw-tabs" aria-label="Áreas do Analytics">{(Object.keys(sectionNames) as Section[]).map(item => <button type="button" key={item} aria-current={section === item ? 'page' : undefined} onClick={() => setSection(item)}>{sectionNames[item]}</button>)}<span>{r.networks.length} {r.networks.length === 1 ? 'conta' : 'contas'}{synced && !r.demoMode ? ` · ${new Date(synced).toLocaleDateString('pt-BR')}` : ''}</span></nav>
       {focusedPublication && !focusedMetrics && <p role="status" className="aw-feedback">Ainda não há métricas específicas disponíveis para “{focusedPublication.title}”. Os dados aparecerão quando a rede social os disponibilizar para esta conta.</p>}
       {r.refreshError && <p role="alert" className="aw-feedback">{r.refreshError}<button className="aw-text-button" onClick={() => void r.refresh()}>Tentar novamente</button></p>}

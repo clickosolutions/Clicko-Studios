@@ -172,7 +172,7 @@ export function buildConnectedDataset(accounts: ConnectedAccount[], _posts: Post
       network: account.platform,
       source: 'connected',
       connected: true,
-      lastSync: account.lastSync,
+      lastSync: account.analytics?.updatedAt,
       bestTime: account.bestTime,
       points: account.analytics?.points.length ? account.analytics.points.map((point) => ({
         date: point.date,

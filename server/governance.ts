@@ -264,6 +264,14 @@ export function assertClientOperation(auth: AuthContext, clientId: string) {
   return client;
 }
 
+export function assertScheduledPublisher(workspaceId: string, actorId: string | undefined, connectionId: string, clientId?: string) {
+  const user = users.find(item => item.workspaceId === workspaceId && item.id === actorId);
+  if (!user) throw new Error('MEMBERSHIP_INACTIVE');
+  const auth = { workspaceId, user };
+  assertGovernanceAccess(auth, { permission: 'content.publish' });
+  assertGovernanceAccess(auth, { module: 'connected-accounts', socialAccountId: connectionId, clientId });
+}
+
 export function publicationApprovalStage(workspaceId: string, contentId: string) {
   const item = approvals.find(approval => approval.workspaceId === workspaceId && approval.contentId === contentId);
   return item ? { id: item.id, stage: item.stage } : null;

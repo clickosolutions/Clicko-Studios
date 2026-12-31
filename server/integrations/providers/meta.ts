@@ -1,7 +1,8 @@
+import { profileAnalytics } from '../analytics';
 import { providerJson } from '../http';
 import { SocialIntegrationError } from '../errors';
 import type { ProviderAccount, ProviderRequestContext, ProviderTokenSet, SocialProvider } from '../types';
-import { capabilities, configured, expiresAt, hasAny, requireToken, scopeList } from './shared';
+import { awaitMediaContainer, capabilities, configured, expiresAt, hasAny, requireToken, scopeList } from './shared';
 
 type MetaPage = {
   id?: string;
@@ -257,6 +258,17 @@ const base = (id: 'instagram' | 'facebook', label: string, additionalScopes: str
   // can share it; disconnect only the selected stored connection in Clicko.
 });
 
+const accountStatistics: NonNullable<SocialProvider['analytics']> = async ({ fetch, signal }, token, account, range) => {
+  const direct = account.provider === 'instagram' && account.providerMetadata.login === 'instagram';
+  const fields = account.provider === 'facebook' ? 'id,followers_count,fan_count'
+    : direct ? 'id,user_id,followers_count,media_count' : 'id,followers_count,media_count';
+  const endpoint = direct ? instagramGraph() + '/me' : graph() + '/' + encodeURIComponent(account.providerAccountId);
+  const data = await providerJson<Record<string, unknown>>(fetch, endpoint + '?fields=' + fields,
+    { headers: { Authorization: `Bearer ${token.accessToken}` }, signal, redirect: 'error' });
+  return profileAnalytics(range, account.providerAccountId, direct ? data.user_id || data.id : data.id,
+    data, 'followers_count', ['fan_count', 'media_count']);
+};
+
 export const facebookProvider: SocialProvider = {
   ...base('facebook', 'Facebook', ['pages_manage_posts', 'pages_manage_engagement']),
   accounts: async (context, token) => {
@@ -272,6 +284,7 @@ export const facebookProvider: SocialProvider = {
     });
     return page.id && page.name ? { id: page.id, username: page.username, displayName: page.name, avatarUrl: page.picture?.data?.url, accountType: 'page' } : null;
   },
+  analytics: accountStatistics,
   publish: async ({ fetch, signal }, token, account, request) => {
     const mediaUrl = request.mediaUrls?.[0];
     let endpoint = `${graph()}/${encodeURIComponent(account.providerAccountId)}/feed`;
@@ -312,6 +325,7 @@ export const facebookProvider: SocialProvider = {
 
 export const instagramProvider: SocialProvider = {
   ...base('instagram', 'Instagram', ['instagram_content_publish', 'instagram_manage_insights', 'instagram_manage_comments']),
+  analytics: accountStatistics,
   accounts: async (context, token) => {
     const { pages, profiles } = await authorizedAssets(context, token, true);
     if (profiles) return profiles;
@@ -361,6 +375,7 @@ export const instagramProvider: SocialProvider = {
       }
       else throw new SocialIntegrationError('SOCIAL_FORMAT_UNSUPPORTED', 422, 'Este formato não é aceito pelo Instagram nesta conexão.');
       creationId = await createContainer(values);
+      if (values.video_url) await awaitMediaContainer({ fetch, signal }, endpoint, creationId, token.accessToken, 'status_code');
     }
     const published = await providerJson<{ id?: string }>(fetch, `${endpoint}/${encodeURIComponent(account.providerAccountId)}/media_publish`, {
       method: 'POST', headers: { Authorization: `Bearer ${token.accessToken}`, 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -371,7 +386,7 @@ export const instagramProvider: SocialProvider = {
   },
   capabilities: scopes => capabilities({
     canReadProfile: scopes.includes('instagram_basic'),
-    canReadAnalytics: scopes.includes('instagram_manage_insights'),
+    canReadAnalytics: hasAny(scopes, ['instagram_basic', 'instagram_manage_insights']),
     canPublishImage: scopes.includes('instagram_content_publish'),
     canPublishCarousel: scopes.includes('instagram_content_publish'),
     canPublishVideo: scopes.includes('instagram_content_publish'),
@@ -435,6 +450,7 @@ export const instagramLoginProvider: SocialProvider = {
   refresh: (context, token) => longInstagramToken(context, token, true),
   accounts: async (context, token) => [await instagramMe(context, token)],
   account: instagramMe,
+  analytics: instagramProvider.analytics,
   publish: instagramProvider.publish,
   capabilities: scopes => instagramProvider.capabilities(scopes.map(scope => scope.replace(/^instagram_business_/, 'instagram_'))),
 };

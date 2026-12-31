@@ -77,7 +77,7 @@ function connectionHint(platform: PlatformDefinition, direct: boolean, linked: b
     : linked ? 'Confira o perfil autorizado pela Meta ou escolha outro.'
       : 'Perfil profissional via Página do Facebook';
   if (platform.id === 'facebook') return 'Página que você administra';
-  if (platform.id === 'youtube') return 'Escolha a conta Google do canal. Acesso somente para leitura.';
+  if (platform.id === 'youtube') return 'Escolha a conta Google do canal e confira as permissões solicitadas.';
   return `Autorize o acesso no ${platform.name}.`;
 }
 

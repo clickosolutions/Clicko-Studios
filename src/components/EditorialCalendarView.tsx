@@ -138,7 +138,7 @@ export const EditorialCalendarView: React.FC<EditorialCalendarViewProps> = ({ po
     setPublicationJobs([]); setPublicationHistoryError(false); setPublicationHistoryLoading(canReadConnections);
     return () => { calendarScope.current = ''; moveGuard.current.invalidate(); };
   }, [activeWorkspace.id, canReadConnections]);
-  const [form, setForm] = React.useState({
+  const [form, setForm] = React.useState<CreationForm>({
     title: '', copy: '', date: dateKey(new Date()), time: '09:00', channels: [] as SocialPlatform[], format: 'post' as PostFormat,
     status: 'draft' as Extract<PostStatus, 'draft' | 'in_production' | 'scheduled'>, responsibleId: currentUser?.id || '', campaignId: activeCampaign?.id || '',
     assetIds: [] as string[], accountIds: [] as string[], clientId: activeClient?.id || '', requiresApproval: false, tiktokConsent: false,
@@ -321,7 +321,20 @@ export const EditorialCalendarView: React.FC<EditorialCalendarViewProps> = ({ po
     if (form.status === 'scheduled' && Date.parse(scheduledAt) <= Date.now()) return setNotice({ tone: 'error', text: 'Escolha uma data futura para agendar.' });
     const responsible = users.find((user) => user.id === form.responsibleId) || currentUser;
     const needsApproval = environmentMode === 'company' && ((Boolean(workspace?.settings.requireApproval) && (!canApprove || form.requiresApproval)) || (form.status === 'scheduled' && !canPublish));
-    const postId = `post-${Date.now()}`;
+    const mediaUrl = form.status === 'scheduled' ? form.mediaUrl?.trim() : undefined;
+    if (mediaUrl) {
+      try {
+        const url = new URL(mediaUrl);
+        if (!mediaUrl.startsWith('https://') || url.username || url.password || form.assetIds.length) throw new Error();
+      } catch { return setNotice({ tone: 'error', text: 'Use um link HTTPS direto sem credenciais ou escolha materiais da Biblioteca, não ambos.' }); }
+    }
+    if (form.channels.includes('tiktok') && form.status === 'scheduled' && (!form.privacy || !form.tiktokConsent)) {
+      return setNotice({ tone: 'error', text: 'Escolha a privacidade do vídeo e confirme o envio ao TikTok.' });
+    }
+    if (form.status === 'scheduled' && form.channels.includes('youtube') && !form.youtubePrivacy) {
+      return setNotice({ tone: 'error', text: 'Selecione a visibilidade no YouTube.' });
+    }
+    const postId = 'post-' + crypto.randomUUID();
     const createdAt = new Date().toISOString();
     const post: Post = {
       id: postId, workspaceId: activeWorkspace.id, title: form.title.trim(), copy: form.copy.trim(), hashtags: [],
@@ -329,6 +342,8 @@ export const EditorialCalendarView: React.FC<EditorialCalendarViewProps> = ({ po
       status: needsApproval ? 'pending_approval' : form.status, author: currentUser?.name || 'Usuário', createdAt,
       responsibleId: responsible?.id, responsibleName: responsible?.name, campaignId: form.campaignId || undefined,
       strategyId: form.campaignId || undefined, assetIds: form.assetIds, socialAccountIds: form.accountIds,
+      youtubePrivacy: form.youtubePrivacy,
+      tiktokPrivacy: form.privacy, ...(mediaUrl ? form.mediaType === 'video' ? { videoUrl: mediaUrl } : { imageUrl: mediaUrl } : {}),
       clientId: form.clientId || undefined, tiktokConsentConfirmed: form.tiktokConsent, origin: 'manual', contextRevision: contextSnapshot.revision,
       history: [{ id: `post-history-${Date.now()}`, action: 'created', detail: needsApproval ? 'Conteúdo criado e enviado para aprovação' : 'Conteúdo criado pelo Calendário', actorName: currentUser?.name || 'Usuário', createdAt }],
     };
@@ -680,11 +695,35 @@ function ListView({ posts, onOpen }: { posts: Post[]; onOpen: (post: Post) => vo
   return <div className="overflow-hidden rounded-xl border border-white/[0.06] bg-[rgba(128,128,128,0.14)]">{sorted.length ? sorted.map((post) => <button key={post.id} onClick={() => onOpen(post)} className="grid w-full grid-cols-[92px_1fr_auto] items-center gap-3 border-b border-white/[0.045] px-4 py-3 text-left last:border-0 hover:bg-white/[0.018] sm:grid-cols-[125px_1fr_110px_130px]"><span className="text-[8px] text-[#808080]">{post.scheduledAt ? new Date(post.scheduledAt).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }) : 'Sem data'}<strong className="ml-1 font-medium text-[rgba(255,255,255,0.72)]">{scheduledTime(post)}</strong></span><span className="min-w-0"><strong className="block truncate text-[9px] font-medium text-white">{post.title}</strong><span className="mt-1 block truncate text-[8px] text-[#808080]">{formatPlatform(post.platform)} · {formatName(post.format)} · {post.responsibleName || post.author}</span></span><span className="hidden text-[8px] text-[#808080] sm:block">{post.channels?.length || 1} canal(is)</span><span className={`justify-self-end rounded-full px-2 py-1 text-[7px] ${statusStyle[post.status]}`}>{postStatusLabel[post.status]}</span></button>) : <div className="p-10 text-center text-[9px] text-[#808080]">Nenhum conteúdo encontrado.</div>}</div>;
 }
 
-type CreationForm = { title: string; copy: string; date: string; time: string; channels: SocialPlatform[]; accountIds: string[]; clientId: string; format: PostFormat; status: Extract<PostStatus, 'draft' | 'in_production' | 'scheduled'>; responsibleId: string; campaignId: string; assetIds: string[]; requiresApproval: boolean; tiktokConsent: boolean };
+type CreationForm = { title: string; copy: string; date: string; time: string; channels: SocialPlatform[]; accountIds: string[]; clientId: string; format: PostFormat; status: Extract<PostStatus, 'draft' | 'in_production' | 'scheduled'>; responsibleId: string; campaignId: string; assetIds: string[]; requiresApproval: boolean; tiktokConsent: boolean; privacy?: string; youtubePrivacy?: string; mediaUrl?: string; mediaType?: string };
+
+const privacyLabels: Record<string, string> = { SELF_ONLY: 'Só eu', MUTUAL_FOLLOW_FRIENDS: 'Amigos', FOLLOWER_OF_CREATOR: 'Seguidores', PUBLIC_TO_EVERYONE: 'Todos' };
 
 function CreatePanel({ form, setForm, connectedPlatforms, connectedAccounts, clients, assets, users, campaigns, environmentMode, requiresWorkspaceApproval, toggleChannel, toggleAsset, onClose, onSave, onAdvanced, onNavigate }: {
   form: CreationForm; setForm: React.Dispatch<React.SetStateAction<CreationForm>>; connectedPlatforms: SocialPlatform[]; connectedAccounts: ReturnType<typeof useOperations>['connectedAccounts']; clients: ReturnType<typeof useOperations>['clients']; assets: ReturnType<typeof useOperations>['assets']; users: ReturnType<typeof useGovernance>['users']; campaigns: ReturnType<typeof useOperations>['campaigns']; environmentMode: ReturnType<typeof useGovernance>['environmentMode']; requiresWorkspaceApproval: boolean; toggleChannel: (platform: SocialPlatform) => void; toggleAsset: (id: string) => void; onClose: () => void; onSave: () => void; onAdvanced: () => void; onNavigate: (tab: NavigationTab) => void;
 }) {
+  const { activeWorkspace } = useOperations();
+  const tiktokId = form.status === 'scheduled' && form.channels.includes('tiktok')
+    ? connectedAccounts.find(item => item.platform === 'tiktok' && form.accountIds.includes(item.id))?.id : undefined;
+  const [privacyOptions, setPrivacyOptions] = React.useState<string[]>([]);
+  const [privacyMessage, setPrivacyMessage] = React.useState('Consultando o TikTok…');
+  React.useEffect(() => {
+    setPrivacyOptions([]);
+    setPrivacyMessage('Consultando o TikTok…');
+    setForm(current => ({ ...current, privacy: undefined, tiktokConsent: false }));
+    if (!tiktokId) return;
+    const controller = new AbortController();
+    void fetch('/api/integrations/connections/' + encodeURIComponent(tiktokId) + '/tiktok-privacy', {
+      headers: { 'x-workspace-id': activeWorkspace.id }, signal: controller.signal,
+    }).then(async response => {
+      const data = await response.json();
+      if (controller.signal.aborted) return;
+      if (!response.ok || !data.options?.length) throw new Error();
+      setPrivacyOptions(data.options);
+      setPrivacyMessage('Escolha a privacidade');
+    }).catch(() => { if (!controller.signal.aborted) setPrivacyMessage('Revise o acesso ao TikTok em Conexões.'); });
+    return () => controller.abort();
+  }, [activeWorkspace.id, tiktokId, setForm]);
   return <div className="fixed inset-0 z-[100] flex justify-end bg-black/70 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="new-content-title"><button className="absolute inset-0" onClick={onClose} aria-label="Fechar criação" /><aside className="relative h-full w-full max-w-[520px] overflow-y-auto border-l border-white/[0.07] bg-[rgba(128,128,128,0.14)] p-5 shadow-2xl sm:p-6">
     <div className="flex items-start justify-between border-b border-white/[0.06] pb-5"><div><p className="text-[9px] uppercase tracking-[0.18em] text-[#FF7F50]">Planejar conteúdo</p><h2 id="new-content-title" className="mt-1.5 text-lg font-semibold text-white">Novo conteúdo</h2><p className="mt-1 text-[9px] text-[#808080]">Defina somente o essencial. Você poderá refinar depois.</p></div><button onClick={onClose} aria-label="Fechar" className="rounded-lg p-2 text-[#808080] hover:bg-white/[0.05] hover:text-white"><X className="h-4 w-4" /></button></div>
     <div className="mt-5 grid grid-cols-2 gap-2"><button onClick={onAdvanced} className="rounded-lg border border-white/[0.06] p-3 text-left hover:border-white/[0.12]"><Plus className="h-4 w-4 text-[#FF7F50]" /><strong className="mt-2 block text-[9px] text-white">Editor completo</strong><span className="mt-1 block text-[7px] text-[#808080]">Criar do zero</span></button><button onClick={() => onNavigate('library')} className="rounded-lg border border-white/[0.06] p-3 text-left hover:border-white/[0.12]"><FolderOpen className="h-4 w-4 text-[#FF7F50]" /><strong className="mt-2 block text-[9px] text-white">Biblioteca</strong><span className="mt-1 block text-[7px] text-[#808080]">Escolher material</span></button></div>
@@ -694,9 +733,22 @@ function CreatePanel({ form, setForm, connectedPlatforms, connectedAccounts, cli
       {form.channels.map(platform => <Field key={platform} label={`Conta ${formatPlatform(platform)}`}><select value={form.accountIds.find(id => connectedAccounts.some(account => account.id === id && account.platform === platform)) || ''} onChange={event => setForm(current => ({ ...current, accountIds: [...current.accountIds.filter(id => !connectedAccounts.some(account => account.id === id && account.platform === platform)), event.target.value] }))}><option value="">Selecione uma conta</option>{connectedAccounts.filter(account => account.platform === platform).map(account => <option key={account.id} value={account.id}>{account.name || account.handle} · {account.handle}</option>)}</select></Field>)}
       <div className="grid grid-cols-2 gap-3"><Field label="Formato"><select value={form.format} onChange={(event) => setForm((current) => ({ ...current, format: event.target.value as PostFormat }))}>{formats.map((format) => <option key={format.id} value={format.id}>{format.label}</option>)}</select></Field><Field label="Etapa"><select value={form.status} onChange={(event) => setForm((current) => ({ ...current, status: event.target.value as CreationForm['status'] }))}><option value="draft">Rascunho</option><option value="in_production">Em produção</option><option value="scheduled">Agendado</option></select></Field></div>
       <div className="grid grid-cols-2 gap-3"><Field label="Data"><input type="date" value={form.date} onChange={(event) => setForm((current) => ({ ...current, date: event.target.value }))} /></Field><Field label="Horário"><input type="time" value={form.time} onChange={(event) => setForm((current) => ({ ...current, time: event.target.value }))} /></Field></div>
+      <p className="text-xs opacity-75">Horário local · {Intl.DateTimeFormat().resolvedOptions().timeZone}</p>
+      {form.status === 'scheduled' && (!form.assetIds.length || form.mediaUrl) && <div className="flex flex-wrap gap-2">
+        <Field label="Link direto da mídia (opcional)"><input type="url" placeholder="https://…" value={form.mediaUrl || ''} onChange={event => setForm(current => ({ ...current, mediaUrl: event.target.value, tiktokConsent: false }))} /></Field>
+        {form.mediaUrl && <Field label="Tipo"><select value={form.mediaType || 'image'} onChange={event => setForm(current => ({ ...current, mediaType: event.target.value, tiktokConsent: false }))}><option value="image">Imagem</option><option value="video">Vídeo</option></select></Field>}
+        <p className="text-xs opacity-75">O arquivo precisa estar acessível à rede no horário da publicação. Não use links com senhas ou tokens.</p>
+      </div>}
       <div className="grid grid-cols-2 gap-3"><Field label="Responsável"><select value={form.responsibleId} onChange={(event) => setForm((current) => ({ ...current, responsibleId: event.target.value }))}>{users.filter((user) => user.status === 'active').map((user) => <option key={user.id} value={user.id}>{user.name}</option>)}</select></Field><Field label="Campanha"><select value={form.campaignId} onChange={(event) => setForm((current) => ({ ...current, campaignId: event.target.value }))}><option value="">Sem campanha</option>{campaigns.map((campaign) => <option key={campaign.id} value={campaign.id}>{campaign.name}</option>)}</select></Field></div>
       <div><span className="mb-2 block text-[8px] text-[#808080]">Materiais da Biblioteca</span>{assets.length ? <div className="max-h-36 space-y-1.5 overflow-y-auto">{assets.slice(0, 10).map((asset) => <button key={asset.id} onClick={() => toggleAsset(asset.id)} className={`flex w-full items-center gap-2 rounded-lg border px-3 py-2 text-left ${form.assetIds.includes(asset.id) ? 'border-[#FF7F50]/25 bg-[#FF7F50]/[0.035]' : 'border-white/[0.05]'}`}><FolderOpen className="h-3.5 w-3.5 text-[#808080]" /><span className="min-w-0 flex-1 truncate text-[8px] text-[rgba(255,255,255,0.72)]">{asset.title}</span>{form.assetIds.includes(asset.id) && <Check className="h-3 w-3 text-[#FF7F50]" />}</button>)}</div> : <p className="rounded-lg border border-dashed border-white/[0.06] p-3 text-[8px] text-[#808080]">Nenhum material disponível.</p>}</div>
       {environmentMode === 'company' && requiresWorkspaceApproval && <label className="flex items-center justify-between rounded-lg border border-white/[0.055] p-3"><span><strong className="block text-[9px] font-medium text-[rgba(255,255,255,0.88)]">Enviar para aprovação</strong><span className="mt-1 block text-[7px] text-[#808080]">Obrigatório para colaboradores; opcional para o administrador.</span></span><input type="checkbox" checked={form.requiresApproval} onChange={(event) => setForm((current) => ({ ...current, requiresApproval: event.target.checked }))} className="accent-[#FF7F50]" /></label>}
+      {form.channels.includes('youtube') && form.status === 'scheduled' && <Field label="Visibilidade no YouTube"><select value={form.youtubePrivacy || ''} onChange={event => setForm(current => ({ ...current, youtubePrivacy: event.target.value }))}>
+        <option value="">Escolha a visibilidade</option><option value="private">Privado</option><option value="unlisted">Não listado</option><option value="public">Público</option>
+      </select></Field>}
+      {tiktokId && <Field label="Quem pode ver no TikTok?"><select value={form.privacy || ''} disabled={!privacyOptions.length} onChange={event => setForm(current => ({ ...current, privacy: event.target.value, tiktokConsent: false }))}>
+        <option value="">{privacyMessage}</option>
+        {privacyOptions.map(option => <option key={option} value={option}>{privacyLabels[option]}</option>)}
+      </select></Field>}
       {form.channels.includes('tiktok') && form.status === 'scheduled' && <label className="flex items-center justify-between rounded-lg border border-white/[0.055] p-3"><span className="text-[9px] text-[rgba(255,255,255,0.88)]">Autorizo o envio deste vídeo ao TikTok no horário escolhido.</span><input type="checkbox" checked={form.tiktokConsent} onChange={event => setForm(current => ({ ...current, tiktokConsent: event.target.checked }))} className="accent-[#FF7F50]" /></label>}
     </div>
     <button onClick={onSave} className="mt-6 h-10 w-full rounded-lg bg-[#FF7F50] text-[10px] font-semibold text-[#000000]">Adicionar ao calendário</button>

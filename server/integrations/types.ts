@@ -117,6 +117,7 @@ export type SocialIntegrationSnapshot = {
 };
 
 export type StoredScheduledPublication = {
+  scheduledBy?: string;
   id: string;
   ownerType: SocialOwnerType;
   ownerId: string;
@@ -263,6 +264,7 @@ export type SocialProvider = {
   refresh?: (context: ProviderRequestContext, refreshToken: string) => Promise<ProviderTokenSet>;
   revoke?: (context: ProviderRequestContext, accessToken: string) => Promise<void>;
   publish?: (context: ProviderRequestContext, token: ProviderTokenSet, account: StoredSocialConnection, request: SocialPublishRequest) => Promise<SocialPublishResult>;
+  publicationStatus?: (context: ProviderRequestContext, token: ProviderTokenSet, operationId: string) => Promise<'processing' | 'published' | 'failed'>;
   analytics?: (context: ProviderRequestContext, token: ProviderTokenSet, account: StoredSocialConnection, range: { from: string; to: string; cursor?: string }) => Promise<SocialAnalytics>;
   capabilities: (scopes: string[]) => SocialCapabilities;
 };

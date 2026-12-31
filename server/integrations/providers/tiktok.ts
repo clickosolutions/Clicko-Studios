@@ -1,9 +1,19 @@
 import { providerJson } from '../http';
+import { profileAnalytics } from '../analytics';
 import { SocialIntegrationError } from '../errors';
-import type { SocialProvider } from '../types';
+import type { ProviderRequestContext, SocialProvider } from '../types';
 import { capabilities, configured, hasAny, postForm, requireToken } from './shared';
 
 const credentials = () => configured(process.env.TIKTOK_CLIENT_KEY, process.env.TIKTOK_CLIENT_SECRET, process.env.TIKTOK_REDIRECT_URI);
+
+export async function tiktokPrivacyOptions({ fetch, signal }: ProviderRequestContext, accessToken: string) {
+  const creator = await providerJson<{ data?: { privacy_level_options?: string[] } }>(fetch, 'https://open.tiktokapis.com/v2/post/publish/creator_info/query/', {
+    method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json; charset=UTF-8' },
+    body: '{}', signal, redirect: 'error',
+  });
+  return (creator.data?.privacy_level_options || []).filter(level =>
+    ['PUBLIC_TO_EVERYONE', 'MUTUAL_FOLLOW_FRIENDS', 'FOLLOWER_OF_CREATOR', 'SELF_ONLY'].includes(level));
+}
 
 export const tiktokProvider: SocialProvider = {
   id: 'tiktok',
@@ -16,7 +26,9 @@ export const tiktokProvider: SocialProvider = {
     url.searchParams.set('client_key', auth.clientId);
     url.searchParams.set('redirect_uri', redirectUri);
     url.searchParams.set('response_type', 'code');
-    url.searchParams.set('scope', connectionOnly ? 'user.info.basic' : 'user.info.basic,video.list,video.publish');
+    const scopes = ['user.info.basic', 'video.list', 'video.publish'];
+    if (process.env.TIKTOK_STATS_ENABLED === 'true') scopes.push('user.info.stats');
+    url.searchParams.set('scope', connectionOnly ? 'user.info.basic' : scopes.join(','));
     url.searchParams.set('state', state);
     return url.toString();
   },
@@ -44,15 +56,12 @@ export const tiktokProvider: SocialProvider = {
   revoke: async ({ credentials: auth, fetch, signal }, accessToken) => {
     await postForm(fetch, 'https://open.tiktokapis.com/v2/oauth/revoke/', { client_key: auth.clientId, client_secret: auth.clientSecret, token: accessToken }, signal);
   },
-  publish: async ({ fetch, signal }, token, _account, request) => {
+  publish: async (context, token, _account, request) => {
+    const { fetch, signal } = context;
     if (!request.userConsentConfirmed) throw new SocialIntegrationError('SOCIAL_USER_CONSENT_REQUIRED', 422, 'Confirme o consentimento do usuário antes de enviar o conteúdo ao TikTok.');
     const videoUrl = request.mediaUrls?.[0];
     if ((request.kind !== 'video' && request.kind !== 'short_video') || !videoUrl) throw new SocialIntegrationError('SOCIAL_MEDIA_REQUIRED', 422, 'Informe um vídeo HTTPS compatível para publicar no TikTok.');
-    const creator = await providerJson<{ data?: { privacy_level_options?: string[]; max_video_post_duration_sec?: number } }>(fetch, 'https://open.tiktokapis.com/v2/post/publish/creator_info/query/', {
-      method: 'POST', headers: { Authorization: `Bearer ${token.accessToken}`, 'Content-Type': 'application/json; charset=UTF-8' },
-      body: '{}', signal,
-    });
-    const allowedPrivacyLevels = creator.data?.privacy_level_options || [];
+    const allowedPrivacyLevels = await tiktokPrivacyOptions(context, token.accessToken);
     const privacyLevel = request.privacyLevel || 'SELF_ONLY';
     if (!allowedPrivacyLevels.includes(privacyLevel)) {
       throw new SocialIntegrationError('SOCIAL_PRIVACY_LEVEL_UNAVAILABLE', 422, 'A privacidade escolhida não está disponível para esta conta do TikTok.');
@@ -74,9 +83,25 @@ export const tiktokProvider: SocialProvider = {
     if (!id) throw new SocialIntegrationError('SOCIAL_PROVIDER_REJECTED', 502, 'O TikTok não confirmou o envio da publicação.');
     return { providerPostId: id, status: 'processing' };
   },
+  publicationStatus: async ({ fetch, signal }, token, operationId) => {
+    const result = await providerJson<{ data?: { status?: string } }>(fetch, 'https://open.tiktokapis.com/v2/post/publish/status/fetch/', {
+      method: 'POST', headers: { Authorization: `Bearer ${token.accessToken}`, 'Content-Type': 'application/json; charset=UTF-8' },
+      body: JSON.stringify({ publish_id: operationId }), signal, redirect: 'error',
+    });
+    if (result.data?.status === 'PUBLISH_COMPLETE') return 'published';
+    if (result.data?.status === 'FAILED') return 'failed';
+    return 'processing';
+  },
+  analytics: async ({ fetch, signal }, token, account, range) => {
+    const result = await providerJson<{ data?: { user?: Record<string, unknown> } }>(fetch,
+      'https://open.tiktokapis.com/v2/user/info/?fields=open_id,follower_count,following_count,likes_count,video_count',
+      { headers: { Authorization: `Bearer ${token.accessToken}` }, signal, redirect: 'error' });
+    const user = result.data?.user;
+    return profileAnalytics(range, account.providerAccountId, user?.open_id, user, 'follower_count', ['following_count', 'likes_count', 'video_count']);
+  },
   capabilities: scopes => capabilities({
     canReadProfile: scopes.includes('user.info.basic'),
-    canReadAnalytics: false,
+    canReadAnalytics: scopes.includes('user.info.stats'),
     // Photo posting uses a separate official flow. Do not advertise it until
     // that adapter and the required product approval are configured.
     canPublishImage: false,

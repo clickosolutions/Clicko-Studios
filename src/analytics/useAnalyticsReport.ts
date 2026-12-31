@@ -8,7 +8,7 @@ import { customPeriodPoints, previousCustomPeriodPoints } from './analyticsWorkb
 import { createRequestGuard } from '../utils/requestGuard';
 import { useKlicClient } from '../klic/useKlicClient';
 import { analyticsContext } from '../klic/analyticsContext';
-import { providerSnapshotForAccount, type ProviderAnalyticsSnapshot } from './providerSnapshot';
+import { providerHistory, type ProviderAnalyticsSnapshot } from './providerSnapshot';
 
 export { dateInput };
 const daysAgo = (days: number) => { const date = new Date(); date.setDate(date.getDate() - days); return dateInput(date); };
@@ -39,6 +39,7 @@ export function useAnalyticsReport() {
   const workspaceRef = React.useRef(activeWorkspace.id);
   workspaceRef.current = activeWorkspace.id;
   const syncGuard = React.useRef(createRequestGuard());
+  const historyByAccount = React.useRef(new Map<string, ProviderAnalyticsSnapshot[]>());
   const dataset = demoMode ? demo : connected;
   const start = period ? daysAgo(period - 1) : customStart;
   const end = period ? daysAgo(0) : customEnd;
@@ -61,14 +62,18 @@ export function useAnalyticsReport() {
 
   React.useEffect(() => {
     const workspaceId = activeWorkspace.id;
+    const history = new Map<string, ProviderAnalyticsSnapshot[]>();
+    historyByAccount.current = history;
     let active = true;
     void fetch('/api/integrations/analytics/snapshots', { credentials: 'same-origin', headers: { 'x-workspace-id': workspaceId } })
       .then(async response => response.ok ? response.json() as Promise<{ snapshots: ProviderAnalyticsSnapshot[] }> : { snapshots: [] })
       .then(data => {
         if (!active || workspaceRef.current !== workspaceId) return;
-        const latest = new Map<string, ProviderAnalyticsSnapshot>();
-        for (const item of (data.snapshots || []).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))) if (!latest.has(item.connectionId)) latest.set(item.connectionId, item);
-        latest.forEach(item => updateConnectedAccount(item.connectionId, { analytics: providerSnapshotForAccount(item), lastSync: item.updatedAt }));
+        for (const item of data.snapshots || []) {
+          if (!history.has(item.connectionId)) history.set(item.connectionId, []);
+          history.get(item.connectionId)!.push(item);
+        }
+        history.forEach((items, id) => updateConnectedAccount(id, { analytics: providerHistory(items) }));
       }).catch(() => undefined);
     return () => { active = false; };
   }, [activeWorkspace.id, updateConnectedAccount]);
@@ -79,6 +84,10 @@ export function useAnalyticsReport() {
     busy.current = true; setRefreshing(true); setRefreshError(null);
     const active = connectedAccounts.filter(item => item.connected && item.capabilities?.canReadAnalytics === true && networks.some(row => row.accountId === item.id));
     try {
+      if (!active.length) {
+        setRefreshError('Nenhuma conta selecionada tem acesso às métricas. Revise as permissões em Conexões.');
+        return;
+      }
       const results = await Promise.allSettled(active.map(async item => {
         updateConnectedAccount(item.id, { connectionStatus: 'syncing' });
         try {
@@ -87,8 +96,11 @@ export function useAnalyticsReport() {
           if (!isCurrent()) return;
           if (!response.ok) throw new Error(data.error || 'Falha na sincronização.');
           if (!data.analytics?.metrics) throw new Error('A fonte não retornou métricas. Os dados anteriores foram preservados.');
-          const snapshot = providerSnapshotForAccount({ connectionId: item.id, provider: item.platform, from: data.analytics.from, to: data.analytics.to,
-            metrics: data.analytics.metrics, updatedAt: new Date().toISOString() });
+          const observation = { connectionId: item.id, provider: item.platform, from: data.analytics.from, to: data.analytics.to,
+            metrics: data.analytics.metrics, updatedAt: data.updatedAt || new Date().toISOString() };
+          const history = [observation, ...(historyByAccount.current.get(item.id) || []).filter(point => point.to !== observation.to)];
+          historyByAccount.current.set(item.id, history);
+          const snapshot = providerHistory(history);
           updateConnectedAccount(item.id, { connectionStatus: 'synced', lastSync: snapshot.updatedAt, analytics: snapshot, lastError: undefined });
         } catch (error) {
           if (!isCurrent()) return;

@@ -1,11 +1,12 @@
 import { providerJson } from '../http';
+import { mediaOrigin, uploadX } from './binaryMedia';
 import { normalizeSocialAnalytics } from '../analytics';
 import { SocialIntegrationError } from '../errors';
 import type { SocialProvider } from '../types';
 import { basic, capabilities, configured, hasAny, requireToken, scopeList } from './shared';
 
 const defaultScopes = ['tweet.read', 'tweet.write', 'users.read', 'offline.access'];
-const requestedScopes = () => scopeList(process.env.X_SCOPES || defaultScopes.join(' '));
+const requestedScopes = () => scopeList(process.env.X_SCOPES || (mediaOrigin() ? [...defaultScopes, 'media.write'] : defaultScopes).join(' '));
 const credentials = () => configured(process.env.X_CLIENT_ID, process.env.X_CLIENT_SECRET, process.env.X_REDIRECT_URI);
 
 async function tokenRequest(fetcher: typeof fetch, auth: { clientId: string; clientSecret: string }, values: Record<string, string>, signal: AbortSignal) {
@@ -63,11 +64,16 @@ export const xProvider: SocialProvider = {
       body: new URLSearchParams({ token: accessToken, token_type_hint: 'access_token', client_id: auth.clientId }), signal,
     });
   },
-  publish: async ({ fetch, signal }, token, _account, request) => {
+  publish: async (context, token, account, request) => {
+    const { fetch, signal } = context;
     const text = request.text?.trim();
-    if (!text) throw new SocialIntegrationError('SOCIAL_TEXT_REQUIRED', 422, 'Informe o texto da publicação.');
-    const payload: Record<string, unknown> = { text };
-    if (request.providerAssetIds?.length) payload.media = { media_ids: request.providerAssetIds };
+    if (!text && request.kind === 'text') throw new SocialIntegrationError('SOCIAL_TEXT_REQUIRED', 422, 'Informe o texto da publicação.');
+    const payload: Record<string, unknown> = text ? { text } : {};
+    if (request.mediaUrls?.length) {
+      if (!token.scopes.includes('media.write') || request.kind === 'text') throw new SocialIntegrationError('SOCIAL_PERMISSION_INSUFFICIENT', 403, 'Autorize o envio de mídia no X.');
+      payload.media = { media_ids: [await uploadX(context, token.accessToken, account, request)] };
+    } else if (request.providerAssetIds?.length) payload.media = { media_ids: request.providerAssetIds };
+    else if (request.kind !== 'text') throw new SocialIntegrationError('SOCIAL_MEDIA_REQUIRED', 422, 'Escolha uma mídia para o X.');
     const response = await providerJson<{ data?: { id?: string } }>(fetch, 'https://api.x.com/2/tweets', {
       method: 'POST', headers: { Authorization: `Bearer ${token.accessToken}`, 'Content-Type': 'application/json' },
       body: JSON.stringify(payload), signal,

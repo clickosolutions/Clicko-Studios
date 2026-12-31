@@ -7,7 +7,7 @@ import express from 'express';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { createGovernanceRouter } from './governance';
+import { assertScheduledPublisher, createGovernanceRouter } from './governance';
 import { createIntegrationsRouter, createSocialRepository, socialIntegrationReadiness, closeSocialIntegrationRepository, readKlicAnalytics, readKlicConnections, readKlicScheduledPublications, runDueScheduledPublications } from './integrations';
 import { createTokenCipher } from './integrations/crypto';
 import { providerJson } from './integrations/http';
@@ -136,14 +136,16 @@ test('social OAuth persists encrypted tokens, isolates owners, refreshes, valida
       const body = new URLSearchParams(String(init?.body || ''));
       if (body.get('grant_type') === 'refresh_token') {
         refreshes += 1;
-        return json({ access_token: 'access-two', refresh_token: 'refresh-two', expires_in: 86400, refresh_expires_in: 31536000, scope: 'user.info.basic,video.list,video.publish' });
+        return json({ access_token: 'access-two', refresh_token: 'refresh-two', expires_in: 86400, refresh_expires_in: 31536000, scope: 'user.info.basic,video.list,video.publish,user.info.stats' });
       }
       return json({ access_token: 'access-one', refresh_token: 'refresh-one', expires_in: 60, refresh_expires_in: 31536000, scope: 'user.info.basic,video.list,video.publish' });
     }
     if (url.includes('/v2/oauth/revoke/')) { revocations += 1; return json({}); }
     if (url.includes('/v2/post/publish/creator_info/query/')) return json({ data: { privacy_level_options: ['SELF_ONLY'], max_video_post_duration_sec: 600 } });
+    if (url.includes('/v2/post/publish/status/fetch/')) return json({ data: { status: 'PUBLISH_COMPLETE' } });
     if (url.includes('/v2/post/publish/video/init/')) { publications += 1; return publicationRateLimited
       ? json({ error: { code: 'rate_limit_exceeded' } }, 429) : json({ data: { publish_id: 'tt-post-1' } }); }
+    if (url.includes('/v2/user/info/') && url.includes('follower_count')) return json({ data: { user: { open_id: 'tt-account-1', follower_count: 0 } } });
     if (url.includes('/v2/user/info/')) assert.equal(new URL(url).searchParams.get('fields'), 'open_id,display_name,avatar_url');
     if (url.includes('/v2/user/info/') && rejectNextProfile) {
       rejectNextProfile = false;
@@ -272,7 +274,18 @@ test('social OAuth persists encrypted tokens, isolates owners, refreshes, valida
   const synced = await (await request('/tiktok/sync', { method: 'POST', body: JSON.stringify({ connectionId }) })).json();
   assert.equal(synced.selectedResources, 1);
   assert.equal(synced.analytics, undefined);
+  const counters = await request(`/connections/${connectionId}/analytics?from=2020-01-01&to=2020-01-05`);
+  assert.equal(counters.status, 200);
+  const stats = (await counters.json()).analytics;
+  assert.equal(stats.to, new Date(currentTime).toISOString().slice(0, 10));
+  assert.deepEqual(stats.metrics, { followers: 0 });
+  assert.equal((await (await request('/analytics/snapshots')).json()).snapshots.length, 1);
+  assert.deepEqual((await (await fetch(base + '/analytics/snapshots', { headers: personal })).json()).snapshots, []);
+  assert.equal((await fetch(base + `/connections/${connectionId}/analytics`, { headers: personal })).status, 404);
   const publishBody = JSON.stringify({ kind: 'video', text: 'Publicação validada', mediaUrls: ['https://cdn.example.test/video.mp4'], userConsentConfirmed: true });
+  assert.throws(() => assertScheduledPublisher('ws-1', 'inactive-or-removed', connectionId, 'client-clicko'));
+  assert.deepEqual((await (await request(`/connections/${connectionId}/tiktok-privacy`)).json()).options, ['SELF_ONLY']);
+  assert.notEqual((await fetch(base + `/connections/${connectionId}/tiktok-privacy`, { headers: personal })).status, 200);
   assert.equal((await request(`/connections/${connectionId}/publish`, { method: 'POST', headers: { 'Idempotency-Key': 'publish-other-client-001' }, body: JSON.stringify({ ...JSON.parse(publishBody), clientId: 'client-vitalis' }) })).status, 409);
   assert.equal((await request(`/connections/${connectionId}/publish`, { method: 'POST', headers: { 'Idempotency-Key': 'publish-missing-client-001' }, body: publishBody })).status, 409);
   const scopedPublishBody = JSON.stringify({ ...JSON.parse(publishBody), clientId: 'client-clicko' });
@@ -304,6 +317,9 @@ test('social OAuth persists encrypted tokens, isolates owners, refreshes, valida
   assert.equal(scheduled.status, 201);
   const scheduleId = (await scheduled.json()).publication.id;
   assert.equal((await request('/publications/schedule', { method: 'POST', body: scheduleBody })).status, 200);
+  const reordered = JSON.parse(scheduleBody);
+  reordered.request = Object.fromEntries(Object.entries(reordered.request).reverse());
+  assert.equal((await request('/publications/schedule', { method: 'POST', body: JSON.stringify(reordered) })).status, 200);
   const rescheduledAt = new Date(currentTime + 120_000).toISOString();
   assert.equal((await request(`/publications/scheduled/${scheduleId}`, {method:'PATCH',body:JSON.stringify({scheduledAt:rescheduledAt.slice(0,-1)})})).status,400);
   assert.equal((await request(`/publications/scheduled/${scheduleId}`, { method: 'PATCH', body: JSON.stringify({ scheduledAt: new Date(currentTime - 1).toISOString() }) })).status, 400);
@@ -329,6 +345,11 @@ test('social OAuth persists encrypted tokens, isolates owners, refreshes, valida
   assert.deepEqual(await readKlicScheduledPublications('ws-1', 'personal', 'client-clicko'), []);
   assert.deepEqual(await readKlicScheduledPublications('ws-1', 'company', 'client-vitalis'), []);
 
+  currentTime += 61_000;
+  await Promise.all([runDueScheduledPublications(), runDueScheduledPublications()]);
+  const confirmed = (await (await request('/publications/scheduled')).json()).publications;
+  assert.equal(confirmed.find((job: { id: string }) => job.id === scheduleId).status, 'published');
+  assert.equal(publications, 2);
   const failedAt = new Date(currentTime + 60_000).toISOString();
   const failureBody = JSON.stringify({ ...JSON.parse(scheduleBody), contentId: 'post-rate-limited-one', scheduledAt: failedAt });
   const failedCreated = await request('/publications/schedule', { method: 'POST', body: failureBody });
@@ -1161,6 +1182,62 @@ test('YouTube OAuth checks the channel, refreshes a read-only connection and dis
   assert.equal((await post('/integrations/youtube/disconnect', { connectionId: stored.id })).status, 200);
   assert.ok(revoked);
   assert.deepEqual(await list(), []);
+});
+
+test('Instagram and Threads wait for their media container before sending the final publish command', async () => {
+  for (const provider of ['instagram', 'threads'] as const) {
+    const adapter = socialProviderRegistry().get(provider)!;
+    for (const ready of [false, true]) {
+      const actions: string[] = [];
+      const run = () => adapter.publish!({
+        credentials: { clientId: 'test', clientSecret: 'test', redirectUri: 'http://localhost/callback' },
+        signal: AbortSignal.timeout(1000), fetch: async input => {
+          const path = new URL(String(input)).pathname.split('/').at(-1)!;
+          actions.push(path);
+          if (path === 'container') return json({ [provider === 'instagram' ? 'status_code' : 'status']: ready ? 'FINISHED' : 'ERROR' });
+          return json({ id: path.endsWith('_publish') ? 'post' : 'container' });
+        },
+      }, { accessToken: 'test', scopes: [] }, { provider, providerMetadata: {}, providerAccountId: '12' } as StoredSocialConnection,
+      { kind: 'short_video', mediaUrls: ['https://cdn.example.test/video.mp4'] });
+      if (ready) assert.equal((await run()).providerPostId, 'post');
+      else await assert.rejects(run());
+      assert.equal(actions[1], 'container');
+      assert.equal(actions.filter(action => action.endsWith('_publish')).length, ready ? 1 : 0);
+    }
+  }
+});
+
+test('social profile collectors preserve zero and reject foreign or absent counters', async () => {
+  const registry = socialProviderRegistry();
+  for (const [provider, body] of [
+    ['facebook', { id: '12', followers_count: 0 }],
+    ['instagram', { id: '12', followers_count: 0 }],
+    ['tiktok', { data: { user: { open_id: '12', follower_count: 0 } } }],
+    ['threads', { data: [{ name: 'followers_count', id: '12/insights/followers_count/day', total_value: { value: 0 } }] }],
+  ] as const) {
+    const read = (id: string, payload: unknown) => registry.get(provider)!.analytics!({
+      credentials: { clientId: 'test', clientSecret: 'test', redirectUri: 'http://localhost/callback' },
+      fetch: async () => json(payload), signal: AbortSignal.timeout(1000),
+    }, { accessToken: 'test', scopes: [] }, { provider, providerMetadata: {}, providerAccountId: id } as StoredSocialConnection,
+    { from: '2026-12-01', to: '2026-12-01' });
+    assert.deepEqual((await read('12', body)).metrics, { followers: 0 });
+    await assert.rejects(read('99', body));
+    await assert.rejects(read('12', {}));
+  }
+});
+
+test('TikTok status checks never POST another video and only explicit completion confirms delivery', async () => {
+  const adapter = socialProviderRegistry().get('tiktok')!;
+  for (const [state, expected] of [['PROCESSING_DOWNLOAD', 'processing'], ['FAILED', 'failed'], ['PUBLISH_COMPLETE', 'published']]) {
+    assert.equal(await adapter.publicationStatus!({
+      credentials: { clientId: 'test', clientSecret: 'test', redirectUri: 'http://localhost/callback' },
+      signal: AbortSignal.timeout(1000), fetch: async (input, init) => {
+        assert.equal(String(input), 'https://open.tiktokapis.com/v2/post/publish/status/fetch/');
+        assert.deepEqual(JSON.parse(String(init?.body)), { publish_id: 'job-one' });
+        return json({ data: { status: state } });
+      },
+    }, { accessToken: 'test', scopes: [] }, 'job-one'), expected);
+  }
 });
 
 test('official YouTube and X profile snapshots preserve provider metrics and only map equivalent totals', async () => {

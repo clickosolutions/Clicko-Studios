@@ -41,6 +41,37 @@ try {
   assert.equal((await repo.schedule(owner,pending)).id,scheduled.id);
   const claims=await Promise.all([repo.claimDue(new Date().toISOString(),1),repo.claimDue(new Date().toISOString(),1)]);
   assert.equal(claims.flat().length,1);
+  const reservation={connectionId:rows[0].id,idempotencyKey:scheduled.id,requestHash:randomUUID()};
+  const reservations=await Promise.all(Array.from({length:20},()=>repo.claimPublication(owner,reservation)));
+  assert.equal(reservations.filter(Boolean).length,1);
+  const video=await repo.schedule(owner,{...pending,provider:'tiktok',contentId:randomUUID()});
+  await repo.updateScheduled(owner,video.id,{status:'processing',providerPostId:'test-operation'});
+  const before=new Date().toISOString(), stamp=new Date(Date.now()+60000).toISOString();
+  const checks=await Promise.all([repo.claimProcessing(before,stamp),repo.claimProcessing(before,stamp)]);
+  assert.deepEqual(checks.flat().map(row=>row.id),[video.id]);
+  assert.deepEqual(await repo.claimProcessing(before,stamp),[]);
+  console.log('PASS concurrent publication reservations and status leases');
+  const size=1000;
+  const start=performance.now();
+  for(let i=0;i<size;i+=25) {
+    await Promise.all(Array.from({length:25},()=>repo.schedule(owner,{...pending,contentId:randomUUID(),provider:'youtube'})));
+  }
+  const seen=new Set();
+  const consumers=Array.from({length:8},async()=>{
+    for (;;) {
+      const batch=await repo.claimDue(new Date().toISOString(),10);
+      if(!batch.length)break;
+      for(const job of batch){
+        assert.equal(job.ownerId,owner.ownerId);
+        assert.equal(job.status,'publishing');
+        assert.ok(!seen.has(job.id));
+        seen.add(job.id);
+      }
+    }
+  });
+  await Promise.all(consumers);
+  assert.equal(seen.size,size);
+  console.log('PASS PostgreSQL isolated queue: 1000 jobs, 8 consumers, no duplicate claims, insert + claim ms',Math.round(performance.now()-start));
   console.log('PASS encrypted social connection, tenant, deduplication, scheduling and concurrent claim');
   console.log('PASS PostgreSQL: persisted OAuth state, single concurrent consumer');
 } finally { await repo.close(); }

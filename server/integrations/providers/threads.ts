@@ -1,7 +1,8 @@
 import { providerJson } from '../http';
+import { profileAnalytics } from '../analytics';
 import { SocialIntegrationError } from '../errors';
 import type { SocialProvider } from '../types';
-import { capabilities, configured, expiresAt, hasAny, postForm, requireToken, scopeList } from './shared';
+import { awaitMediaContainer, capabilities, configured, expiresAt, hasAny, postForm, requireToken, scopeList } from './shared';
 
 const defaultScopes = ['threads_basic', 'threads_content_publish', 'threads_manage_insights', 'threads_read_replies', 'threads_manage_replies'];
 const requestedScopes = () => scopeList(process.env.THREADS_SCOPES || defaultScopes.join(','));
@@ -67,6 +68,13 @@ export const threadsProvider: SocialProvider = {
   revoke: async ({ fetch, signal }, accessToken) => {
     await providerJson(fetch, `${graph()}/me/permissions`, { method: 'DELETE', headers: { Authorization: `Bearer ${accessToken}` }, signal });
   },
+  analytics: async ({ fetch, signal }, token, account, range) => {
+    const data = await providerJson<{ data?: { name: string; id: string; total_value?: { value?: number } }[] }>(
+      fetch, `${graph()}/${encodeURIComponent(account.providerAccountId)}/threads_insights?metric=followers_count`,
+      { headers: { Authorization: `Bearer ${token.accessToken}` }, signal, redirect: 'error' });
+    const metric = data.data?.find(row => row.name === 'followers_count');
+    return profileAnalytics(range, account.providerAccountId, metric?.id?.split('/')[0], metric?.total_value, 'value');
+  },
   publish: async ({ fetch, signal }, token, account, request) => {
     const mediaType = request.kind === 'text' ? 'TEXT' : request.kind === 'image' ? 'IMAGE' : request.kind === 'video' || request.kind === 'short_video' ? 'VIDEO' : '';
     if (!mediaType) throw new SocialIntegrationError('SOCIAL_FORMAT_UNSUPPORTED', 422, 'Este formato ainda não é aceito pelo Threads nesta conexão.');
@@ -79,6 +87,7 @@ export const threadsProvider: SocialProvider = {
     if (mediaType === 'VIDEO') createUrl.searchParams.set('video_url', mediaUrl!);
     const created = await providerJson<{ id?: string }>(fetch, createUrl.toString(), { method: 'POST', headers: { Authorization: `Bearer ${token.accessToken}` }, signal });
     if (!created.id) throw new SocialIntegrationError('SOCIAL_PROVIDER_REJECTED', 502, 'O Threads não criou o contêiner de publicação.');
+    if (mediaType !== 'TEXT') await awaitMediaContainer({ fetch, signal }, graph(), created.id, token.accessToken, 'status');
     const publishUrl = new URL(`${graph()}/${encodeURIComponent(account.providerAccountId)}/threads_publish`);
     publishUrl.searchParams.set('creation_id', created.id);
     const published = await providerJson<{ id?: string }>(fetch, publishUrl.toString(), { method: 'POST', headers: { Authorization: `Bearer ${token.accessToken}` }, signal });

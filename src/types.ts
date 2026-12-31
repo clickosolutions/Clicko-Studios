@@ -702,6 +702,8 @@ export interface Post {
   scheduledPublicationId?: string;
   externalPostId?: string;
   tiktokConsentConfirmed?: boolean;
+  tiktokPrivacy?: string;
+  youtubePrivacy?: string;
   publicationError?: string;
   history?: Array<{
     id: string;

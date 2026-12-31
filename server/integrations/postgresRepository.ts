@@ -264,9 +264,9 @@ export class PostgresSocialIntegrationRepository implements SocialIntegrationRep
     await this.ready;
     const operation: StoredSocialPublication = { id: `publish-${randomUUID()}`, ...owner, ...input, status: 'processing', createdAt: timestamp, updatedAt: timestamp };
     const result = await this.pool.query<JsonRow<StoredSocialPublication>>(`INSERT INTO clicko_social_publications(id,owner_type,owner_id,idempotency_key,data,created_at,updated_at)
-      VALUES($1,$2,$3,$4,$5::jsonb,$6,$7) ON CONFLICT(owner_type,owner_id,idempotency_key) DO UPDATE SET id=clicko_social_publications.id RETURNING data`,
+      VALUES($1,$2,$3,$4,$5::jsonb,$6,$7) ON CONFLICT(owner_type,owner_id,idempotency_key) DO NOTHING RETURNING data`,
       [operation.id, owner.ownerType, owner.ownerId, operation.idempotencyKey, JSON.stringify(operation), timestamp, timestamp]);
-    return structuredClone(result.rows[0]?.data || operation);
+    return result.rows[0] ? structuredClone(result.rows[0].data) : undefined;
   }
 
   async updatePublication(owner: SocialOwner, id: string, values: Partial<StoredSocialPublication>, timestamp = new Date().toISOString()) {
@@ -299,6 +299,18 @@ export class PostgresSocialIntegrationRepository implements SocialIntegrationRep
       WHERE clicko_social_scheduled_publications.status='scheduled' RETURNING data`,
       [item.id, owner.ownerType, owner.ownerId, input.connectionId, input.contentId, input.scheduledAt, JSON.stringify(item), timestamp]);
     return rows.rows[0] ? structuredClone(rows.rows[0].data) : undefined;
+  }
+
+  async claimProcessing(before: string, timestamp: string, limit = 10) {
+    await this.ready;
+    const rows = await this.pool.query<JsonRow<StoredScheduledPublication>>(`WITH pending AS (
+      SELECT id FROM clicko_social_scheduled_publications
+      WHERE status='processing' AND data->>'provider' IN ('tiktok','youtube') AND data->>'providerPostId' IS NOT NULL
+        AND updated_at <= $1::timestamptz ORDER BY updated_at FOR UPDATE SKIP LOCKED LIMIT $3
+    ) UPDATE clicko_social_scheduled_publications p SET updated_at=$2::timestamptz,
+      data=jsonb_set(p.data,'{updatedAt}',to_jsonb($2::text))
+      FROM pending WHERE p.id=pending.id RETURNING p.data`, [before, timestamp, limit]);
+    return rows.rows.map(row => structuredClone(row.data));
   }
 
   async claimDue(nowIso: string, limit = 10) {

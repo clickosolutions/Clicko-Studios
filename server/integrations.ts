@@ -2,7 +2,10 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { Router, type Request, type Response } from 'express';
 import { cookieValue } from './security/cookies';
-import { assertGovernanceAccess, authenticate, isFreeSocialWorkspace, permissionOnly, publicationApprovalStage, readGovernanceAccountType, workspaceOwnsClient, type AuthContext } from './governance';
+import { isDeepStrictEqual } from 'node:util';
+import { validateBinaryMedia } from './integrations/providers/binaryMedia';
+import { tiktokPrivacyOptions } from './integrations/providers/tiktok';
+import { assertGovernanceAccess, assertScheduledPublisher, authenticate, isFreeSocialWorkspace, permissionOnly, publicationApprovalStage, readGovernanceAccountType, workspaceOwnsClient, type AuthContext } from './governance';
 import { createTokenCipherFromEnvironment, type TokenCipher } from './integrations/crypto';
 import { callbackReason, publicIntegrationError, SocialIntegrationError } from './integrations/errors';
 import { validatePublishRequest } from './integrations/publishing';
@@ -54,8 +57,9 @@ const clearOauthBindingCookie = () => oauthBindingCookie('', 0);
 const forConnection = (provider: SocialProvider, connection: StoredSocialConnection) =>
   connection.provider === 'instagram' ? (connection.providerMetadata.login === 'instagram' ? instagramLoginProvider : instagramProvider) : provider;
 const effectiveCapabilities = (connection: StoredSocialConnection) => ({ ...connection.capabilities,
-  canReadAnalytics: Boolean(connection.capabilities.canReadAnalytics && socialProviderRegistry().get(connection.provider)?.analytics),
-  canSchedule: Boolean(socialProviderRegistry().get(connection.provider)?.publish && supportsClickoScheduling(connection)) });
+  canReadAnalytics: Boolean(socialProviderRegistry().get(connection.provider)?.analytics &&
+    forConnection(socialProviderRegistry().get(connection.provider)!, connection).capabilities(connection.scopes).canReadAnalytics),
+  canSchedule: process.env.CLICKO_YOUTUBE_TRIAL !== 'true' && Boolean(socialProviderRegistry().get(connection.provider)?.publish && supportsClickoScheduling(connection)) });
 const publicConnection = (connection: StoredSocialConnection, now = Date.now()): PublicSocialConnection => {
   const { accessTokenEncrypted: _accessToken, refreshTokenEncrypted: _refreshToken, providerMetadata: _metadata, ownerId: _ownerId, actorId: _actorId, ...safe } = connection;
   const expired = Boolean(connection.tokenExpiresAt && Date.parse(connection.tokenExpiresAt) <= now);
@@ -311,6 +315,7 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
   }
 
   async function validateDestination(provider: SocialProvider, connection: StoredSocialConnection, request: SocialPublishRequest) {
+    if (provider.id === 'youtube' || (provider.id === 'x' && request.mediaUrls?.length)) validateBinaryMedia(connection, request);
     if (!request.destinationId) return;
     if (provider.resources) {
       const token = { accessToken: requireCipher().decrypt(connection.accessTokenEncrypted), scopes: connection.scopes };
@@ -323,6 +328,39 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
   const connectionsPreview = process.env.CLICKO_YOUTUBE_TRIAL === 'true';
   let schedulerBusy = false;
   stopScheduledPublications();
+  const reconcileProcessing = async () => {
+    const jobs = await repository.claimProcessing(new Date(now() - 60_000).toISOString(), new Date(now()).toISOString(), 4);
+    for (const job of jobs) {
+      const owner = { ownerType: job.ownerType, ownerId: job.ownerId };
+      const timedOut = now() - Date.parse(job.scheduledAt) > 24 * 3600_000;
+      try {
+        const operation = await repository.publication(owner, job.id);
+        const connection = (await repository.list(owner)).find(item => item.id === job.connectionId);
+        if (!operation || operation.connectionId !== job.connectionId || operation.providerPostId !== job.providerPostId ||
+          !job.providerPostId || !connection || connection.provider !== job.provider ||
+          (connection.clientId || null) !== (job.clientId || null)) {
+          throw new SocialIntegrationError('SOCIAL_CONNECTION_REQUIRED', 409, 'Destino indisponível.');
+        }
+        const provider = providers.get(connection.provider);
+        if (!provider?.publicationStatus) continue;
+        const active = await refreshConnection(owner, provider, connection);
+        const status = operation.status === 'processing'
+          ? await provider.publicationStatus(providerContext(provider, fetcher),
+            { accessToken: requireCipher().decrypt(active.accessTokenEncrypted), scopes: active.scopes }, job.providerPostId)
+          : operation.status;
+        if (status === 'processing' && !timedOut) continue;
+        const result = status === 'processing' ? 'indeterminate' : status;
+        const errorCode = result === 'failed' ? 'SOCIAL_PROVIDER_REJECTED' : result === 'indeterminate' ? 'SOCIAL_PUBLICATION_INDETERMINATE' : undefined;
+        const timestamp = new Date(now()).toISOString();
+        await repository.updatePublication(owner, operation.id, { status: result, errorCode }, timestamp);
+        await repository.updateScheduled(owner, job.id, { status: result, errorCode }, timestamp);
+      } catch (error) {
+        console.warn('SOCIAL_STATUS_CHECK', { publicationId: job.id, code: publicIntegrationError(error).code });
+        if (timedOut) await repository.updateScheduled(owner, job.id, { status: 'indeterminate',
+          errorCode: 'SOCIAL_PUBLICATION_INDETERMINATE' }, new Date(now()).toISOString());
+      }
+    }
+  };
   const processDuePublications = async () => {
     if (schedulerBusy) return;
     schedulerBusy = true;
@@ -332,8 +370,9 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
         publicationId: job.id, socialAccountId: job.connectionId, workspaceId: job.ownerId,
         status: 'indeterminate', code: 'SOCIAL_PUBLICATION_INDETERMINATE',
       });
-      const jobs = await repository.claimDue(new Date(now()).toISOString(), 10);
-      for (const job of jobs) {
+      const jobs = await repository.claimDue(new Date(now()).toISOString(), 3);
+      // Keep sends and token renewals ordered per account, but don't serialize unrelated destinations.
+      const send = async (job: StoredScheduledPublication) => {
         const owner = { ownerType: job.ownerType, ownerId: job.ownerId };
         let claimed = false;
         try {
@@ -342,6 +381,8 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
           if ((connection.clientId || null) !== (job.clientId || null) || (job.clientId && !workspaceOwnsClient(job.ownerId, job.clientId))) {
             throw new SocialIntegrationError('SOCIAL_CLIENT_MISMATCH', 409, 'A conta social não pertence ao cliente selecionado.');
           }
+          try { assertScheduledPublisher(job.ownerId, job.scheduledBy, job.connectionId, job.clientId); }
+          catch { throw new SocialIntegrationError('SOCIAL_PUBLISHER_UNAUTHORIZED', 403, 'A autorização de quem agendou não está mais disponível.'); }
           const approval = publicationApprovalStage(job.ownerId, job.contentId);
           if ((job.approvalId && approval?.id !== job.approvalId) || (approval && approval.stage !== 'approved')) {
             throw new SocialIntegrationError('APPROVAL_REQUIRED', 409, 'A publicação ainda não foi aprovada.');
@@ -356,17 +397,23 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
           const requestHash = sha256(JSON.stringify(job.request));
           const existing = await repository.publication(owner, key);
           if (existing) {
+            if (existing.connectionId !== job.connectionId || existing.requestHash !== requestHash) {
+              throw new SocialIntegrationError('SOCIAL_IDEMPOTENCY_CONFLICT', 409, 'Outra operação já usa este identificador.');
+            }
             if (existing.providerPostId) {
               await repository.updateScheduled(owner, job.id, { status: existing.status === 'published' ? 'published' : 'processing', providerPostId: existing.providerPostId }, new Date(now()).toISOString());
-              continue;
+              return;
             }
             throw new SocialIntegrationError('SOCIAL_PUBLICATION_INDETERMINATE', 409, 'O resultado anterior desta publicação é incerto.');
           }
-          await repository.claimPublication(owner, { connectionId: active.id, idempotencyKey: key, requestHash }, new Date(now()).toISOString());
+          const reserved = await repository.claimPublication(owner, { connectionId: active.id, idempotencyKey: key, requestHash }, new Date(now()).toISOString());
+          if (!reserved) throw new SocialIntegrationError('SOCIAL_PUBLICATION_INDETERMINATE', 409, 'Esta operação já foi reservada.');
           claimed = true;
           const token = { accessToken: requireCipher().decrypt(active.accessTokenEncrypted), scopes: active.scopes };
-          const result = await provider.publish(providerContext(provider, fetcher), token, active, job.request);
-          await repository.updatePublication(owner, (await repository.publication(owner, key))!.id, { status: result.status, providerPostId: result.providerPostId }, new Date(now()).toISOString());
+          const context = providerContext(provider, fetcher);
+          if (['instagram', 'threads', 'youtube', 'x'].includes(provider.id)) context.signal = AbortSignal.timeout(120_000);
+          const result = await provider.publish(context, token, active, job.request);
+          await repository.updatePublication(owner, reserved.id, { status: result.status, providerPostId: result.providerPostId }, new Date(now()).toISOString());
           await repository.updateScheduled(owner, job.id, { status: result.status, providerPostId: result.providerPostId }, new Date(now()).toISOString());
           console.info('SOCIAL_SCHEDULE_EVENT', { publicationId: job.id, socialAccountId: job.connectionId, workspaceId: job.ownerId, provider: connection.provider, status: result.status });
         } catch (error) {
@@ -375,7 +422,7 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
           if (operation?.providerPostId) {
             await repository.updateScheduled(owner, job.id, { status: operation.status === 'published' ? 'published' : 'processing', providerPostId: operation.providerPostId }, new Date(now()).toISOString());
             console.warn('SOCIAL_SCHEDULE_EVENT', { publicationId: job.id, socialAccountId: job.connectionId, workspaceId: job.ownerId, status: 'provider_confirmed_store_recovered' });
-            continue;
+            return;
           }
           const uncertain = claimed || failure.code === 'SOCIAL_PUBLICATION_INDETERMINATE';
           await repository.updateScheduled(owner, job.id, { status: uncertain ? 'indeterminate' : 'failed', errorCode: failure.code }, new Date(now()).toISOString());
@@ -384,7 +431,15 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
           }
           console.warn('SOCIAL_SCHEDULE_EVENT', { publicationId: job.id, socialAccountId: job.connectionId, workspaceId: job.ownerId, status: uncertain ? 'indeterminate' : 'failed', code: failure.code });
         }
+      };
+      const destinations = [...new Set(jobs.map(job => job.connectionId))];
+      const outcomes = await Promise.allSettled(destinations.map(async id => {
+        for (const job of jobs.filter(item => item.connectionId === id).sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt))) await send(job);
+      }));
+      for (const outcome of outcomes) if (outcome.status === 'rejected') {
+        console.warn('SOCIAL_DELIVERY_ERROR', { code: publicIntegrationError(outcome.reason).code });
       }
+      await reconcileProcessing();
     } catch (error) {
       console.warn('SOCIAL_SCHEDULE_LOOP', { code: publicIntegrationError(error).code });
     } finally { schedulerBusy = false; }
@@ -552,6 +607,22 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
     return res.json({ connections: connections.map(connection => publicConnection(connection, now())), providers: [...providers.values()].map(provider => providerSummary(provider, cipher)) });
   });
 
+  router.get('/connections/:connectionId/tiktok-privacy', permissionOnly('content.publish'), async (req: AuthenticatedRequest, res) => {
+    try {
+      res.setHeader('Cache-Control', 'private, no-store');
+      const owner = ownerFor(req);
+      const connection = (await repository.list(owner)).find(item => item.id === req.params.connectionId && item.provider === 'tiktok');
+      if (connectionsPreview || !connection || connection.status !== 'connected' || !connection.capabilities.canPublishVideo) {
+        throw new SocialIntegrationError('SOCIAL_PERMISSION_INSUFFICIENT', 403, 'Autorize a publicação de vídeos no TikTok.');
+      }
+      assertSocialScope(req, { clientId: connection.clientId, connectionId: connection.id });
+      const provider = providers.get('tiktok')!;
+      const active = await refreshConnection(owner, provider, connection);
+      const options = await tiktokPrivacyOptions(providerContext(provider, fetcher), requireCipher().decrypt(active.accessTokenEncrypted));
+      return res.json({ options });
+    } catch (error) { return respondError(res, error); }
+  });
+
   router.get('/publications/scheduled', permissionOnly('connections.read'), async (req: AuthenticatedRequest, res) => {
     try {
       res.setHeader('Cache-Control', 'private, no-store');
@@ -592,19 +663,19 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
       const approval = publicationApprovalStage(req.auth!.workspaceId, contentId);
       if (approval && approval.stage !== 'approved') throw new SocialIntegrationError('APPROVAL_REQUIRED', 409, 'Aprove o conteúdo antes de confirmar a publicação automática.');
       const input: Omit<StoredScheduledPublication, 'id' | 'ownerType' | 'ownerId' | 'status' | 'createdAt' | 'updatedAt'> = {
-        clientId, contentId, connectionId, approvalId: approval?.id, request, scheduledAt: new Date(scheduleTime).toISOString(),
+        clientId, contentId, connectionId, scheduledBy: req.auth!.user.id, approvalId: approval?.id, request, scheduledAt: new Date(scheduleTime).toISOString(),
         provider: connection.provider, title: String(req.body?.title || '').trim().slice(0, 160) || undefined,
       };
       const existing = (await repository.listScheduled(owner)).find(item => item.contentId === contentId && item.connectionId === connectionId);
       if (existing && existing.status !== 'scheduled') {
         throw new SocialIntegrationError('SOCIAL_SCHEDULE_CONFLICT', 409, 'Este conteúdo já possui um histórico de publicação nesta conta. Crie um novo conteúdo para agendar novamente.');
       }
-      if (existing && (existing.scheduledAt !== input.scheduledAt || JSON.stringify(existing.request) !== JSON.stringify(request))) {
+      if (existing && (existing.scheduledAt !== input.scheduledAt || !isDeepStrictEqual(existing.request, request))) {
         throw new SocialIntegrationError('SOCIAL_SCHEDULE_CONFLICT', 409, 'Este conteúdo já possui um agendamento diferente para esta conta.');
       }
       const job = await repository.schedule(owner, input, new Date(now()).toISOString());
       if (!job) throw new SocialIntegrationError('SOCIAL_CONNECTION_REQUIRED', 409, 'A conta social não está mais disponível.');
-      if (job.status !== 'scheduled' || job.scheduledAt !== input.scheduledAt || JSON.stringify(job.request) !== JSON.stringify(request)) {
+      if (job.status !== 'scheduled' || job.scheduledAt !== input.scheduledAt || !isDeepStrictEqual(job.request, request)) {
         throw new SocialIntegrationError('SOCIAL_SCHEDULE_CONFLICT', 409, 'Este conteúdo já possui um agendamento diferente para esta conta.');
       }
       console.info('SOCIAL_SCHEDULE_EVENT', { publicationId: job.id, socialAccountId: connection.id, workspaceId: owner.ownerId, provider: connection.provider, status: job.status });
@@ -686,6 +757,23 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
     } catch (error) { return respondError(res, error); }
   });
 
+  async function collectCounters(owner: SocialOwner, connection: StoredSocialConnection) {
+    const provider = forConnection(providers.get(connection.provider)!, connection);
+    if (!provider.analytics || !effectiveCapabilities(connection).canReadAnalytics) {
+      throw new SocialIntegrationError('SOCIAL_PERMISSION_INSUFFICIENT', 403, 'Esta conexão não permite consultar métricas.');
+    }
+    const token = { accessToken: requireCipher().decrypt(connection.accessTokenEncrypted), scopes: connection.scopes };
+    const today = new Date(now()).toISOString().slice(0, 10);
+    const analytics = await provider.analytics(providerContext(provider, fetcher), token, connection, { from: today, to: today });
+    if (!Object.keys(analytics.metrics).length) throw new SocialIntegrationError('SOCIAL_ANALYTICS_UNAVAILABLE', 502, 'A rede não retornou métricas para esta conta.');
+    const updatedAt = new Date(now()).toISOString();
+    analytics.from = analytics.to = updatedAt.slice(0, 10);
+    const saved = await repository.upsertAnalyticsSnapshot(owner, { connectionId: connection.id, provider: connection.provider,
+      from: analytics.from, to: analytics.to, metrics: analytics.metrics, updatedAt });
+    if (!saved) throw new SocialIntegrationError('SOCIAL_CONNECTION_REQUIRED', 409, 'A conexão não está mais disponível.');
+    return { analytics, updatedAt };
+  }
+
   router.get('/analytics/snapshots', permissionOnly('analytics.read'), async (req: AuthenticatedRequest, res) => {
     try {
       res.setHeader('Cache-Control', 'private, no-store');
@@ -706,8 +794,8 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
       const stored = (await repository.list(owner)).find(item => item.id === req.params.connectionId);
       if (!stored) throw new SocialIntegrationError('SOCIAL_CONNECTION_REQUIRED', 404, 'A conta social não foi encontrada neste ambiente.');
       assertSocialScope(req, { clientId: stored.clientId, connectionId: stored.id });
-      const provider = providers.get(stored.provider)!;
-      if (!stored.capabilities.canReadAnalytics) throw new SocialIntegrationError('SOCIAL_PERMISSION_INSUFFICIENT', 403, 'As permissões concedidas não liberam Analytics para esta conexão.');
+      const provider = forConnection(providers.get(stored.provider)!, stored);
+      if (!effectiveCapabilities(stored).canReadAnalytics) throw new SocialIntegrationError('SOCIAL_PERMISSION_INSUFFICIENT', 403, 'As permissões concedidas não liberam Analytics para esta conexão.');
       if (!provider.analytics) throw new SocialIntegrationError('SOCIAL_ANALYTICS_UNAVAILABLE', 409, 'O coletor oficial desta rede ainda não está disponível nesta configuração.');
       const to = typeof req.query.to === 'string' ? req.query.to : new Date(now()).toISOString().slice(0, 10);
       const from = typeof req.query.from === 'string' ? req.query.from : new Date(now() - 30 * 24 * 60 * 60_000).toISOString().slice(0, 10);
@@ -717,15 +805,9 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
         throw new SocialIntegrationError('SOCIAL_ANALYTICS_RANGE_INVALID', 400, 'Informe um período válido de até 366 dias.');
       }
       const connection = await refreshConnection(owner, provider, stored);
-      const token = { accessToken: requireCipher().decrypt(connection.accessTokenEncrypted), scopes: connection.scopes };
-      const analytics = await provider.analytics(providerContext(provider, fetcher), token, connection, {
-        from, to, cursor: typeof req.query.cursor === 'string' ? req.query.cursor : undefined,
-      });
-      await repository.upsertAnalyticsSnapshot(owner, { connectionId: connection.id, provider: connection.provider,
-        from, to, metrics: analytics.metrics, updatedAt: new Date(now()).toISOString() });
-      await repository.update(connection.id, owner, { lastSyncedAt: new Date(now()).toISOString(), status: 'connected', lastError: undefined });
+      const { analytics, updatedAt } = await collectCounters(owner, connection);
       res.setHeader('Cache-Control', 'private, no-store');
-      return res.json({ source: 'provider-api', dataStatus: 'available', connectionId: connection.id, provider: connection.provider, analytics });
+      return res.json({ source: 'provider-api', dataStatus: 'available', updatedAt, connectionId: connection.id, provider: connection.provider, analytics });
     } catch (error) { return respondError(res, error); }
   });
 
@@ -753,15 +835,18 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
       const requestHash = sha256(JSON.stringify(request));
       const existing = await repository.publication(owner, idempotencyKey);
       if (existing) {
-        if (existing.requestHash !== requestHash) throw new SocialIntegrationError('SOCIAL_IDEMPOTENCY_CONFLICT', 409, 'Esta chave de publicação já foi usada com outro conteúdo.');
+        if (existing.connectionId !== connection.id || existing.requestHash !== requestHash) throw new SocialIntegrationError('SOCIAL_IDEMPOTENCY_CONFLICT', 409, 'Esta chave de publicação já foi usada com outro conteúdo ou conta.');
         if (existing.providerPostId && (existing.status === 'published' || existing.status === 'processing')) {
           return res.json({ status: existing.status, providerPostId: existing.providerPostId, replayed: true });
         }
         throw new SocialIntegrationError('SOCIAL_PUBLICATION_IN_PROGRESS', 409, 'Esta publicação já foi recebida e não será duplicada.');
       }
       const claimed = await repository.claimPublication(owner, { connectionId: connection.id, idempotencyKey, requestHash }, new Date(now()).toISOString());
+      if (!claimed) throw new SocialIntegrationError('SOCIAL_PUBLICATION_IN_PROGRESS', 409, 'Esta publicação já foi recebida e não será duplicada.');
       claimedId = claimed.id;
-      const result = await provider.publish(providerContext(provider, fetcher), token, connection, request);
+      const context = providerContext(provider, fetcher);
+      if (['instagram', 'threads', 'youtube', 'x'].includes(provider.id)) context.signal = AbortSignal.timeout(120_000);
+      const result = await provider.publish(context, token, connection, request);
       await repository.updatePublication(owner, claimed.id, { status: result.status, providerPostId: result.providerPostId, errorCode: undefined }, new Date(now()).toISOString());
       return res.status(201).json({ ...result, replayed: false });
     } catch (error) {
@@ -820,7 +905,7 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
       const browserBinding = randomBytes(32).toString('base64url');
       const codeVerifier = provider.usesPkce ? randomBytes(64).toString('base64url') : undefined;
       const callback = redirectUri(provider, req);
-      const connectionOnly = ['tiktok', 'facebook', 'instagram', 'x', 'threads'].includes(provider.id)
+      const connectionOnly = ['tiktok', 'facebook', 'instagram', 'x', 'threads', 'youtube'].includes(provider.id)
         && (connectionsPreview || isFreeSocialWorkspace(req.auth!));
       // Ask the Page picker for the missing asset, not for a second Clicko
       // connection. The callback must still verify the Instagram grant.
@@ -958,7 +1043,11 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
         if (!provider.resources) connections = connections.filter(item => selected.includes(item.id) || selected.includes(item.providerAccountId));
       }
       const wantsAnalytics = Array.isArray(req.body?.syncPreferences) && req.body.syncPreferences.includes('analytics');
-      if (wantsAnalytics && !connections.some(item => item.capabilities.canReadAnalytics)) {
+      if (wantsAnalytics) {
+        try { assertGovernanceAccess(req.auth!, { permission: 'analytics.read' }); }
+        catch { throw new SocialIntegrationError('SOCIAL_PERMISSION_INSUFFICIENT', 403, 'Sem permissão para consultar métricas.'); }
+      }
+      if (wantsAnalytics && (connectionsPreview || !connections.some(item => effectiveCapabilities(item).canReadAnalytics))) {
         throw new SocialIntegrationError('SOCIAL_PERMISSION_INSUFFICIENT', 403, 'As permissões concedidas não liberam Analytics para esta conexão.');
       }
       const active: StoredSocialConnection[] = [];
@@ -987,11 +1076,18 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
       }
       const syncedAt = active.at(-1)?.lastSyncedAt;
       if (!syncedAt) throw new SocialIntegrationError('SOCIAL_RESOURCE_INVALID', 400, 'Nenhum perfil foi sincronizado.');
+      const observations = [];
+      if (wantsAnalytics) for (const item of active) {
+        if (!effectiveCapabilities(item).canReadAnalytics) continue;
+        const { analytics, updatedAt } = await collectCounters(owner, item);
+        observations.push({ connectionId: item.id, source: 'provider-api', dataStatus: 'available', updatedAt,
+          refreshIntervalMinutes: 60, points: [{ date: analytics.to, ...analytics.metrics }] });
+      }
       return res.json({
         status: 'synced', syncedAt, selectedResources: active.length,
         capabilities: active.map(item => ({ connectionId: item.id, providerAccountId: item.providerAccountId, ...effectiveCapabilities(item) })),
-        analytics: wantsAnalytics ? { source: 'provider-api', dataStatus: 'unavailable', updatedAt: syncedAt, refreshIntervalMinutes: 60, points: [], contents: [], unavailableMetrics: ['followers_history', 'reach', 'impressions', 'engagements', 'views', 'clicks', 'conversions', 'retention'] } : undefined,
-        analyticsMessage: wantsAnalytics ? 'A conexão é real, mas este adaptador ainda não coleta métricas. Nenhum dado foi simulado.' : undefined,
+        analytics: observations.length === 1 ? observations[0] : undefined,
+        analyticsByConnection: wantsAnalytics ? observations : undefined,
       });
     } catch (error) { return respondError(res, error); }
   });

@@ -1,4 +1,19 @@
 import { providerJson } from '../http';
+import { setTimeout as delay } from 'node:timers/promises';
+import { SocialIntegrationError } from '../errors';
+import type { ProviderRequestContext } from '../types';
+
+export async function awaitMediaContainer({ fetch, signal }: Pick<ProviderRequestContext, 'fetch' | 'signal'>,
+  graph: string, id: string, accessToken: string, field: 'status' | 'status_code') {
+  for (let attempt = 0; attempt < 20; attempt++) {
+    if (attempt) await delay(5000, undefined, { signal });
+    const data = await providerJson<Record<string, unknown>>(fetch, `${graph}/${encodeURIComponent(id)}?fields=${field}`,
+      { headers: { Authorization: `Bearer ${accessToken}` }, signal, redirect: 'error' });
+    if (data[field] === 'FINISHED') return;
+    if (data[field] !== 'IN_PROGRESS') throw new SocialIntegrationError('SOCIAL_MEDIA_NOT_READY', 422, 'A rede não confirmou o processamento da mídia.');
+  }
+  throw new SocialIntegrationError('SOCIAL_MEDIA_NOT_READY', 504, 'A rede ainda está processando a mídia.');
+}
 import type { ProviderCredentials, ProviderTokenSet, SocialCapabilities } from '../types';
 
 export const basic = (clientId: string, clientSecret: string) => `Basic ${Buffer.from(`${clientId}:${clientSecret}`).toString('base64')}`;

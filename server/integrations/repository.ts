@@ -242,7 +242,7 @@ export class SocialIntegrationRepository {
     return this.mutate(draft => {
       draft.publicationOperations ||= [];
       const existing = draft.publicationOperations.find(item => item.ownerType === owner.ownerType && item.ownerId === owner.ownerId && item.idempotencyKey === input.idempotencyKey);
-      if (existing) return structuredClone(existing);
+      if (existing) return undefined;
       const operation: StoredSocialPublication = {
         id: `publish-${randomUUID()}`, ...owner, ...input, status: 'processing', createdAt: timestamp, updatedAt: timestamp,
       };
@@ -277,6 +277,18 @@ export class SocialIntegrationRepository {
       const created: StoredScheduledPublication = { id: `schedule-${randomUUID()}`, ...owner, ...input, status: 'scheduled', createdAt: timestamp, updatedAt: timestamp };
       draft.scheduledPublications.push(created);
       return structuredClone(created);
+    });
+  }
+
+  claimProcessing(before: string, timestamp: string, limit = 10) {
+    const eligible = (job: StoredScheduledPublication) => job.status === 'processing' && (job.provider === 'tiktok' || job.provider === 'youtube')
+      && Boolean(job.providerPostId) && job.updatedAt <= before;
+    if (!this.state.scheduledPublications?.some(eligible)) return [];
+    return this.mutate(draft => {
+      const jobs = (draft.scheduledPublications || []).filter(eligible)
+        .sort((a, b) => a.updatedAt.localeCompare(b.updatedAt)).slice(0, limit);
+      jobs.forEach(job => { job.updatedAt = timestamp; });
+      return structuredClone(jobs);
     });
   }
 
@@ -341,7 +353,7 @@ export type SocialIntegrationRepositoryPort = {
   [K in 'list' | 'listByOwnerId' | 'addState' | 'findState' | 'consumeState'
     | 'addSelection' | 'selection' | 'consumeSelection' | 'upsert' | 'update' | 'remove'
     | 'publication' | 'claimPublication' | 'updatePublication' | 'audit' | 'listAnalyticsSnapshots' | 'upsertAnalyticsSnapshot'
-    | 'listScheduled' | 'schedule' | 'claimDue' | 'recoverStalePublishing' | 'updateScheduled' | 'cancelScheduled' | 'rescheduleScheduled']:
+    | 'listScheduled' | 'schedule' | 'claimDue' | 'claimProcessing' | 'recoverStalePublishing' | 'updateScheduled' | 'cancelScheduled' | 'rescheduleScheduled']:
   SocialIntegrationRepository[K] extends (...args: never[]) => unknown ? AsyncCompatibleMethod<SocialIntegrationRepository[K]> : never;
 } & {
   health: () => Awaitable<{ storage: string }>;
