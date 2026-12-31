@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { providerEnabled } from './integrations/types';
 import { collectPinterestKeywords } from './radar/pinterest';
 import { radarHistoryStore, type RadarHistoryPoint } from './radar/history';
 type RadarRegion = 'BR' | 'GLOBAL';
@@ -486,11 +487,11 @@ async function collectRadar(input: RadarInput, region: RadarRegion, cacheKey: st
   const trendsRequest = fetchText(`https://trends.google.com/trending/rss?geo=${geo}`, 9000, input.forceRefresh);
   const newsRequest = fetchText(newsUrl, 9000, input.forceRefresh);
   const youtubeRequest = fetchYouTube(region, input.forceRefresh);
-  const pinterestRequest = collectPinterestKeywords(region, fetch, input.forceRefresh === true);
+  const pinterestRequest = providerEnabled('pinterest') ? collectPinterestKeywords(region, fetch, input.forceRefresh === true) : null;
   // All rejections are observed immediately, including when an earlier source fails.
   void newsRequest.catch(() => undefined);
   void youtubeRequest.catch(() => undefined);
-  void pinterestRequest.catch(() => undefined);
+  void pinterestRequest?.catch(() => undefined);
 
   try {
     const trendsXml = await trendsRequest;
@@ -526,7 +527,7 @@ async function collectRadar(input: RadarInput, region: RadarRegion, cacheKey: st
     sourceStatus.push({ id: 'youtube', label: 'YouTube', available: false, lastCheckedAt: observedAt, detail: `API oficial indisponível: ${error instanceof Error ? error.message : 'falha desconhecida'}.` });
   }
 
-  try {
+  if (pinterestRequest) try {
     const keywords = await pinterestRequest;
     if (keywords === null) {
       sourceStatus.push({ id: 'pinterest', label: 'Pinterest', available: false, lastCheckedAt: observedAt, detail: 'API oficial de Trends sem acesso autorizado configurado no servidor.' });

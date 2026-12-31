@@ -35,6 +35,6 @@ config.rewrites.unshift({source:'/api/:path*',destination:api.origin+'/api/:path
 Object.assign(config,{framework:null,outputDirectory:'web',buildCommand:null,installCommand:null});
 const dir=mkdtempSync(path.join(tmpdir(),'clicko-web-'));
 cpSync('dist/web',path.join(dir,'web'),{recursive:true,filter:source=>
-  !trial || !['stitch','auth/README.md'].includes(path.relative('dist/web',source).split(path.sep).join('/'))});
+  !['stitch','auth/README.md'].includes(path.relative('dist/web',source).split(path.sep).join('/'))});
 writeFileSync(path.join(dir,'vercel.json'),JSON.stringify(config,null,2),{flag:'wx'});
 console.info(dir);

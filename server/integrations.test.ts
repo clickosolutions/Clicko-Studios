@@ -1,3 +1,4 @@
+import { pinterestProvider } from './integrations/providers/pinterest';
 import { linkedinProvider } from './integrations/providers/linkedin';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -60,13 +61,13 @@ test('social integrations refuse publicly served token storage locations', () =>
   }
 });
 
-test('suspended LinkedIn connections and legacy jobs stay dormant without deleting records', () => {
+for (const paused of ['linkedin', 'pinterest'] as const) test(`suspended ${paused} connections and legacy jobs stay dormant without deleting records`, () => {
   const repository = new SocialIntegrationRepository(null);
   const owner = { ownerType: 'workspace' as const, ownerId: 'ws-paused' };
   const now = '2026-01-01T00:00:00.000Z';
-  const account = repository.upsert({ ...owner, provider: 'linkedin', providerAccountId: 'profile', displayName: 'Profile',
+  const account = repository.upsert({ ...owner, provider: paused, providerAccountId: 'profile', displayName: 'Profile',
     accessTokenEncrypted: 'encrypted', scopes: [], status: 'connected', capabilities: emptyCapabilities(), providerMetadata: {} }, now);
-  for (const provider of ['linkedin', undefined] as const) {
+  for (const provider of [paused, undefined] as const) {
     const input = { provider, connectionId: account.id, contentId: provider ?? 'legacy', scheduledAt: now,
       request: { kind: 'text' as const, text: 'Draft' } };
     const job = repository.schedule(owner, input, now);
@@ -180,6 +181,8 @@ test('social OAuth persists encrypted tokens, isolates owners, refreshes, valida
   assert.equal(providers.providers.find((item: { id: string }) => item.id === 'tiktok').configured, true);
   assert.equal(providers.providers.some((item: { id: string }) => item.id === 'linkedin'), false);
   assert.equal((await request('/linkedin/authorize', { method:'POST', body:'{}' })).status, 404);
+  assert.equal(providers.providers.some((item: { id: string }) => item.id === 'pinterest'), false);
+  assert.equal((await request('/pinterest/authorize', { method:'POST', body:'{}' })).status, 404);
 
   const begin = await beginOAuth(JSON.stringify({ returnTo: '//outside.example' }));
   const authorization = new URL(begin.data.authorizationUrl);
@@ -892,7 +895,7 @@ test('token encryption authenticates ciphertext and provider capabilities follow
   assert.throws(() => oldCipher.decrypt(rotatedCipher.encrypt('new-token')));
 
   const providers = socialProviderRegistry();
-  assert.deepEqual([...providers.keys()], ['instagram', 'facebook', 'tiktok', 'youtube', 'threads', 'pinterest', 'x']);
+  assert.deepEqual([...providers.keys()], ['instagram', 'facebook', 'tiktok', 'youtube', 'threads', 'x']);
   for(const [name,provider] of providers){
     const redirectUri='https://app.example.test/api/integrations/oauth/callback';
     const url=new URL(provider.authorizationUrl({credentials:{clientId:'fixture',clientSecret:'fixture-private',redirectUri},
@@ -916,7 +919,7 @@ test('token encryption authenticates ciphertext and provider capabilities follow
   assert.equal(providers.get('tiktok')!.capabilities(['user.info.basic']).canReadProfile, true);
   assert.equal(linkedinProvider.capabilities(['w_member_social']).canPublishText, true);
   assert.equal(providers.get('threads')!.capabilities(['threads_content_publish']).canPublishImage, true);
-  assert.equal(providers.get('pinterest')!.capabilities(['pins:write']).canPublishImage, true);
+  assert.equal(pinterestProvider.capabilities(['pins:write']).canPublishImage, true);
   assert.equal(providers.get('x')!.capabilities(['tweet.write', 'media.write']).canPublishVideo, true);
 
   assert.throws(() => validatePublishRequest({ kind: 'image', mediaUrls: ['http://unsafe.example/image.png'] }, { ...emptyCapabilities(), canPublishImage: true }), /SOCIAL_MEDIA_URL_INVALID/);

@@ -65,7 +65,6 @@ const providers = [
   ['Threads', 'Perfil autorizado para conteúdo e insights aprovados.'],
   ['TikTok', 'Perfil e publicação somente conforme auditoria e permissões do provedor.'],
   ['YouTube', 'Canal e estatísticas autorizadas; upload não é anunciado nesta versão.'],
-  ['Pinterest', 'Conta e boards autorizados.'],
   ['X', 'Perfil, leitura e publicação conforme o plano e os limites da API.'],
 ];
 

@@ -11,7 +11,7 @@ import {
   Unplug,
   X,
 } from 'lucide-react';
-import { siFacebook, siInstagram, siPinterest, siThreads, siTiktok, siX, siYoutube } from 'simple-icons';
+import { siFacebook, siInstagram, siThreads, siTiktok, siX, siYoutube } from 'simple-icons';
 import { useGovernance } from '../context/GovernanceContext';
 import { useOperations } from '../context/OperationsContext';
 import { hasPermission } from '../security/accessControl';
@@ -19,7 +19,7 @@ import type { ConnectedAccount, SocialPlatform } from '../types';
 import { ClickoLoader } from './ClickoLoader';
 import './ConnectedAccountsView.css';
 
-type VisiblePlatform = Extract<SocialPlatform, 'instagram' | 'facebook' | 'tiktok' | 'youtube' | 'threads' | 'pinterest' | 'x'>;
+type VisiblePlatform = Extract<SocialPlatform, 'instagram' | 'facebook' | 'tiktok' | 'youtube' | 'threads' | 'x'>;
 type BusyState = 'syncing' | 'disconnecting' | 'assigning';
 type ProviderState = { id: VisiblePlatform; name: string; configured: boolean; instagramLogin?: boolean; status: 'ready' | 'configuration_required'; missingConfiguration: string[] };
 type ServerConnection = {
@@ -62,7 +62,6 @@ const socialPlatforms: PlatformDefinition[] = [
   { id: 'tiktok', name: 'TikTok', icon: siTiktok },
   { id: 'youtube', name: 'YouTube', icon: siYoutube },
   { id: 'threads', name: 'Threads', icon: siThreads },
-  { id: 'pinterest', name: 'Pinterest', icon: siPinterest },
   { id: 'x', name: 'X', icon: siX },
 ];
 
@@ -197,7 +196,7 @@ export function ConnectedAccountsView() {
     if (!response.ok || !Array.isArray(data.connections)) throw new Error(data.error || 'Não foi possível verificar as conexões sociais.');
     const nextProviders = Object.fromEntries((data.providers || []).map(provider => [provider.id, provider])) as Partial<Record<VisiblePlatform, ProviderState>>;
     setProviderStates(nextProviders);
-    setSocialAccounts(data.connections);
+    setSocialAccounts(data.connections.filter(account => socialPlatforms.some(item => item.id === account.provider)));
     return data.connections;
   }, [activeWorkspace.id, integrationHeaders, setSocialAccounts]);
 

@@ -1,5 +1,7 @@
 import type { ConnectedAccount, SocialPlatform } from '../types';
 
+export const visibleSocialPlatform = (id?: SocialPlatform) => id !== 'linkedin' && id !== 'pinterest';
+
 /** Public metadata returned by the authenticated social API. No tokens enter this layer. */
 export type SocialConnectionSummary = {
   id: string;
@@ -21,7 +23,7 @@ export type SocialConnectionSummary = {
 };
 
 export function connectedAccountsFromServer(workspaceId: string, records: SocialConnectionSummary[], previous: ConnectedAccount[]): ConnectedAccount[] {
-  return records.map(record => {
+  return records.filter(record => visibleSocialPlatform(record.provider)).map(record => {
     const existing = previous.find(item => item.id === record.id);
     return {
       ...existing,

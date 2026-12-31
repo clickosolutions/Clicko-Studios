@@ -1,7 +1,7 @@
 export const socialProviderIds = ['instagram', 'facebook', 'tiktok', 'youtube', 'linkedin', 'threads', 'pinterest', 'x'] as const;
 export type SocialProviderId = typeof socialProviderIds[number];
 // Keep persisted provider IDs valid even while a channel is suspended.
-export const suspendedProviders: readonly SocialProviderId[] = ['linkedin'];
+export const suspendedProviders: readonly SocialProviderId[] = ['linkedin', 'pinterest'];
 export const providerEnabled = (id?: SocialProviderId) => !id || !suspendedProviders.includes(id);
 export type SocialOwnerType = 'personal' | 'workspace';
 export type SocialConnectionStatus = 'connected' | 'expired' | 'permission_insufficient' | 'authorization_revoked' | 'error';

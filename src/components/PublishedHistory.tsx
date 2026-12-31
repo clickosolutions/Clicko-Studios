@@ -2,6 +2,7 @@ import React from 'react';
 import { localDateKey } from '../utils/calendarDates';
 import { ArrowUpRight, CalendarDays, Check, Clock3, Copy, ExternalLink, FileText, Film, MoreHorizontal, RotateCcw, X } from 'lucide-react';
 import type { ClientIntelligenceProfile, ConnectedAccount, LibraryAsset, Post, PostFormat, SocialPlatform } from '../types';
+import { visibleSocialPlatform } from '../operations/socialConnections';
 import type { KlicPageDetails } from '../klic/pageContext';
 import { ClickoSelectMenu } from './ClickoSelectMenu';
 import './PublishedHistory.css';
@@ -88,8 +89,9 @@ export function PublishedHistory({ jobs, posts, accounts, clients, assets, loadi
       selected: detailId ? { kind: 'publicacao', id: detailId } : undefined });
   }, [period, start, end, platform, accountId, clientId, format, detailId, onContextChange]);
   const postById = React.useMemo(() => new Map(posts.map(post => [post.id, post])), [posts]);
-  const published = React.useMemo(() => jobs.filter(job => job.status === 'published' && Number.isFinite(Date.parse(job.updatedAt))), [jobs]);
   const accountById = React.useMemo(() => new Map(accounts.map(account => [account.id, account])), [accounts]);
+  const published = React.useMemo(() => jobs.filter(job => job.status === 'published' && Number.isFinite(Date.parse(job.updatedAt))
+    && visibleSocialPlatform(job.provider || accountById.get(job.connectionId)?.platform || postById.get(job.contentId)?.platform)), [jobs, accountById, postById]);
   const clientById = React.useMemo(() => new Map(clients.map(client => [client.id, client])), [clients]);
   const now = new Date();
   const earliest = period !== 'all' && period !== 'custom' ? new Date(now.getFullYear(), now.getMonth(), now.getDate() - Number(period) + 1).getTime() : null;

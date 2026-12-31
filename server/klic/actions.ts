@@ -30,7 +30,7 @@ export function prepareKlicAction(core: KlicCore, actor: KlicActor, request: Kli
     if (scheduledAt && (!Number.isFinite(Date.parse(scheduledAt)) || Date.parse(scheduledAt) <= Date.now())) throw new KlicError('KLIC_SCHEDULE_INVALID');
     const platform = safeText(values.platform, 40) || 'instagram';
     const format = safeText(values.format, 40) || 'post';
-    if (!['instagram', 'facebook', 'tiktok', 'youtube', 'x', 'threads', 'pinterest'].includes(platform)
+    if (!['instagram', 'facebook', 'tiktok', 'youtube', 'x', 'threads'].includes(platform)
       || !['post', 'carousel', 'story', 'reels', 'video', 'short', 'text'].includes(format)) throw new KlicError('KLIC_ACTION_INPUT_INVALID');
     resource = {
       workspaceId: actor.workspaceId, clientId: actor.clientId,

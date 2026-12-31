@@ -217,7 +217,6 @@ async function startServer() {
       facebook: metaConfigured,
       youtube: Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET),
       tiktok: Boolean(process.env.TIKTOK_CLIENT_KEY && process.env.TIKTOK_CLIENT_SECRET),
-      pinterest: Boolean(process.env.PINTEREST_APP_ID && process.env.PINTEREST_APP_SECRET),
       threads: Boolean(process.env.THREADS_APP_ID && process.env.THREADS_APP_SECRET),
       x: Boolean(process.env.X_CLIENT_ID && process.env.X_CLIENT_SECRET),
     };

@@ -421,7 +421,6 @@ export const CreationStudioView: React.FC<CreationStudioViewProps> = ({
                   <option value="instagram">Instagram</option>
                   <option value="tiktok">TikTok</option>
                   <option value="youtube">YouTube</option>
-                  <option value="pinterest">Pinterest</option>
                   <option value="threads">Threads</option>
                   <option value="x">X (Twitter)</option>
                 </select>

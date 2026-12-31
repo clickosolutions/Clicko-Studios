@@ -9,6 +9,8 @@ test('two profiles from one provider keep their independent server identities an
     { id: 'social-b', provider: 'instagram', providerAccountId: 'ig-b', username: 'brand-b', displayName: 'Brand B', scopes: [], status: 'expired', capabilities: { ...capabilities, canPublishImage: false } },
   ];
   const accounts = connectedAccountsFromServer('ws-1', records, []);
+  const archived = (['linkedin', 'pinterest'] as const).map(provider => ({ ...records[0], provider, id: provider }));
+  assert.deepEqual(connectedAccountsFromServer('ws-1', [...records, ...archived], []), accounts);
   assert.deepEqual(accounts.map(item => item.id), ['social-a', 'social-b']);
   assert.deepEqual(accounts.map(item => item.providerConnectionIds), [['social-a'], ['social-b']]);
   assert.deepEqual(accounts.map(item => item.connected), [true, false]);

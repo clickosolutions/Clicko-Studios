@@ -1,4 +1,5 @@
 import type { ConnectedAccount, Post, PostFormat, SocialPlatform } from '../types';
+import { visibleSocialPlatform } from '../operations/socialConnections';
 
 export type AnalyticsSource = 'connected' | 'demo';
 export type AnalyticsMetric = 'followers' | 'reach' | 'impressions' | 'engagements' | 'likes' | 'comments' | 'shares' | 'saves' | 'clicks' | 'views' | 'posts';
@@ -127,7 +128,7 @@ function formatBreakdown(contents: AnalyticsContent[]): FormatPerformance[] {
 }
 
 export function buildConnectedDataset(accounts: ConnectedAccount[], _posts: Post[]): AnalyticsDataset | null {
-  const active = accounts.filter(isConnected);
+  const active = accounts.filter(account => visibleSocialPlatform(account.platform) && isConnected(account));
   if (!active.length) return null;
 
   const networks = active.map<NetworkAnalytics>((account) => {
