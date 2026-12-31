@@ -1080,7 +1080,6 @@ function normalizeScope(value: unknown): AccessScope {
 function publishingConfigured(platform: ContentApprovalItem['platform']) {
   if (platform === 'instagram' || platform === 'facebook') return Boolean((process.env.META_APP_ID || process.env.META_CLIENT_ID) && (process.env.META_APP_SECRET || process.env.META_CLIENT_SECRET));
   if (platform === 'threads') return Boolean(process.env.THREADS_APP_ID && process.env.THREADS_APP_SECRET);
-  if (platform === 'linkedin') return Boolean(process.env.LINKEDIN_CLIENT_ID && process.env.LINKEDIN_CLIENT_SECRET);
   if (platform === 'youtube') return Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
   if (platform === 'tiktok') return Boolean(process.env.TIKTOK_CLIENT_KEY && process.env.TIKTOK_CLIENT_SECRET);
   return false;

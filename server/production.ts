@@ -8,7 +8,6 @@ const providerVariables = [
   ['META', 'META_APP_ID', 'META_APP_SECRET', 'META_REDIRECT_URI'],
   ['GOOGLE', 'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'GOOGLE_REDIRECT_URI'],
   ['TIKTOK', 'TIKTOK_CLIENT_KEY', 'TIKTOK_CLIENT_SECRET', 'TIKTOK_REDIRECT_URI'],
-  ['LINKEDIN', 'LINKEDIN_CLIENT_ID', 'LINKEDIN_CLIENT_SECRET', 'LINKEDIN_REDIRECT_URI'],
   ['PINTEREST', 'PINTEREST_APP_ID', 'PINTEREST_APP_SECRET', 'PINTEREST_REDIRECT_URI'],
   ['THREADS', 'THREADS_APP_ID', 'THREADS_APP_SECRET', 'THREADS_REDIRECT_URI'],
   ['X', 'X_CLIENT_ID', 'X_CLIENT_SECRET', 'X_REDIRECT_URI'],
@@ -30,14 +29,16 @@ export function trialHandoff(req: Request, res: Response) {
 }
 
 // The preview may connect accounts but must never expose publishing endpoints.
+const previewProviders = { facebook: 'META', instagram: 'META', tiktok: 'TIKTOK', x: 'X' } as const;
 export function youtubeTrialRoute(path: string) {
+  const social = /^\/integrations\/([a-z]+)\/(authorize|status|sync|test|refresh|disconnect)$/.exec(path);
+  if (social && Object.hasOwn(previewProviders, social[1])) {
+    return hasCredentials(previewProviders[social[1] as keyof typeof previewProviders]);
+  }
   return /^\/(health|ready|ready\/youtube)$/.test(path)
     || /^\/governance\/(auth\/(session(\/workspace)?|login|signup|logout|preferences|forgot-password|reset-password|verify-email)|billing\/(catalog|status|free)|session|workspace|workspaces\/register|plans|subscription|usage|users|licenses|approvals|audit-logs)$/.test(path)
     || /^\/integrations\/(connections|providers|oauth\/(callback|selections)|youtube\/(authorize|status|resources|sync|test|refresh|disconnect))$/.test(path)
-    || (path === '/integrations/instagram/linked-profile' && hasCredentials('META'))
-    || (/^\/integrations\/(facebook|instagram|tiktok|x)\/(authorize|status|sync|test|refresh|disconnect)$/.test(path)
-      && hasCredentials(path.startsWith('/integrations/x/') ? 'X'
-        : path.startsWith('/integrations/tiktok/') ? 'TIKTOK' : 'META'));
+    || (path === '/integrations/instagram/linked-profile' && hasCredentials('META'));
 }
 
 export function validateProductionEnvironment() {

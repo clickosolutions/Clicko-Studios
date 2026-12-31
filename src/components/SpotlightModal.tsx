@@ -13,7 +13,7 @@ const navigationItems: Array<Omit<CommandItem, 'id'>> = [
   { title: 'Studios · Vídeo', subtitle: 'Vídeo, timeline, motion design e anúncios', type: 'action', tabToNavigate: 'create-video', keywords: 'studios vídeo video editor motion anúncio audiovisual' },
   { title: 'Criar conteúdo', subtitle: 'Abrir o estúdio de criação textual', type: 'action', tabToNavigate: 'create-copy', keywords: 'novo post copy carrossel roteiro' },
   { title: 'Calendário editorial', subtitle: 'Planejar, revisar e agendar conteúdos', type: 'action', tabToNavigate: 'calendar', keywords: 'agenda programação publicação' },
-  { title: 'Contas conectadas', subtitle: 'Gerenciar redes e permissões', type: 'action', tabToNavigate: 'connected-accounts', keywords: 'instagram facebook tiktok youtube linkedin threads pinterest x oauth' },
+  { title: 'Contas conectadas', subtitle: 'Gerenciar redes e permissões', type: 'action', tabToNavigate: 'connected-accounts', keywords: 'instagram facebook tiktok youtube threads pinterest x oauth' },
   { title: 'Analytics', subtitle: 'Consultar resultados conectados', type: 'action', tabToNavigate: 'analytics', keywords: 'métricas alcance engajamento relatório' },
   { title: 'Jornadas Clicko', subtitle: 'Planejar e validar rotinas operacionais', type: 'automation', tabToNavigate: 'automations', keywords: 'automação playbook fluxo rotina' },
   { title: 'Configurações', subtitle: 'Conta, segurança, consumo e suporte', type: 'action', tabToNavigate: 'settings', keywords: 'preferências tema perfil ajuda' },

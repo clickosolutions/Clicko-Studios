@@ -5,7 +5,6 @@ import {
   Check,
   CircleAlert,
   Link2,
-  Linkedin,
   Plus,
   RefreshCw,
   ShieldCheck,
@@ -20,7 +19,7 @@ import type { ConnectedAccount, SocialPlatform } from '../types';
 import { ClickoLoader } from './ClickoLoader';
 import './ConnectedAccountsView.css';
 
-type VisiblePlatform = Extract<SocialPlatform, 'instagram' | 'facebook' | 'tiktok' | 'youtube' | 'linkedin' | 'threads' | 'pinterest' | 'x'>;
+type VisiblePlatform = Extract<SocialPlatform, 'instagram' | 'facebook' | 'tiktok' | 'youtube' | 'threads' | 'pinterest' | 'x'>;
 type BusyState = 'syncing' | 'disconnecting' | 'assigning';
 type ProviderState = { id: VisiblePlatform; name: string; configured: boolean; instagramLogin?: boolean; status: 'ready' | 'configuration_required'; missingConfiguration: string[] };
 type ServerConnection = {
@@ -54,8 +53,7 @@ type PendingOAuthSelection = { token: string; provider: VisiblePlatform; account
 type PlatformDefinition = {
   id: VisiblePlatform;
   name: string;
-  icon?: { path: string };
-  iconComponent?: React.ComponentType<{ className?: string }>;
+  icon: { path: string };
 };
 
 const socialPlatforms: PlatformDefinition[] = [
@@ -63,7 +61,6 @@ const socialPlatforms: PlatformDefinition[] = [
   { id: 'facebook', name: 'Facebook', icon: siFacebook },
   { id: 'tiktok', name: 'TikTok', icon: siTiktok },
   { id: 'youtube', name: 'YouTube', icon: siYoutube },
-  { id: 'linkedin', name: 'LinkedIn', iconComponent: Linkedin },
   { id: 'threads', name: 'Threads', icon: siThreads },
   { id: 'pinterest', name: 'Pinterest', icon: siPinterest },
   { id: 'x', name: 'X', icon: siX },
@@ -86,11 +83,7 @@ function connectionHint(platform: PlatformDefinition, direct: boolean, linked: b
 }
 
 function SocialIcon({ definition }: { definition: PlatformDefinition }) {
-  if (definition.iconComponent) {
-    const Icon = definition.iconComponent;
-    return <Icon className="h-5 w-5" />;
-  }
-  return <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5 fill-current"><path d={definition.icon?.path} /></svg>;
+  return <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5 fill-current"><path d={definition.icon.path} /></svg>;
 }
 
 function statusPresentation(account?: ConnectedAccount, busy?: BusyState, providerState?: ProviderState) {

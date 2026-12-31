@@ -559,7 +559,6 @@ async function collectRadar(input: RadarInput, region: RadarRegion, cacheKey: st
     { id: 'threads', label: 'Threads', available: false, lastCheckedAt: observedAt, detail: 'Busca e insights exigem permissões específicas; nenhum ranking global foi autorizado.' },
     { id: 'x', label: 'X', available: false, lastCheckedAt: observedAt, detail: 'Busca e volume dependem do plano de API; nenhum sinal foi coletado.' },
     { id: 'facebook', label: 'Facebook', available: false, lastCheckedAt: observedAt, detail: 'Dados de páginas próprias não representam tendências globais; fonte não habilitada.' },
-    { id: 'linkedin', label: 'LinkedIn', available: false, lastCheckedAt: observedAt, detail: 'Análises de páginas exigem produto aprovado; ranking global não disponível nesta integração.' },
   );
 
   const trends = rawTrends

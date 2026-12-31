@@ -45,7 +45,6 @@ const visiblePlatforms: Array<{ id: SocialPlatform; label: string; short: string
   { id: 'instagram', label: 'Instagram', short: 'IG' },
   { id: 'facebook', label: 'Facebook', short: 'FB' },
   { id: 'tiktok', label: 'TikTok', short: 'TT' },
-  { id: 'linkedin', label: 'LinkedIn', short: 'IN' },
   { id: 'youtube', label: 'YouTube', short: 'YT' },
   { id: 'threads', label: 'Threads', short: 'TH' },
 ];
@@ -53,7 +52,7 @@ const visiblePlatforms: Array<{ id: SocialPlatform; label: string; short: string
 const formats: Array<{ id: PostFormat; label: string }> = [
   { id: 'post', label: 'Post' }, { id: 'carousel', label: 'Carrossel' }, { id: 'reels', label: 'Reels' },
   { id: 'story', label: 'Story' }, { id: 'script', label: 'Roteiro de vídeo' }, { id: 'youtube-short', label: 'YouTube Short' },
-  { id: 'linkedin-article', label: 'Artigo' }, { id: 'thread', label: 'Thread' },
+  { id: 'thread', label: 'Thread' },
 ];
 
 const statusStyle: Record<PostStatus, string> = {

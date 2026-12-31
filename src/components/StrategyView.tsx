@@ -56,7 +56,7 @@ export function StrategyView({ onOpenStudio }: { onOpenStudio: () => void }) {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           campaignGoal: need, productOrTopic: activeClient.featuredOffer,
-          platforms: ['Instagram', 'LinkedIn'], tone: activeClient.toneOfVoice,
+          platforms: ['Instagram'], tone: activeClient.toneOfVoice,
           brandName: activeClient.name, contextProfile: contextSnapshot, clientContext: activeClient, screenContext: 'strategy',
         }),
       });
@@ -80,7 +80,7 @@ export function StrategyView({ onOpenStudio }: { onOpenStudio: () => void }) {
       ...draft, clientId: activeClient.id, startDate: new Date().toISOString().slice(0, 10),
       endDate: new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10), budget: 'A definir',
       kpis: ['Atenção qualificada', 'Intenção', 'Conversas iniciadas'], products: activeClient.products,
-      channels: ['instagram', 'linkedin'], importantDates: 'Distribuição concentrada nos próximos sete dias',
+      channels: ['instagram'], importantDates: 'Distribuição concentrada nos próximos sete dias',
       ctas: ['Conhecer a oferta', 'Iniciar conversa'], executionPlan: ['Validar mensagem central', 'Selecionar combinações criativas', 'Produzir peças', 'Enviar para aprovação', 'Distribuir e registrar aprendizados'], status: 'planned',
     });
     setDraft(null); setSuccess(`Campanha “${campaign.name}” criada e conectada ao fluxo.`);

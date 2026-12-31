@@ -1,3 +1,4 @@
+import { linkedinProvider } from './integrations/providers/linkedin';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
@@ -57,6 +58,24 @@ test('social integrations refuse publicly served token storage locations', () =>
       /SOCIAL_STORE_PUBLIC_PATH/,
     );
   }
+});
+
+test('suspended LinkedIn connections and legacy jobs stay dormant without deleting records', () => {
+  const repository = new SocialIntegrationRepository(null);
+  const owner = { ownerType: 'workspace' as const, ownerId: 'ws-paused' };
+  const now = '2026-01-01T00:00:00.000Z';
+  const account = repository.upsert({ ...owner, provider: 'linkedin', providerAccountId: 'profile', displayName: 'Profile',
+    accessTokenEncrypted: 'encrypted', scopes: [], status: 'connected', capabilities: emptyCapabilities(), providerMetadata: {} }, now);
+  for (const provider of ['linkedin', undefined] as const) {
+    const input = { provider, connectionId: account.id, contentId: provider ?? 'legacy', scheduledAt: now,
+      request: { kind: 'text' as const, text: 'Draft' } };
+    const job = repository.schedule(owner, input, now);
+    assert.ok(job);
+    assert.deepEqual(repository.claimDue(now), []);
+    assert.deepEqual(repository.schedule(owner, input, now), job);
+  }
+  assert.deepEqual(repository.list(owner), []);
+  assert.deepEqual(repository.listScheduled(owner), []);
 });
 
 test('stale claimed publication becomes indeterminate without a second provider attempt', () => {
@@ -159,6 +178,8 @@ test('social OAuth persists encrypted tokens, isolates owners, refreshes, valida
   delete process.env.PUBLIC_APP_URL;
   const providers = await (await request('/providers')).json();
   assert.equal(providers.providers.find((item: { id: string }) => item.id === 'tiktok').configured, true);
+  assert.equal(providers.providers.some((item: { id: string }) => item.id === 'linkedin'), false);
+  assert.equal((await request('/linkedin/authorize', { method:'POST', body:'{}' })).status, 404);
 
   const begin = await beginOAuth(JSON.stringify({ returnTo: '//outside.example' }));
   const authorization = new URL(begin.data.authorizationUrl);
@@ -871,7 +892,7 @@ test('token encryption authenticates ciphertext and provider capabilities follow
   assert.throws(() => oldCipher.decrypt(rotatedCipher.encrypt('new-token')));
 
   const providers = socialProviderRegistry();
-  assert.deepEqual([...providers.keys()], ['instagram', 'facebook', 'tiktok', 'youtube', 'linkedin', 'threads', 'pinterest', 'x']);
+  assert.deepEqual([...providers.keys()], ['instagram', 'facebook', 'tiktok', 'youtube', 'threads', 'pinterest', 'x']);
   for(const [name,provider] of providers){
     const redirectUri='https://app.example.test/api/integrations/oauth/callback';
     const url=new URL(provider.authorizationUrl({credentials:{clientId:'fixture',clientSecret:'fixture-private',redirectUri},
@@ -893,7 +914,7 @@ test('token encryption authenticates ciphertext and provider capabilities follow
   assert.equal(youtubeAuthorization.searchParams.get('scope'), 'https://www.googleapis.com/auth/youtube.readonly');
   assert.equal(providers.get('instagram')!.capabilities(['instagram_manage_insights']).canReadAnalytics, true);
   assert.equal(providers.get('tiktok')!.capabilities(['user.info.basic']).canReadProfile, true);
-  assert.equal(providers.get('linkedin')!.capabilities(['w_member_social']).canPublishText, true);
+  assert.equal(linkedinProvider.capabilities(['w_member_social']).canPublishText, true);
   assert.equal(providers.get('threads')!.capabilities(['threads_content_publish']).canPublishImage, true);
   assert.equal(providers.get('pinterest')!.capabilities(['pins:write']).canPublishImage, true);
   assert.equal(providers.get('x')!.capabilities(['tweet.write', 'media.write']).canPublishVideo, true);
@@ -909,6 +930,16 @@ test('only TikTok v2 accepts the ok envelope, and only on HTTP success', async (
   await assert.rejects(providerJson(async () => json(success,400),url));
   await assert.rejects(providerJson(async () => json({error:{code:'invalid_token'}}),url));
   await assert.rejects(providerJson(async () => json(success),'https://provider.example/v2/user/info/'));
+});
+
+test('LinkedIn connection-only requests profile without email or publication', () => {
+  const adapter = linkedinProvider;
+  const redirectUri = 'https://clicko-studios-previa.vercel.app/api/integrations/oauth/callback';
+  const credentials = { clientId:'fixture', clientSecret:'fixture-secret', redirectUri };
+  const url = new URL(adapter.authorizationUrl({ credentials, redirectUri, state:'fixture', connectionOnly:true }));
+  assert.equal(url.searchParams.get('scope'), 'openid profile');
+  assert.equal(url.searchParams.get('redirect_uri'), redirectUri);
+  assert.equal(adapter.capabilities(['openid','profile']).canPublishText, false);
 });
 
 test('X connection-only uses PKCE without publishing permissions', () => {

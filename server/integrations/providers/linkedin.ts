@@ -3,7 +3,8 @@ import { SocialIntegrationError } from '../errors';
 import type { ProviderResource, SocialProvider, SocialPublishRequest } from '../types';
 import { capabilities, configured, hasAny, postForm, requireToken, scopeList } from './shared';
 
-const defaultScopes = ['openid', 'profile', 'email', 'w_member_social'];
+const profileScopes = ['openid', 'profile'];
+const defaultScopes = [...profileScopes, 'email', 'w_member_social'];
 const requestedScopes = () => scopeList(process.env.LINKEDIN_SCOPES || defaultScopes.join(' '));
 const credentials = () => configured(process.env.LINKEDIN_CLIENT_ID, process.env.LINKEDIN_CLIENT_SECRET, process.env.LINKEDIN_REDIRECT_URI);
 const apiVersion = () => process.env.LINKEDIN_API_VERSION || '202606';
@@ -38,13 +39,13 @@ export const linkedinProvider: SocialProvider = {
   requiredEnvironment: ['LINKEDIN_CLIENT_ID', 'LINKEDIN_CLIENT_SECRET', 'LINKEDIN_REDIRECT_URI'],
   credentials,
   usesPkce: false,
-  authorizationUrl: ({ credentials: auth, redirectUri, state }) => {
+  authorizationUrl: ({ credentials: auth, redirectUri, state, connectionOnly }) => {
     const url = new URL('https://www.linkedin.com/oauth/v2/authorization');
     url.searchParams.set('response_type', 'code');
     url.searchParams.set('client_id', auth.clientId);
     url.searchParams.set('redirect_uri', redirectUri);
     url.searchParams.set('state', state);
-    url.searchParams.set('scope', requestedScopes().join(' '));
+    url.searchParams.set('scope', (connectionOnly ? profileScopes : requestedScopes()).join(' '));
     return url.toString();
   },
   exchangeCode: async ({ credentials: auth, fetch, signal }, input) => {
@@ -52,7 +53,8 @@ export const linkedinProvider: SocialProvider = {
       grant_type: 'authorization_code', code: input.code, client_id: auth.clientId,
       client_secret: auth.clientSecret, redirect_uri: input.redirectUri,
     }, signal));
-    return { ...token, scopes: token.scopes.length ? token.scopes : requestedScopes() };
+    // A missing scope response must never imply permission to publish.
+    return { ...token, scopes: token.scopes.length ? token.scopes : [...profileScopes] };
   },
   accounts: async ({ fetch, signal }, token) => {
     const profile = await providerJson<{ sub?: string; name?: string; picture?: string }>(fetch, 'https://api.linkedin.com/v2/userinfo', {

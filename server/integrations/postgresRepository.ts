@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { SocialIntegrationError } from './errors';
 import { Pool, type PoolClient } from 'pg';
 import type { SocialIntegrationRepositoryPort, SocialOwner } from './repository';
+import { providerEnabled, suspendedProviders } from './types';
 import type { SocialProviderId, StoredOAuthSelection, StoredOAuthState, StoredSocialAuditEvent, StoredSocialConnection, StoredSocialPublication, StoredSocialAnalyticsSnapshot, StoredScheduledPublication } from './types';
 
 type JsonRow<T> = { data: T };
@@ -139,13 +140,13 @@ export class PostgresSocialIntegrationRepository implements SocialIntegrationRep
     const values: unknown[] = [owner.ownerType, owner.ownerId];
     const providerClause = provider ? ` AND provider = $${values.push(provider)}` : '';
     const result = await this.pool.query<JsonRow<StoredSocialConnection>>(`SELECT data FROM clicko_social_connections WHERE owner_type = $1 AND owner_id = $2${providerClause} ORDER BY created_at`, values);
-    return result.rows.map(row => structuredClone(row.data));
+    return result.rows.filter(row => providerEnabled(row.data.provider)).map(row => structuredClone(row.data));
   }
 
   async listByOwnerId(ownerId: string) {
     await this.ready;
     const result = await this.pool.query<JsonRow<StoredSocialConnection>>('SELECT data FROM clicko_social_connections WHERE owner_id = $1 ORDER BY created_at', [ownerId]);
-    return result.rows.map(row => structuredClone(row.data));
+    return result.rows.filter(row => providerEnabled(row.data.provider)).map(row => structuredClone(row.data));
   }
 
   async listAnalyticsSnapshots(owner: SocialOwner) {
@@ -281,7 +282,10 @@ export class PostgresSocialIntegrationRepository implements SocialIntegrationRep
 
   async listScheduled(owner: SocialOwner) {
     await this.ready;
-    const rows = await this.pool.query<JsonRow<StoredScheduledPublication>>('SELECT data FROM clicko_social_scheduled_publications WHERE owner_type=$1 AND owner_id=$2 ORDER BY created_at DESC', [owner.ownerType, owner.ownerId]);
+    const rows = await this.pool.query<JsonRow<StoredScheduledPublication>>(`SELECT data FROM clicko_social_scheduled_publications s
+      WHERE owner_type=$1 AND owner_id=$2 AND NOT (COALESCE(s.data->>'provider',
+        (SELECT c.provider FROM clicko_social_connections c WHERE c.id=s.connection_id),'') = ANY($3::text[]))
+      ORDER BY created_at DESC`, [owner.ownerType, owner.ownerId, suspendedProviders]);
     return rows.rows.map(row => structuredClone(row.data));
   }
 
@@ -300,11 +304,13 @@ export class PostgresSocialIntegrationRepository implements SocialIntegrationRep
   async claimDue(nowIso: string, limit = 10) {
     await this.ready;
     const rows = await this.pool.query<JsonRow<StoredScheduledPublication>>(`WITH due AS (
-      SELECT id FROM clicko_social_scheduled_publications WHERE status='scheduled' AND scheduled_at <= $1::timestamptz
+      SELECT id FROM clicko_social_scheduled_publications s WHERE status='scheduled' AND scheduled_at <= $1::timestamptz
+      AND NOT (COALESCE(s.data->>'provider',
+        (SELECT c.provider FROM clicko_social_connections c WHERE c.id=s.connection_id),'') = ANY($3::text[]))
       ORDER BY scheduled_at FOR UPDATE SKIP LOCKED LIMIT $2
     ) UPDATE clicko_social_scheduled_publications p SET status='publishing',updated_at=$1::timestamptz,
       data=jsonb_set(jsonb_set(p.data,'{status}','"publishing"'::jsonb),'{updatedAt}',to_jsonb($1::text))
-      FROM due WHERE p.id=due.id RETURNING p.data`, [nowIso, limit]);
+      FROM due WHERE p.id=due.id RETURNING p.data`, [nowIso, limit, suspendedProviders]);
     return rows.rows.map(row => structuredClone(row.data));
   }
 

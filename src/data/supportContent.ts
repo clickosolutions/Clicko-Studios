@@ -161,7 +161,7 @@ export const supportDocuments: SupportDocument[] = [
     acceptance: 'required-on-material-change',
     sections: [
       { title: 'Autorização das conexões', paragraphs: ['Ao conectar uma conta externa, o usuário autoriza a Clicko a acessar e executar somente as operações abrangidas pelas permissões concedidas. Tokens e vínculos devem ser protegidos e podem ser revogados pelo usuário ou pelo provedor.'] },
-      { title: 'Regras dos provedores', paragraphs: ['Instagram, Facebook, TikTok, YouTube, LinkedIn, Threads, Pinterest, X e outros serviços possuem termos, limites e políticas próprios. O usuário também deve cumprir essas regras.'] },
+      { title: 'Regras dos provedores', paragraphs: ['Instagram, Facebook, TikTok, YouTube, Threads, Pinterest, X e outros serviços possuem termos, limites e políticas próprios. O usuário também deve cumprir essas regras.'] },
       { title: 'APIs e disponibilidade', paragraphs: ['Integrações dependem de APIs, permissões, revisões, cotas e disponibilidade de terceiros. Mudanças externas podem limitar, atrasar ou interromper funcionalidades sem controle direto da Clicko.'] },
       { title: 'Processamento de conteúdo', paragraphs: ['Textos, imagens, vídeos, áudios, métricas e metadados podem ser enviados aos serviços estritamente necessários à ação solicitada. O tratamento observa a Política de Privacidade e as escolhas do usuário.'] },
       { title: 'Limitação de responsabilidade', paragraphs: ['A Clicko não controla indisponibilidades, bloqueios, alterações de API, decisões de moderação ou perdas causadas exclusivamente por serviços externos, sem prejuízo das responsabilidades que não possam ser afastadas por lei.'] },

@@ -137,7 +137,7 @@ function createInitialClients(ws: Workspace, context: AIContextSnapshot): Client
       toneOfVoice: context.toneOfVoice, visualIdentity: context.visualIdentity, differentiators: context.differentiators,
       featuredOffer: 'Guia de Produtividade com Agentes de IA', currentObjective: context.objectives,
       highlightedContentIds: [], activeCampaignIds: ['strategy-personal-q3'],
-      recommendedActions: ['Consolidar a série sobre agentes de IA', 'Transformar o vlog em três cortes curtos', 'Distribuir o artigo no LinkedIn'],
+      recommendedActions: ['Consolidar a série sobre agentes de IA', 'Transformar o vlog em três cortes curtos', 'Distribuir o artigo'],
       updatedAt: timestamp,
     }];
   }
@@ -210,12 +210,12 @@ function createInitialCampaigns(ws: Workspace): StrategyCampaign[] {
       id: 'strategy-personal-q3', workspaceId: ws.id, name: 'Branding Pessoal & IA 2026',
       objective: 'Fortalecer posicionamento como referência em liderança de engenharia e aplicação de IA.',
       startDate: '2026-08-01', endDate: '2026-08-31', budget: 'R$ 2.500',
-      kpis: ['Engajamento autoral', 'Alcance orgânico', 'Conexões no LinkedIn', 'Inscritos no YouTube'],
+      kpis: ['Engajamento autoral', 'Alcance orgânico', 'Inscritos no YouTube'],
       products: 'Conteúdo autoral e didático', audience: 'Desenvolvedores, Tech Leads, Engineering Managers e entusiastas de IA.',
-      offer: 'Guia de Produtividade com Agentes de IA', channels: ['linkedin', 'instagram', 'youtube'],
+      offer: 'Guia de Produtividade com Agentes de IA', channels: ['instagram', 'youtube'],
       importantDates: '02/08 artigo publicado; 04/08 carrossel setup; 05/08 vlog youtube',
       funnel: 'Atração → Conexão Autêntica → Valor Prático → Comunidade',
-      ctas: ['Acompanhar no LinkedIn', 'Inscrever-se no canal'],
+      ctas: ['Inscrever-se no canal'],
       executionPlan: ['Postar lições de liderança', 'Lançar vlog de setup dev', 'Demonstrar fluxo de código com agentes', 'Fazer live Q&A'],
       status: 'active', contextRevision: 6, createdAt: '2026-08-01T09:00:00.000Z', updatedAt: '2026-08-02T12:30:00.000Z',
     }];
@@ -229,7 +229,7 @@ function createInitialCampaigns(ws: Workspace): StrategyCampaign[] {
     startDate: '2026-08-03', endDate: '2026-08-31', budget: 'R$ 18.000',
     kpis: ['Leads qualificados', 'CTR', 'Custo por reunião', 'Engajamento'],
     products: 'Clicko Studio', audience: 'CMOs, líderes de marketing e founders de empresas digitais.',
-    offer: 'Diagnóstico gratuito da operação de conteúdo', channels: ['instagram', 'linkedin', 'youtube'],
+    offer: 'Diagnóstico gratuito da operação de conteúdo', channels: ['instagram', 'youtube'],
     importantDates: '05/08 anúncio; 12/08 demonstração; 26/08 fechamento',
     funnel: 'Descoberta → Educação → Prova → Conversão',
     ctas: ['Solicitar diagnóstico', 'Ver demonstração'],

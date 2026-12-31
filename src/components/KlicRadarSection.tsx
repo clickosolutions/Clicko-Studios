@@ -275,7 +275,7 @@ export function KlicRadarSection({ activeWorkspace, onNavigate, initialSnapshot 
 
   const addToCalendar = (trend: RadarTrend) => {
     if (!canAccess('calendar')) return;
-    const knownPlatforms: SocialPlatform[] = ['instagram', 'linkedin', 'tiktok', 'youtube', 'pinterest', 'threads', 'x', 'facebook'];
+    const knownPlatforms: SocialPlatform[] = ['instagram', 'tiktok', 'youtube', 'pinterest', 'threads', 'x', 'facebook'];
     const platform = knownPlatforms.find(item => trend.platforms?.some(source => source.toLowerCase() === item)) || 'instagram';
     addPosts([{ id: `post-radar-${Date.now()}`, workspaceId: activeWorkspace.id, title: trend.title.slice(0, 90), platform, format: trend.formatId, copy: `${trend.title}\n\n${trend.description}\n\nFonte: ${trend.evidence.map(item => item.url).join(' | ')}`.slice(0, 4000), hashtags: trend.hashtags || [], status: 'draft', author: 'Radar da Clicko', createdAt: new Date().toISOString(), campaignId: activeCampaign?.id, clientId: activeClient?.id, contextRevision: contextSnapshot.revision, objective: activeClient?.currentObjective || contextSnapshot.objectives, origin: 'context' }]);
     onNavigate('calendar');

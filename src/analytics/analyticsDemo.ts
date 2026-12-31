@@ -14,7 +14,6 @@ const DEMO_NETWORKS: DemoNetwork[] = [
   { network: 'instagram', accountLabel: '@clicko.studio', followers: 18460, dailyReach: 4350, growth: 19, formats: ['reels', 'carousel', 'story'] },
   { network: 'tiktok', accountLabel: '@clickostudios', followers: 12780, dailyReach: 5620, growth: 27, formats: ['tiktok'] },
   { network: 'youtube', accountLabel: 'Clicko Studios', followers: 8940, dailyReach: 3180, growth: 12, formats: ['youtube-short', 'youtube-long'] },
-  { network: 'linkedin', accountLabel: 'Clicko Studios', followers: 6210, dailyReach: 1760, growth: 8, formats: ['post', 'linkedin-article'] },
 ];
 
 const CONTENT_TITLES = [

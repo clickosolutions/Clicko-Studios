@@ -1,5 +1,17 @@
 # Devlog
 
+## LinkedIn — suspensão temporária
+
+Retirado dos canais, sugestões, modelos, pesquisa e configuração. OAuth e operações de integração bloqueados; dados e adaptador preservados. Agendamentos ficam inativos, inclusive os antigos identificados pela conta. Verificação local: 44 testes de integrações, produção e cobrança aprovados, TypeScript e build passaram. Sem teste em PostgreSQL remoto.
+
+## X — preparação para homologação
+
+Prévia e plano gratuito solicitam leitura e renovação via PKCE, sem escrita. Conexão, sincronização e persistência após recarga confirmadas na prévia. Renovação ainda não validada.
+
+## Navegação lateral
+
+Removido o atalho Evolução nas versões aberta e compacta da barra lateral. Mantidos o acesso direto ao histórico e a permissão de Biblioteca para Rostos e vozes.
+
 ## Limpeza técnica e isolamento da prévia
 
 - Centralizados cookies, escopo da KLIC, autenticação básica dos adaptadores e chaves de data local. Dashboard filtra a semana antes de ordenar; Analytics agrupa sem copiar listas a cada entrada.

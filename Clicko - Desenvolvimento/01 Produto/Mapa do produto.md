@@ -1,5 +1,7 @@
 # Mapa do produto
 
+- LinkedIn suspenso por decisão de produto. Em `server/integrations/types.ts`, `suspendedProviders` controla o registro ativo e a fila. O ID continua válido para ler dados históricos. Para reativar, revisar agendamentos vencidos antes de liberar a fila, restaurar opções e configuração, verificar a Página da empresa e validar OAuth real.
+
 - Conexões: a prévia mantém a variável legada CLICKO_YOUTUBE_TRIAL para compatibilidade. Meta e TikTok dependem de credenciais completas. Além de restringir as rotas, o modo de prévia não registra o executor de publicações agendadas. A conexão de um perfil não comprova permissão para publicar nem valida uploads.
 
 - TikTok: Login Kit Web no Sandbox Clicko Login. No código local, plano gratuito e prévia solicitam apenas user.info.basic. As rotas de conexão na prévia exigem TIKTOK_CLIENT_KEY, TIKTOK_CLIENT_SECRET e TIKTOK_REDIRECT_URI no servidor. Não cadastrar segredos na Vercel estática.

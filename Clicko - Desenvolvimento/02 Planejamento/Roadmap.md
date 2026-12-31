@@ -8,7 +8,7 @@ Atualizado em 05/12/2026. Cada item precisa de uma evidência de conclusão. Qua
 | YouTube — conexão e leitura | Google externo em teste com youtube.readonly; Render e Neon ativos, Vercel com proxy autenticado, prontidão YouTube 200 | Validar consentimento do testador, canal, sincronização e persistência. Studios não provisionados nesta prévia. |
 | OAuth Meta por plano | Gratuito na prévia: Página selecionada explicitamente no Facebook e Instagram profissional vinculado, ambos sincronizados e persistidos após recarga. | Consulta por ID público não validada; faltam Instagram Login direto, revisão pública, demais planos e publicação. |
 | Gratuito e seleção de planos | Validado localmente no Windows | Ativação, navegação e retorno da Meta para Facebook e Instagram verificados no Gratuito. |
-| Conexões por conta e por cliente | Validação parcial | Facebook e Instagram: vínculos e leitura real confirmados. Desconexão validada em isolamento. Falta homologar o ciclo completo com contas de teste nas oito redes e OAuth real nas demais seis. |
+| Conexões por conta e por cliente | Validação parcial | Facebook, Instagram, TikTok, YouTube e X vinculados na prévia; Threads e Pinterest pendentes. LinkedIn suspenso até nova autorização. Publicação e renovação não homologadas pelo teste de conexão. |
 | Prévia estática pela CI | Publicação manual validada | Configurar CLICKO_PREVIEW_TOKEN e comprovar execução remota na main. |
 | Nova origem pública | Aguardando vínculo | Importar main oficial sem clonagem e validar URL, rotas e callback antes do uso. |
 | Estabilização 04 | Local, bloqueios públicos | [[Estabilização 04]]: restaurar roteamento, validar ponte persistente, executor e provedores antes de liberar. |

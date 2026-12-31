@@ -11,7 +11,7 @@ import { socialProviderRegistry } from './integrations/providers/registry';
 import { facebookProvider, instagramLoginProvider, instagramProvider, linkedInstagramProfile } from './integrations/providers/meta';
 import { SocialIntegrationRepository, type SocialIntegrationRepositoryPort, type SocialOwner } from './integrations/repository';
 import { PostgresSocialIntegrationRepository } from './integrations/postgresRepository';
-import { socialProviderIds, type FetchLike, type PublicSocialConnection, type SocialProvider, type SocialProviderId, type SocialPublishRequest, type StoredOAuthSelectionAccount, type StoredSocialConnection, type StoredScheduledPublication } from './integrations/types';
+import { type FetchLike, type PublicSocialConnection, type SocialProvider, type SocialProviderId, type SocialPublishRequest, type StoredOAuthSelectionAccount, type StoredSocialConnection, type StoredScheduledPublication } from './integrations/types';
 
 type AuthenticatedRequest = Request & { auth?: AuthContext };
 type RouterOptions = { dataFile?: string | null; fetch?: FetchLike; now?: () => number; repository?: SocialIntegrationRepositoryPort; schedulerIntervalMs?: number };
@@ -77,7 +77,7 @@ function validateDataFile(filename: string | null) {
 
 function providerId(req: Request): SocialProviderId {
   const value = String(req.params.provider || '').toLowerCase();
-  if (!socialProviderIds.includes(value as SocialProviderId)) throw new SocialIntegrationError('SOCIAL_PROVIDER_UNKNOWN', 404, 'Plataforma não suportada.');
+  if (!socialProviderRegistry().has(value as SocialProviderId)) throw new SocialIntegrationError('SOCIAL_PROVIDER_UNKNOWN', 404, 'Plataforma não suportada.');
   return value as SocialProviderId;
 }
 
@@ -182,7 +182,7 @@ export async function readKlicConnections(workspaceId: string, accountType: 'per
   const connections = readableRepository ? await readableRepository.list(owner) : [];
   let cipher: TokenCipher | null = null;
   try { cipher = createTokenCipherFromEnvironment(); } catch { cipher = null; }
-  return socialProviderIds.flatMap(provider => {
+  return [...providers.keys()].flatMap(provider => {
     const accounts = connections.filter(connection => connection.provider === provider && (!clientId || connection.clientId === clientId));
     const configured = providerSummary(providers.get(provider)!, cipher).configured;
     if (!accounts.length) return clientId ? [] : [{ workspaceId, clientId: null, platform: provider, connected: false, configured }];
@@ -204,6 +204,7 @@ export async function readKlicAnalytics(workspaceId: string, accountType: 'perso
   const assigned = new Map(connections.map(connection => [connection.id, connection.clientId]));
   const latest = new Map<string, typeof snapshots[number]>();
   for (const snapshot of snapshots.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))) {
+    if (!assigned.has(snapshot.connectionId)) continue;
     if ((!clientId || assigned.get(snapshot.connectionId) === clientId) && !latest.has(snapshot.connectionId)) latest.set(snapshot.connectionId, snapshot);
   }
   return [...latest.values()].slice(0, 12).flatMap(snapshot => Object.entries(snapshot.metrics).map(([metric, current]) => ({
@@ -415,7 +416,7 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
     const stateHash = sha256(stateValue);
     const pendingState = await repository.findState(stateHash, now());
     const browserBinding = cookieValue(req, OAUTH_BINDING_COOKIE);
-    if (!pendingState || !browserBinding || sha256(browserBinding) !== pendingState.browserBindingHash) {
+    if (!pendingState || !providers.has(pendingState.provider) || !browserBinding || sha256(browserBinding) !== pendingState.browserBindingHash) {
       return res.status(400).send('Autorização expirada ou inválida. Volte à Clicko e tente novamente.');
     }
     const state = await repository.consumeState(stateHash, now());
@@ -504,7 +505,7 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
       const token = req.get('X-Clicko-Selection') || '';
       if (!/^[A-Za-z0-9_-]{32,256}$/.test(token)) throw new SocialIntegrationError('SOCIAL_SELECTION_INVALID', 400, 'A seleção de contas expirou ou é inválida.');
       const selection = await repository.selection(sha256(token), ownerFor(req), req.auth!.user.id, now());
-      if (!selection) throw new SocialIntegrationError('SOCIAL_SELECTION_INVALID', 404, 'A seleção de contas expirou ou é inválida.');
+      if (!selection || !providers.has(selection.provider)) throw new SocialIntegrationError('SOCIAL_SELECTION_INVALID', 404, 'A seleção de contas expirou ou é inválida.');
       res.setHeader('Cache-Control', 'private, no-store');
       return res.json({ provider: selection.provider, accounts: selection.accounts.map(({ accessTokenEncrypted: _access, refreshTokenEncrypted: _refresh, providerMetadata: _metadata, ...account }) => account), expiresAt: selection.expiresAt });
     } catch (error) { return respondError(res, error); }
@@ -516,7 +517,7 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
       if (!/^[A-Za-z0-9_-]{32,256}$/.test(token)) throw new SocialIntegrationError('SOCIAL_SELECTION_INVALID', 400, 'A seleção de contas expirou ou é inválida.');
       const owner = ownerFor(req);
       const pending = await repository.selection(sha256(token), owner, req.auth!.user.id, now());
-      if (!pending) throw new SocialIntegrationError('SOCIAL_SELECTION_INVALID', 404, 'A seleção de contas expirou ou é inválida.');
+      if (!pending || !providers.has(pending.provider)) throw new SocialIntegrationError('SOCIAL_SELECTION_INVALID', 404, 'A seleção de contas expirou ou é inválida.');
       const selectedIds = Array.isArray(req.body?.providerAccountIds) ? [...new Set(req.body.providerAccountIds.filter((id: unknown): id is string => typeof id === 'string'))] : [];
       if (!selectedIds.length || selectedIds.some(id => !pending.accounts.some(account => account.providerAccountId === id))) {
         throw new SocialIntegrationError('SOCIAL_SELECTION_INVALID', 400, 'Escolha ao menos uma conta disponibilizada pelo provedor.');
@@ -812,7 +813,7 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
       const browserBinding = randomBytes(32).toString('base64url');
       const codeVerifier = provider.usesPkce ? randomBytes(64).toString('base64url') : undefined;
       const callback = redirectUri(provider, req);
-      const connectionOnly = ['tiktok', 'facebook', 'instagram', 'x'].includes(provider.id)
+      const connectionOnly = ['tiktok', 'facebook', 'instagram', 'x', 'linkedin'].includes(provider.id)
         && (connectionsPreview || isFreeSocialWorkspace(req.auth!));
       // Ask the Page picker for the missing asset, not for a second Clicko
       // connection. The callback must still verify the Instagram grant.

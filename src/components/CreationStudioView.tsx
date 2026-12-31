@@ -115,10 +115,9 @@ export const CreationStudioView: React.FC<CreationStudioViewProps> = ({
     { id: 'reels', label: 'Reels / TikTok', platformDefault: 'instagram' },
     { id: 'post', label: 'Publicação estática', platformDefault: 'instagram' },
     { id: 'story', label: 'Histórias', platformDefault: 'instagram' },
-    { id: 'linkedin-article', label: 'Artigo LinkedIn', platformDefault: 'linkedin' },
     { id: 'youtube-short', label: 'YouTube Shorts', platformDefault: 'youtube' },
     { id: 'thread', label: 'Sequência / X', platformDefault: 'x' },
-    { id: 'newsletter', label: 'Boletim informativo', platformDefault: 'linkedin' },
+    { id: 'newsletter', label: 'Boletim informativo', platformDefault: selectedPlatform },
     { id: 'vsl', label: 'Roteiro VSL / Anúncio', platformDefault: 'youtube' },
   ];
 
@@ -420,7 +419,6 @@ export const CreationStudioView: React.FC<CreationStudioViewProps> = ({
                   className="w-full bg-[#000000] border border-white/[0.08] rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-[#FF7F50] transition"
                 >
                   <option value="instagram">Instagram</option>
-                  <option value="linkedin">LinkedIn</option>
                   <option value="tiktok">TikTok</option>
                   <option value="youtube">YouTube</option>
                   <option value="pinterest">Pinterest</option>

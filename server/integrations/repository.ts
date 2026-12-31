@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { SocialIntegrationError } from './errors';
 import { AtomicJsonStore } from '../atomicJsonStore';
-import { emptyCapabilities, socialProviderIds, type SocialIntegrationSnapshot, type SocialOwnerType, type SocialProviderId, type StoredOAuthSelection, type StoredOAuthState, type StoredSocialAuditEvent, type StoredSocialConnection, type StoredSocialPublication, type StoredSocialAnalyticsSnapshot, type StoredScheduledPublication } from './types';
+import { emptyCapabilities, providerEnabled, socialProviderIds, type SocialIntegrationSnapshot, type SocialOwnerType, type SocialProviderId, type StoredOAuthSelection, type StoredOAuthState, type StoredSocialAuditEvent, type StoredSocialConnection, type StoredSocialPublication, type StoredSocialAnalyticsSnapshot, type StoredScheduledPublication } from './types';
 
 const initialSnapshot = (): SocialIntegrationSnapshot => ({ version: 1, connections: [], oauthStates: [], oauthSelections: [], auditEvents: [], publicationOperations: [], analyticsSnapshots: [], scheduledPublications: [] });
 
@@ -118,12 +118,12 @@ export class SocialIntegrationRepository {
 
   list(owner: SocialOwner, provider?: SocialProviderId) {
     return this.state.connections
-      .filter(connection => connection.ownerType === owner.ownerType && connection.ownerId === owner.ownerId && (!provider || connection.provider === provider))
+      .filter(connection => providerEnabled(connection.provider) && connection.ownerType === owner.ownerType && connection.ownerId === owner.ownerId && (!provider || connection.provider === provider))
       .map(connection => structuredClone(connection));
   }
 
   listByOwnerId(ownerId: string) {
-    return this.state.connections.filter(connection => connection.ownerId === ownerId).map(connection => structuredClone(connection));
+    return this.state.connections.filter(connection => providerEnabled(connection.provider) && connection.ownerId === ownerId).map(connection => structuredClone(connection));
   }
 
   listAnalyticsSnapshots(owner: SocialOwner) {
@@ -260,8 +260,12 @@ export class SocialIntegrationRepository {
     });
   }
 
+  private scheduledEnabled(item: StoredScheduledPublication) {
+    return providerEnabled(item.provider ?? this.state.connections.find(c => c.id === item.connectionId)?.provider);
+  }
+
   listScheduled(owner: SocialOwner) {
-    return (this.state.scheduledPublications || []).filter(item => item.ownerType === owner.ownerType && item.ownerId === owner.ownerId).map(item => structuredClone(item));
+    return (this.state.scheduledPublications || []).filter(item => this.scheduledEnabled(item) && item.ownerType === owner.ownerType && item.ownerId === owner.ownerId).map(item => structuredClone(item));
   }
 
   schedule(owner: SocialOwner, input: Omit<StoredScheduledPublication, 'id' | 'ownerType' | 'ownerId' | 'status' | 'createdAt' | 'updatedAt'>, timestamp = new Date().toISOString()) {
@@ -277,9 +281,10 @@ export class SocialIntegrationRepository {
   }
 
   claimDue(nowIso: string, limit = 10) {
-    if (!(this.state.scheduledPublications || []).some(item => item.status === 'scheduled' && item.scheduledAt <= nowIso)) return [] as StoredScheduledPublication[];
+    const eligible = (item: StoredScheduledPublication) => item.status === 'scheduled' && item.scheduledAt <= nowIso && this.scheduledEnabled(item);
+    if (!this.state.scheduledPublications?.some(eligible)) return [] as StoredScheduledPublication[];
     return this.mutate(draft => {
-      const due = (draft.scheduledPublications || []).filter(item => item.status === 'scheduled' && item.scheduledAt <= nowIso)
+      const due = (draft.scheduledPublications || []).filter(eligible)
         .sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt)).slice(0, limit);
       due.forEach(item => { item.status = 'publishing'; item.updatedAt = nowIso; });
       return structuredClone(due);

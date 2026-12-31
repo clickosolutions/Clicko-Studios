@@ -215,7 +215,6 @@ async function startServer() {
     const socialProviders = {
       instagram: metaConfigured,
       facebook: metaConfigured,
-      linkedin: Boolean(process.env.LINKEDIN_CLIENT_ID && process.env.LINKEDIN_CLIENT_SECRET),
       youtube: Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET),
       tiktok: Boolean(process.env.TIKTOK_CLIENT_KEY && process.env.TIKTOK_CLIENT_SECRET),
       pinterest: Boolean(process.env.PINTEREST_APP_ID && process.env.PINTEREST_APP_SECRET),
@@ -397,7 +396,7 @@ ${accountsText || 'Nenhuma conta informada.'}
 ${UNTRUSTED_NOTICE}
 Objetivo da campanha: ${userField(campaignGoal)}
 Tópico / Produto: ${userField(productOrTopic)}
-Plataformas desejadas: ${userField(Array.isArray(platforms) && platforms.length ? platforms : 'Instagram, LinkedIn, TikTok')}
+Plataformas desejadas: ${userField(Array.isArray(platforms) && platforms.length ? platforms : 'Instagram, TikTok')}
 Tom de voz: ${userField(tone || 'Profissional e moderno')}
 
 Retorne obrigatoriamente um objeto JSON com a seguinte estrutura:
@@ -406,7 +405,7 @@ Retorne obrigatoriamente um objeto JSON com a seguinte estrutura:
   "description": "Breve explicação da estratégia geral",
   "posts": [
     {
-      "platform": "Nome da Plataforma (ex: Instagram, LinkedIn, TikTok, YouTube)",
+      "platform": "Nome da Plataforma (ex: Instagram, TikTok, YouTube)",
       "format": "Formato (ex: Carrossel, Post, Roteiro de Vídeo, Story, Thread)",
       "title": "Título / Headline atraente",
       "copy": "Texto completo da postagem com CTA",
@@ -469,7 +468,7 @@ Retorne obrigatoriamente um objeto JSON com a seguinte estrutura:
     const periodStart = String(req.body?.periodStart || '');
     const periodEnd = String(req.body?.periodEnd || '');
     const requestedPlatforms = Array.isArray(req.body?.connectedPlatforms)
-      ? req.body.connectedPlatforms.map((item: unknown) => String(item).toLowerCase()).filter((item: string) => ['instagram', 'facebook', 'tiktok', 'linkedin', 'youtube', 'threads'].includes(item))
+      ? req.body.connectedPlatforms.map((item: unknown) => String(item).toLowerCase()).filter((item: string) => ['instagram', 'facebook', 'tiktok', 'youtube', 'threads'].includes(item))
       : [];
     if (!objective) return res.status(400).json({ error: 'Informe o objetivo do planejamento.' });
     if (!requestedPlatforms.length) return res.status(409).json({ error: 'Conecte ao menos uma rede social antes de planejar a distribuição com a KLIC.' });
@@ -514,7 +513,7 @@ Distribua temas e horários sem sobrepor conteúdos existentes. Retorne de 3 a 8
         },
       });
       const parsed = JSON.parse(response.text || '{}');
-      const allowedFormats = new Set(['post', 'carousel', 'reels', 'story', 'video', 'youtube-short', 'youtube-long', 'linkedin-article', 'thread', 'script']);
+      const allowedFormats = new Set(['post', 'carousel', 'reels', 'story', 'video', 'youtube-short', 'youtube-long', 'thread', 'script']);
       const startTime = new Date(periodStart).getTime();
       const endTime = new Date(periodEnd).getTime();
       const suggestions = (Array.isArray(parsed.suggestions) ? parsed.suggestions : []).filter((item: any) => {
