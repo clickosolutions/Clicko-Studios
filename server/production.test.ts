@@ -36,6 +36,7 @@ test('trial handoff serves liveness only while the previous instance owns identi
 });
 
 const keys = [
+  'X_CLIENT_ID', 'X_CLIENT_SECRET', 'X_REDIRECT_URI',
   'TIKTOK_CLIENT_KEY', 'TIKTOK_CLIENT_SECRET', 'TIKTOK_REDIRECT_URI',
   'CLICKO_YOUTUBE_TRIAL', 'RENDER_EXTERNAL_HOSTNAME',
   'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'GOOGLE_REDIRECT_URI',
@@ -45,6 +46,17 @@ const keys = [
   'META_APP_SECRET', 'META_REDIRECT_URI',
   'STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET', 'STRIPE_PRICE_SOLO', 'STRIPE_PRICE_TEAM', 'STRIPE_PRICE_BUSINESS',
 ];
+
+test('X preview requires all credentials and never enables publishing', () => {
+  const env = { X_CLIENT_ID:'fixture', X_CLIENT_SECRET:'fixture', X_REDIRECT_URI:'https://clicko-studios-previa.vercel.app/api/integrations/oauth/callback' };
+  for (const key of Object.keys(env)) withEnvironment({...env,[key]:undefined}, () => {
+    assert.equal(youtubeTrialRoute('/integrations/x/authorize'), false);
+  });
+  withEnvironment(env, () => {
+    for (const op of ['authorize','status','sync','test','refresh','disconnect']) assert.ok(youtubeTrialRoute('/integrations/x/'+op));
+    for (const op of ['publish','schedule','publish/now']) assert.equal(youtubeTrialRoute('/integrations/x/'+op), false);
+  });
+});
 
 function withEnvironment(values: Record<string, string | undefined>, action: () => void) {
   const previous = new Map(keys.map(key => [key, process.env[key]]));

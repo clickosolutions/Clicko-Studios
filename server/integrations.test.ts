@@ -911,6 +911,18 @@ test('only TikTok v2 accepts the ok envelope, and only on HTTP success', async (
   await assert.rejects(providerJson(async () => json(success),'https://provider.example/v2/user/info/'));
 });
 
+test('X connection-only uses PKCE without publishing permissions', () => {
+  const adapter = socialProviderRegistry().get('x')!;
+  const redirectUri = 'https://clicko-studios-previa.vercel.app/api/integrations/oauth/callback';
+  const credentials = { clientId:'fixture', clientSecret:'fixture-secret', redirectUri };
+  const input = { credentials, redirectUri, state:'fixture', connectionOnly:true };
+  assert.throws(() => adapter.authorizationUrl(input));
+  const params = new URL(adapter.authorizationUrl({...input, codeChallenge:'challenge'})).searchParams;
+  assert.equal(params.get('code_challenge_method'), 'S256');
+  assert.equal(params.get('scope'), 'tweet.read users.read offline.access');
+  assert.equal(adapter.capabilities(params.get('scope')!.split(' ')).canPublishText, false);
+});
+
 test('TikTok Login Kit requests only profile information for connection-only accounts', () => {
   const adapter = socialProviderRegistry().get('tiktok')!;
   const redirectUri = 'https://clicko-studios-previa.vercel.app/api/integrations/oauth/callback';

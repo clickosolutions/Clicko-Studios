@@ -21,13 +21,13 @@ export const xProvider: SocialProvider = {
   requiredEnvironment: ['X_CLIENT_ID', 'X_CLIENT_SECRET', 'X_REDIRECT_URI'],
   credentials,
   usesPkce: true,
-  authorizationUrl: ({ credentials: auth, redirectUri, state, codeChallenge }) => {
+  authorizationUrl: ({ credentials: auth, redirectUri, state, codeChallenge, connectionOnly }) => {
     if (!codeChallenge) throw new SocialIntegrationError('SOCIAL_PKCE_REQUIRED', 500, 'A autorização segura não pôde ser iniciada.');
     const url = new URL('https://x.com/i/oauth2/authorize');
     url.searchParams.set('response_type', 'code');
     url.searchParams.set('client_id', auth.clientId);
     url.searchParams.set('redirect_uri', redirectUri);
-    url.searchParams.set('scope', requestedScopes().join(' '));
+    url.searchParams.set('scope', connectionOnly ? 'tweet.read users.read offline.access' : requestedScopes().join(' '));
     url.searchParams.set('state', state);
     url.searchParams.set('code_challenge', codeChallenge);
     url.searchParams.set('code_challenge_method', 'S256');

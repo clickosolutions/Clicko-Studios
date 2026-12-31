@@ -35,8 +35,9 @@ export function youtubeTrialRoute(path: string) {
     || /^\/governance\/(auth\/(session(\/workspace)?|login|signup|logout|preferences|forgot-password|reset-password|verify-email)|billing\/(catalog|status|free)|session|workspace|workspaces\/register|plans|subscription|usage|users|licenses|approvals|audit-logs)$/.test(path)
     || /^\/integrations\/(connections|providers|oauth\/(callback|selections)|youtube\/(authorize|status|resources|sync|test|refresh|disconnect))$/.test(path)
     || (path === '/integrations/instagram/linked-profile' && hasCredentials('META'))
-    || (/^\/integrations\/(facebook|instagram|tiktok)\/(authorize|status|sync|test|refresh|disconnect)$/.test(path)
-      && hasCredentials(path.startsWith('/integrations/tiktok/') ? 'TIKTOK' : 'META'));
+    || (/^\/integrations\/(facebook|instagram|tiktok|x)\/(authorize|status|sync|test|refresh|disconnect)$/.test(path)
+      && hasCredentials(path.startsWith('/integrations/x/') ? 'X'
+        : path.startsWith('/integrations/tiktok/') ? 'TIKTOK' : 'META'));
 }
 
 export function validateProductionEnvironment() {
