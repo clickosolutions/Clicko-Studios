@@ -15,11 +15,11 @@ export const threadsProvider: SocialProvider = {
   requiredEnvironment: ['THREADS_APP_ID', 'THREADS_APP_SECRET', 'THREADS_REDIRECT_URI'],
   credentials,
   usesPkce: false,
-  authorizationUrl: ({ credentials: auth, redirectUri, state }) => {
+  authorizationUrl: ({ credentials: auth, redirectUri, state, connectionOnly }) => {
     const url = new URL('https://threads.net/oauth/authorize');
     url.searchParams.set('client_id', auth.clientId);
     url.searchParams.set('redirect_uri', redirectUri);
-    url.searchParams.set('scope', requestedScopes().join(','));
+    url.searchParams.set('scope', connectionOnly ? 'threads_basic' : requestedScopes().join(','));
     url.searchParams.set('response_type', 'code');
     url.searchParams.set('state', state);
     return url.toString();

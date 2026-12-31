@@ -29,7 +29,7 @@ export function trialHandoff(req: Request, res: Response) {
 }
 
 // The preview may connect accounts but must never expose publishing endpoints.
-const previewProviders = { facebook: 'META', instagram: 'META', tiktok: 'TIKTOK', x: 'X' } as const;
+const previewProviders = { facebook: 'META', instagram: 'META', tiktok: 'TIKTOK', x: 'X', threads: 'THREADS' } as const;
 export function youtubeTrialRoute(path: string) {
   const social = /^\/integrations\/([a-z]+)\/(authorize|status|sync|test|refresh|disconnect)$/.exec(path);
   if (social && Object.hasOwn(previewProviders, social[1])) {

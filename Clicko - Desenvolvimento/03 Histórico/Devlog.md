@@ -1,5 +1,9 @@
 # Devlog
 
+## Threads — preparação local
+
+Prévia e plano gratuito solicitam apenas threads_basic. Rotas de conexão na prévia exigem credenciais próprias do Threads e não liberam publicação. Validação local: 46 testes passaram, TypeScript e build sem erros. Homologação externa pendente.
+
 ## LinkedIn — suspensão temporária
 
 Retirado dos canais, sugestões, modelos, pesquisa e configuração. OAuth e operações de integração bloqueados; dados e adaptador preservados. Agendamentos ficam inativos, inclusive os antigos identificados pela conta. Verificação local: 44 testes de integrações, produção e cobrança aprovados, TypeScript e build passaram. Sem teste em PostgreSQL remoto.

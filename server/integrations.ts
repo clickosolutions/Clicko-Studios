@@ -813,7 +813,7 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
       const browserBinding = randomBytes(32).toString('base64url');
       const codeVerifier = provider.usesPkce ? randomBytes(64).toString('base64url') : undefined;
       const callback = redirectUri(provider, req);
-      const connectionOnly = ['tiktok', 'facebook', 'instagram', 'x', 'linkedin'].includes(provider.id)
+      const connectionOnly = ['tiktok', 'facebook', 'instagram', 'x', 'threads'].includes(provider.id)
         && (connectionsPreview || isFreeSocialWorkspace(req.auth!));
       // Ask the Page picker for the missing asset, not for a second Clicko
       // connection. The callback must still verify the Instagram grant.

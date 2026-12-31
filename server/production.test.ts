@@ -36,6 +36,7 @@ test('trial handoff serves liveness only while the previous instance owns identi
 });
 
 const keys = [
+  'THREADS_APP_ID', 'THREADS_APP_SECRET', 'THREADS_REDIRECT_URI',
   'LINKEDIN_CLIENT_ID', 'LINKEDIN_CLIENT_SECRET', 'LINKEDIN_REDIRECT_URI',
   'X_CLIENT_ID', 'X_CLIENT_SECRET', 'X_REDIRECT_URI',
   'TIKTOK_CLIENT_KEY', 'TIKTOK_CLIENT_SECRET', 'TIKTOK_REDIRECT_URI',
@@ -47,6 +48,17 @@ const keys = [
   'META_APP_SECRET', 'META_REDIRECT_URI',
   'STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET', 'STRIPE_PRICE_SOLO', 'STRIPE_PRICE_TEAM', 'STRIPE_PRICE_BUSINESS',
 ];
+
+test('Threads preview needs dedicated credentials and excludes writes', () => {
+  const env = { THREADS_APP_ID:'fixture', THREADS_APP_SECRET:'fixture', THREADS_REDIRECT_URI:'https://clicko-studios-previa.vercel.app/api/integrations/oauth/callback' };
+  for (const key of Object.keys(env)) withEnvironment({...env,[key]:undefined}, () => {
+    assert.equal(youtubeTrialRoute('/integrations/threads/authorize'), false);
+  });
+  withEnvironment(env, () => {
+    for (const op of ['authorize','status','sync','test','refresh','disconnect']) assert.ok(youtubeTrialRoute('/integrations/threads/'+op));
+    for (const op of ['publish','schedule','publish/now']) assert.equal(youtubeTrialRoute('/integrations/threads/'+op), false);
+  });
+});
 
 test('LinkedIn stays suspended even with complete credentials', () => {
   const env = { LINKEDIN_CLIENT_ID:'fixture', LINKEDIN_CLIENT_SECRET:'fixture', LINKEDIN_REDIRECT_URI:'https://clicko-studios-previa.vercel.app/api/integrations/oauth/callback' };

@@ -932,6 +932,18 @@ test('only TikTok v2 accepts the ok envelope, and only on HTTP success', async (
   await assert.rejects(providerJson(async () => json(success),'https://provider.example/v2/user/info/'));
 });
 
+test('Threads preview requests basic access only and preserves the redirect and state', () => {
+  const adapter = socialProviderRegistry().get('threads')!;
+  const redirectUri = 'https://clicko-studios-previa.vercel.app/api/integrations/oauth/callback';
+  const credentials = { clientId:'fixture', clientSecret:'fixture-secret', redirectUri };
+  const url = new URL(adapter.authorizationUrl({ credentials, redirectUri, state:'fixture', connectionOnly:true }));
+  assert.equal(url.searchParams.get('scope'), 'threads_basic');
+  assert.equal(url.searchParams.get('redirect_uri'), redirectUri);
+  assert.equal(url.searchParams.get('state'), 'fixture');
+  assert.equal(adapter.capabilities(['threads_basic']).canPublishText, false);
+  assert.equal(adapter.capabilities(['threads_basic']).canReplyComments, false);
+});
+
 test('LinkedIn connection-only requests profile without email or publication', () => {
   const adapter = linkedinProvider;
   const redirectUri = 'https://clicko-studios-previa.vercel.app/api/integrations/oauth/callback';

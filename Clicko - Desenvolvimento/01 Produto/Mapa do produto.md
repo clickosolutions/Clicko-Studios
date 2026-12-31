@@ -1,5 +1,7 @@
 # Mapa do produto
 
+- Threads na prévia: configurar THREADS_APP_ID, THREADS_APP_SECRET e THREADS_REDIRECT_URI somente no servidor. Callback /api/integrations/oauth/callback na origem pública. Permissão solicitada: threads_basic. A presença de credenciais não comprova o vínculo real.
+
 - LinkedIn suspenso por decisão de produto. Em `server/integrations/types.ts`, `suspendedProviders` controla o registro ativo e a fila. O ID continua válido para ler dados históricos. Para reativar, revisar agendamentos vencidos antes de liberar a fila, restaurar opções e configuração, verificar a Página da empresa e validar OAuth real.
 
 - Conexões: a prévia mantém a variável legada CLICKO_YOUTUBE_TRIAL para compatibilidade. Meta e TikTok dependem de credenciais completas. Além de restringir as rotas, o modo de prévia não registra o executor de publicações agendadas. A conexão de um perfil não comprova permissão para publicar nem valida uploads.
