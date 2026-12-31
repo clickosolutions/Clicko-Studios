@@ -945,6 +945,7 @@ test('Threads preview requires a verified profile and never imports write access
   let verified = false;
   const app = express();
   app.use(express.json());
+  app.use('/api/governance', createGovernanceRouter({ dataFile: null }));
   app.use(createIntegrationsRouter({ dataFile: null, schedulerIntervalMs: 0, fetch: async input => {
     switch (new URL(String(input)).pathname) {
       case '/oauth/access_token': return json({ access_token: 'short', scope: 'threads_content_publish' });
