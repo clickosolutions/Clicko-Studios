@@ -16,7 +16,7 @@ const validScope = (value: unknown) => {
   const scope = value as Record<string, unknown>;
   return typeof scope.workspaceId === 'string' && typeof scope.userId === 'string' && (scope.clientId === null || typeof scope.clientId === 'string');
 };
-const identity = ({ workspaceId, userId, clientId }: KlicScope): KlicScope => ({ workspaceId, userId, clientId });
+export const identity = ({ workspaceId, userId, clientId }: KlicScope): KlicScope => ({ workspaceId, userId, clientId });
 function valid(v: unknown): v is State {
   const s = v as State;
   return Boolean(s && s.version === 1 && Array.isArray(s.traces) && Array.isArray(s.preferences) && Array.isArray(s.events)

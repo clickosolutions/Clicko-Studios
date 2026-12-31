@@ -1,9 +1,9 @@
 import { Router, type Request, type RequestHandler } from 'express';
 import { createHash } from 'node:crypto';
 import { assertGovernanceAccess, authenticate, consumeGovernanceUsage, readKlicGovernance } from '../governance';
-import { type KlicActor, type KlicRequest, type KlicScope } from '../../src/klic/contracts';
+import { type KlicActor, type KlicRequest } from '../../src/klic/contracts';
 import { KlicCore } from './core';
-import { KlicMemory } from './store';
+import { KlicMemory, identity as scopesOnly } from './store';
 import { registerAdapters } from './adapters';
 import { KlicError, permitted } from './context';
 import { parseSuggestion } from '../../src/automations/automationModel';
@@ -30,7 +30,6 @@ const getScope = (req: Request): KlicActor => {
   catch (error) { const failure = error as Error & { status?: number; code?: string }; throw new KlicError(failure.code || 'KLIC_ACCESS_DENIED', failure.status || 403); }
   return { workspaceId: auth.workspaceId, userId: user.id, user, accountType, clientId };
 };
-const scopesOnly = ({ workspaceId, userId, clientId }: KlicScope): KlicScope => ({ workspaceId, userId, clientId });
 const consumeKlic = (actor: KlicActor) => {
   try { return consumeGovernanceUsage({ workspaceId: actor.workspaceId, user: actor.user }, 'klic_credits', 1); }
   catch (error) { const failure = error as Error & { status?: number; code?: string }; throw new KlicError(failure.code || 'KLIC_USAGE_DENIED', failure.status || 409); }

@@ -1,4 +1,5 @@
 import { Router, raw, type NextFunction, type Request, type Response } from 'express';
+import { cookieValue } from './security/cookies';
 import { AVATAR_TYPES, MAX_AVATAR_BYTES, normalizeProfileAvatar, profileAvatarUrl, type StoredProfileAvatar } from './profileAvatar';
 import path from 'node:path';
 import { createHash, createHmac, randomBytes, randomUUID, scryptSync, timingSafeEqual } from 'node:crypto';
@@ -680,7 +681,6 @@ const passwordMatches = (password: string, encoded: string) => {
   } catch { return false; }
 };
 
-const cookieValue = (req: Request, name: string) => String(req.headers.cookie || '').split(';').map(part => part.trim()).find(part => part.startsWith(`${name}=`))?.slice(name.length + 1) || '';
 const sessionCookie = (value: string, maxAgeSeconds: number) => `${SESSION_COOKIE}=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAgeSeconds}${process.env.NODE_ENV === 'production' ? '; Secure' : ''}`;
 const clearSessionCookie = () => `${SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0${process.env.NODE_ENV === 'production' ? '; Secure' : ''}`;
 const accountFromMembership = (membership: { userId: string; workspaceId: string }): UserAccount | null => {

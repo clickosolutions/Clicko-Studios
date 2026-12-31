@@ -25,7 +25,8 @@ function collect(directory, suffix) {
 try {
   // Compile test dependencies only; no build of or edits to Image/Video modules.
   const status = run([require.resolve('typescript/bin/tsc'), ...sources, '--target', 'ES2022', '--module', 'commonjs', '--moduleResolution', 'node', '--jsx', 'react-jsx', '--esModuleInterop', '--skipLibCheck', '--outDir', output]);
-  const concurrency = Number(process.env.CLICKO_TEST_CONCURRENCY);
+  // Bound simultaneous authentication workers on Windows; keep explicit CI overrides.
+  const concurrency = Number(process.env.CLICKO_TEST_CONCURRENCY ?? (process.platform === 'win32' ? 2 : undefined));
   const testOptions = Number.isInteger(concurrency) && concurrency >= 1 && concurrency <= 32 ? [`--test-concurrency=${concurrency}`] : [];
   process.exitCode = status || run(['--test', ...testOptions, ...collect(output, '.test.js')], { ...process.env, NODE_ENV: 'test', NODE_PATH: path.join(project, 'node_modules') });
 } finally {

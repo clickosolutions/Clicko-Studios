@@ -24,6 +24,30 @@ test('handoff checks storage before mounting the router and reuses that store', 
   assert.deepEqual(await socialIntegrationReadiness(), health);
 });
 
+test('connection preview cannot start or reuse a publisher from a previous router', async t => {
+  const previous = process.env.CLICKO_YOUTUBE_TRIAL;
+  t.after(async () => {
+    if (previous === undefined) delete process.env.CLICKO_YOUTUBE_TRIAL;
+    else process.env.CLICKO_YOUTUBE_TRIAL = previous;
+    await closeSocialIntegrationRepository();
+  });
+  const repository = new SocialIntegrationRepository(null);
+  const recovery = t.mock.method(repository, 'recoverStalePublishing');
+  const options = {repository, schedulerIntervalMs:0};
+  process.env.CLICKO_YOUTUBE_TRIAL = 'false';
+  createIntegrationsRouter(options);
+  await runDueScheduledPublications();
+  assert.equal(recovery.mock.callCount(), 1);
+  process.env.CLICKO_YOUTUBE_TRIAL = 'true';
+  createIntegrationsRouter(options);
+  await runDueScheduledPublications();
+  assert.equal(recovery.mock.callCount(), 1);
+  process.env.CLICKO_YOUTUBE_TRIAL = 'false';
+  createIntegrationsRouter(options);
+  await runDueScheduledPublications();
+  assert.equal(recovery.mock.callCount(), 2);
+});
+
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
 test('social integrations refuse publicly served token storage locations', () => {

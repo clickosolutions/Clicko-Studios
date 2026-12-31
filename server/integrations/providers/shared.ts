@@ -1,6 +1,8 @@
 import { providerJson } from '../http';
 import type { ProviderCredentials, ProviderTokenSet, SocialCapabilities } from '../types';
 
+export const basic = (clientId: string, clientSecret: string) => `Basic ${Buffer.from(`${clientId}:${clientSecret}`).toString('base64')}`;
+
 export const expiresAt = (seconds: unknown) => {
   const value = Number(seconds);
   return Number.isFinite(value) && value > 0 ? new Date(Date.now() + value * 1000).toISOString() : undefined;

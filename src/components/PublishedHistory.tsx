@@ -1,4 +1,5 @@
 import React from 'react';
+import { localDateKey } from '../utils/calendarDates';
 import { ArrowUpRight, CalendarDays, Check, Clock3, Copy, ExternalLink, FileText, Film, MoreHorizontal, RotateCcw, X } from 'lucide-react';
 import type { ClientIntelligenceProfile, ConnectedAccount, LibraryAsset, Post, PostFormat, SocialPlatform } from '../types';
 import type { KlicPageDetails } from '../klic/pageContext';
@@ -55,7 +56,7 @@ function publicationFormat(job: ConfirmedPublication, post?: Post): string {
 
 function localDay(value: string): string {
   const date = new Date(value);
-  return Number.isFinite(date.getTime()) ? `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}` : '';
+  return Number.isFinite(date.getTime()) ? localDateKey(date) : '';
 }
 
 function groupLabel(value: string, now = new Date()): string {

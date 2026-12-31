@@ -20,7 +20,7 @@ import { hasPermission } from '../security/accessControl';
 import { useOperations } from '../context/OperationsContext';
 import type { ApprovalStage, NavigationTab, Post, PostFormat, PostStatus, SocialPlatform } from '../types';
 import { postStatusLabel } from '../utils/localization';
-import { calendarIncludesDate, calendarPeriodBounds, calendarPeriodDates, calendarSchedule, navigateCalendarDate, type CalendarCustomRange } from '../utils/calendarDates';
+import { calendarIncludesDate, calendarPeriodBounds, calendarPeriodDates, calendarSchedule, localDateKey as dateKey, navigateCalendarDate, type CalendarCustomRange } from '../utils/calendarDates';
 import { ClickoLoader } from './ClickoLoader';
 import { createRequestGuard } from '../utils/requestGuard';
 import { calendarPublishRequest } from '../operations/publicationRequest';
@@ -71,7 +71,6 @@ const statusDot: Record<PostStatus, string> = {
 };
 
 const pad = (value: number) => String(value).padStart(2, '0');
-const dateKey = (date: Date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 const compactPeriodDate = (date: Date, includeYear = false) => date.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', ...(includeYear ? { year: 'numeric' } : {}) }).replaceAll(' de ', ' ').replaceAll('.', '');
 const formatPlatform = (platform: SocialPlatform) => visiblePlatforms.find((item) => item.id === platform)?.label || platform;
 const formatName = (format: PostFormat) => formats.find((item) => item.id === format)?.label || format;

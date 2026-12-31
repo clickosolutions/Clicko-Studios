@@ -15,6 +15,9 @@ const providerVariables = [
 ] as const;
 
 const configured = (key: string) => Boolean(process.env[key]?.trim());
+function hasCredentials(name: typeof providerVariables[number][0]) {
+  return providerVariables.some(([provider, ...keys]) => provider === name && keys.every(configured));
+}
 
 // Render starts the replacement before stopping its predecessor. While the
 // predecessor owns the database, expose liveness only, never readiness or data.
@@ -31,11 +34,9 @@ export function youtubeTrialRoute(path: string) {
   return /^\/(health|ready|ready\/youtube)$/.test(path)
     || /^\/governance\/(auth\/(session(\/workspace)?|login|signup|logout|preferences|forgot-password|reset-password|verify-email)|billing\/(catalog|status|free)|session|workspace|workspaces\/register|plans|subscription|usage|users|licenses|approvals|audit-logs)$/.test(path)
     || /^\/integrations\/(connections|providers|oauth\/(callback|selections)|youtube\/(authorize|status|resources|sync|test|refresh|disconnect))$/.test(path)
-    || ((/^\/integrations\/(facebook|instagram)\/(authorize|status|sync|test|refresh|disconnect)$/.test(path)
-      || path === '/integrations/instagram/linked-profile')
-      && ['META_APP_ID','META_APP_SECRET','META_REDIRECT_URI'].every(configured))
-    || (/^\/integrations\/tiktok\/(authorize|status|sync|test|refresh|disconnect)$/.test(path)
-      && ['TIKTOK_CLIENT_KEY','TIKTOK_CLIENT_SECRET','TIKTOK_REDIRECT_URI'].every(configured));
+    || (path === '/integrations/instagram/linked-profile' && hasCredentials('META'))
+    || (/^\/integrations\/(facebook|instagram|tiktok)\/(authorize|status|sync|test|refresh|disconnect)$/.test(path)
+      && hasCredentials(path.startsWith('/integrations/tiktok/') ? 'TIKTOK' : 'META'));
 }
 
 export function validateProductionEnvironment() {
@@ -44,7 +45,7 @@ export function validateProductionEnvironment() {
 
   const failures: string[] = [];
   if (process.env.CLICKO_YOUTUBE_TRIAL === 'true' &&
-      (!['GOOGLE_CLIENT_ID','GOOGLE_CLIENT_SECRET','GOOGLE_REDIRECT_URI'].every(configured) ||
+      (!hasCredentials('GOOGLE') ||
        process.env.PUBLIC_APP_URL !== 'https://clicko-studios-previa.vercel.app' ||
        process.env.RENDER_EXTERNAL_HOSTNAME !== 'clicko-studios.onrender.com')) {
     failures.push('YOUTUBE_TRIAL_CONFIGURATION_INVALID');

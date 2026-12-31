@@ -1,4 +1,5 @@
 import React from 'react';
+import { localDateKey as dateInput } from '../utils/calendarDates';
 import { useOperations } from '../context/OperationsContext';
 import type { SocialPlatform } from '../types';
 import { aggregatePoints, buildConnectedDataset } from './analyticsModel';
@@ -9,7 +10,7 @@ import { useKlicClient } from '../klic/useKlicClient';
 import { analyticsContext } from '../klic/analyticsContext';
 import { providerSnapshotForAccount, type ProviderAnalyticsSnapshot } from './providerSnapshot';
 
-export const dateInput = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+export { dateInput };
 const daysAgo = (days: number) => { const date = new Date(); date.setDate(date.getDate() - days); return dateInput(date); };
 
 /** All sections share one dataset and date window; demonstration never reaches the APIs. */

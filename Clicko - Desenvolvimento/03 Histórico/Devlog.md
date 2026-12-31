@@ -1,5 +1,11 @@
 # Devlog
 
+## Limpeza técnica e isolamento da prévia
+
+- Centralizados cookies, escopo da KLIC, autenticação básica dos adaptadores e chaves de data local. Dashboard filtra a semana antes de ordenar; Analytics agrupa sem copiar listas a cada entrada.
+- A prévia não inicia nem reutiliza o agendador. Regressão cobre transição normal → prévia → normal. A versão pública anterior confirmou leitura e sincronização de Facebook, Instagram e TikTok (sandbox); YouTube chegou ao seletor de conta. Nenhuma publicação realizada.
+- Windows: duas falhas na execução concorrente inicial (limite de login e persistência); 324 + 5 testes passaram com dois processos e novamente com o novo padrão Windows. TypeScript e build local verificados. Python: compilação de 829 arquivos; Ruff F sem erros na aplicação, scripts, migrações, workers e MCP. Suíte Python não executada; 232 apontamentos nos testes, incluindo imports de fixtures que precisam de revisão com pytest.
+
 ## Conexões na prévia
 
 Facebook e Instagram agora têm rotas condicionadas à configuração Meta, incluindo identificação do perfil vinculado. Mesmo em plano pago a prévia solicita conexão, não publicação. Configuração do retorno público e validação de cada conta são etapas independentes.

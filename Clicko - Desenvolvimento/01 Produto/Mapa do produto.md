@@ -1,5 +1,7 @@
 # Mapa do produto
 
+- Conexões: a prévia mantém a variável legada CLICKO_YOUTUBE_TRIAL para compatibilidade. Meta e TikTok dependem de credenciais completas. Além de restringir as rotas, o modo de prévia não registra o executor de publicações agendadas. A conexão de um perfil não comprova permissão para publicar nem valida uploads.
+
 - TikTok: Login Kit Web no Sandbox Clicko Login. No código local, plano gratuito e prévia solicitam apenas user.info.basic. As rotas de conexão na prévia exigem TIKTOK_CLIENT_KEY, TIKTOK_CLIENT_SECRET e TIKTOK_REDIRECT_URI no servidor. Não cadastrar segredos na Vercel estática.
 
 - Homologação limitada: CLICKO_YOUTUBE_TRIAL=true apenas no Render clicko-studios.onrender.com com a origem pública da prévia. O roteador limita os caminhos antes de encaminhá-los aos controles normais de autenticação, permissões e plano. /api/ready/youtube testa identidade e repositório social, não o canal; /api/ready segue indisponível enquanto o Studios não estiver integrado. Usar a mesma variável no stage-auth-vercel.mjs somente para esta prévia. A implantação completa não usa a flag e exige a ponte audiovisual.

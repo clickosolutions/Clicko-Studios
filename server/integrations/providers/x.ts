@@ -2,12 +2,11 @@ import { providerJson } from '../http';
 import { normalizeSocialAnalytics } from '../analytics';
 import { SocialIntegrationError } from '../errors';
 import type { SocialProvider } from '../types';
-import { capabilities, configured, hasAny, requireToken, scopeList } from './shared';
+import { basic, capabilities, configured, hasAny, requireToken, scopeList } from './shared';
 
 const defaultScopes = ['tweet.read', 'tweet.write', 'users.read', 'offline.access'];
 const requestedScopes = () => scopeList(process.env.X_SCOPES || defaultScopes.join(' '));
 const credentials = () => configured(process.env.X_CLIENT_ID, process.env.X_CLIENT_SECRET, process.env.X_REDIRECT_URI);
-const basic = (clientId: string, clientSecret: string) => `Basic ${Buffer.from(`${clientId}:${clientSecret}`).toString('base64')}`;
 
 async function tokenRequest(fetcher: typeof fetch, auth: { clientId: string; clientSecret: string }, values: Record<string, string>, signal: AbortSignal) {
   return requireToken(await providerJson<Record<string, unknown>>(fetcher, 'https://api.x.com/2/oauth2/token', {

@@ -1,6 +1,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { Router, type Request, type Response } from 'express';
+import { cookieValue } from './security/cookies';
 import { assertGovernanceAccess, authenticate, isFreeSocialWorkspace, permissionOnly, publicationApprovalStage, readGovernanceAccountType, workspaceOwnsClient, type AuthContext } from './governance';
 import { createTokenCipherFromEnvironment, type TokenCipher } from './integrations/crypto';
 import { callbackReason, publicIntegrationError, SocialIntegrationError } from './integrations/errors';
@@ -26,10 +27,14 @@ export async function socialIntegrationReadiness() {
   return readableRepository.health();
 }
 
-export async function closeSocialIntegrationRepository() {
+function stopScheduledPublications() {
   if (scheduledTimer) clearInterval(scheduledTimer);
   scheduledTimer = undefined;
   scheduledRunner = undefined;
+}
+
+export async function closeSocialIntegrationRepository() {
+  stopScheduledPublications();
   await readableRepository?.close?.();
   readableRepository = undefined;
 }
@@ -43,7 +48,6 @@ function scheduleInstant(value:string) {
   return Number.isFinite(utc)&&new Date(utc).toISOString().startsWith(date)?Date.parse(value):NaN;
 }
 const OAUTH_BINDING_COOKIE = 'clicko_social_oauth';
-const cookieValue = (req: Request, name: string) => String(req.headers.cookie || '').split(';').map(part => part.trim()).find(part => part.startsWith(`${name}=`))?.slice(name.length + 1) || '';
 const oauthBindingCookie = (value: string, maxAgeSeconds: number) => `${OAUTH_BINDING_COOKIE}=${value}; Path=/api/integrations/oauth/callback; HttpOnly; SameSite=Lax; Max-Age=${maxAgeSeconds}${process.env.NODE_ENV === 'production' ? '; Secure' : ''}`;
 const clearOauthBindingCookie = () => oauthBindingCookie('', 0);
 // Login credentials can change without changing how an existing token must be used.
@@ -315,8 +319,10 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
     throw new SocialIntegrationError('SOCIAL_RESOURCE_INVALID', 403, 'O destino selecionado não pertence a esta conexão.');
   }
 
+  const connectionsPreview = process.env.CLICKO_YOUTUBE_TRIAL === 'true';
   let schedulerBusy = false;
-  scheduledRunner = async () => {
+  stopScheduledPublications();
+  const processDuePublications = async () => {
     if (schedulerBusy) return;
     schedulerBusy = true;
     try {
@@ -382,9 +388,10 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
       console.warn('SOCIAL_SCHEDULE_LOOP', { code: publicIntegrationError(error).code });
     } finally { schedulerBusy = false; }
   };
+  // The HTTP allowlist alone cannot prevent a background worker claiming jobs.
+  if (!connectionsPreview) scheduledRunner = processDuePublications;
   const intervalMs = options.schedulerIntervalMs ?? (process.env.NODE_ENV === 'test' ? 0 : 15_000);
-  if (intervalMs > 0) {
-    if (scheduledTimer) clearInterval(scheduledTimer);
+  if (scheduledRunner && intervalMs > 0) {
     scheduledTimer = setInterval(() => { void scheduledRunner?.(); }, intervalMs);
     scheduledTimer.unref();
   }
@@ -806,7 +813,7 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
       const codeVerifier = provider.usesPkce ? randomBytes(64).toString('base64url') : undefined;
       const callback = redirectUri(provider, req);
       const connectionOnly = ['tiktok', 'facebook', 'instagram'].includes(provider.id)
-        && (process.env.CLICKO_YOUTUBE_TRIAL === 'true' || isFreeSocialWorkspace(req.auth!));
+        && (connectionsPreview || isFreeSocialWorkspace(req.auth!));
       // Ask the Page picker for the missing asset, not for a second Clicko
       // connection. The callback must still verify the Instagram grant.
       const pageConfig = process.env.META_FACEBOOK_FREE_CONFIG_ID?.trim();

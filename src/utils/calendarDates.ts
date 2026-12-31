@@ -1,4 +1,6 @@
-/** Clamps the day before month navigation so January 31 never skips February. */
+/** Local calendar day, not the UTC date of the same instant. */
+export const localDateKey = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+
 export type CalendarPeriodMode = 'day' | 'week' | 'month' | 'custom' | 'list';
 
 export type CalendarCustomRange = { start: string; end: string };
@@ -12,6 +14,7 @@ function localDate(value: string): Date | null {
   return date;
 }
 
+/** Clamps the day before month navigation so January 31 never skips February. */
 export function navigateCalendarDate(date: Date, mode: CalendarPeriodMode, direction: number): Date {
   const next = new Date(date);
   if (mode === 'day') {

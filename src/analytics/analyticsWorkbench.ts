@@ -1,6 +1,13 @@
+import { localDateKey } from '../utils/calendarDates';
 import { aggregatePoints, type AnalyticsMetric, type AnalyticsPoint, type NetworkAnalytics } from './analyticsModel';
 
 const DAY = 86_400_000;
+
+function appendPoint(groups: Map<string, AnalyticsPoint[]>, key: string, point: AnalyticsPoint) {
+  const group = groups.get(key);
+  if (group) group.push(point);
+  else groups.set(key, [point]);
+}
 
 const sumNullable = (values: Array<number | null | undefined>) => {
   const valid = values.filter((value): value is number => typeof value === 'number' && Number.isFinite(value));
@@ -14,13 +21,13 @@ export function mergePointSlices(slices: AnalyticsPoint[][]): AnalyticsPoint[] {
     slice.forEach(point => {
       const date = new Date(point.date);
       if (!Number.isFinite(date.getTime())) return;
-      const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-      days.set(key, [...(days.get(key) || []), point]);
+      const key = localDateKey(date);
+      appendPoint(days, key, point);
     });
     days.forEach((points, key) => {
-      const sorted = [...points].sort((a,b) => Date.parse(a.date) - Date.parse(b.date));
+      const sorted = points.sort((a,b) => Date.parse(a.date) - Date.parse(b.date));
       const totals = aggregatePoints(sorted);
-      dates.set(key, [...(dates.get(key) || []), { ...sorted.at(-1)!, ...totals }]);
+      appendPoint(dates, key, { ...sorted.at(-1)!, ...totals });
     });
   });
   return [...dates.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([date, rows]) => {
@@ -65,8 +72,8 @@ export function groupPoints(points: AnalyticsPoint[], granularity: 'daily' | 'we
     if (!Number.isFinite(date.getTime())) return;
     if (granularity === 'weekly') date.setDate(date.getDate() - (date.getDay() + 6) % 7);
     else date.setDate(1);
-    const key = `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
-    buckets.set(key,[...(buckets.get(key) || []),point]);
+    const key = localDateKey(date);
+    appendPoint(buckets, key, point);
   });
   const groups: AnalyticsPoint[] = [];
   for (const [, rows] of [...buckets.entries()].sort(([a],[b]) => a.localeCompare(b))) {

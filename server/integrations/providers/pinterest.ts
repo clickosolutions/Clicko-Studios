@@ -1,12 +1,11 @@
 import { providerJson } from '../http';
 import { SocialIntegrationError } from '../errors';
 import type { SocialProvider } from '../types';
-import { capabilities, configured, hasAny, requireToken, scopeList } from './shared';
+import { basic, capabilities, configured, hasAny, requireToken, scopeList } from './shared';
 
 const defaultScopes = ['user_accounts:read', 'boards:read', 'pins:read', 'pins:write'];
 const requestedScopes = () => scopeList(process.env.PINTEREST_SCOPES || defaultScopes.join(','));
 const credentials = () => configured(process.env.PINTEREST_APP_ID, process.env.PINTEREST_APP_SECRET, process.env.PINTEREST_REDIRECT_URI);
-const basic = (clientId: string, clientSecret: string) => `Basic ${Buffer.from(`${clientId}:${clientSecret}`).toString('base64')}`;
 
 async function tokenRequest(fetcher: typeof fetch, auth: { clientId: string; clientSecret: string }, values: Record<string, string>, signal: AbortSignal) {
   return requireToken(await providerJson<Record<string, unknown>>(fetcher, 'https://api.pinterest.com/v5/oauth/token', {

@@ -1,5 +1,4 @@
 """Durable local preparation -> generated materials -> editable composition -> real render."""
-import json
 import tempfile
 from pathlib import Path
 from uuid import uuid4

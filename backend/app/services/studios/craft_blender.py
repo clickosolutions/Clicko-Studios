@@ -7,12 +7,12 @@ import shutil
 import tempfile
 
 from ...domain.studios.editing_resources import ResourceMetadataV1
-from ...models import LibraryAsset
 from ..object_storage import get_object_storage, sha256_file
 from .media_storage import scoped_asset, write_asset
 from .craft_direction import stage_material
 from .editing_resources import analysis_only, store_resource
-from ...providers.studios.blender_runtime import availability, build_local, render_local
+# Re-exported for craft_agent's spatial-workflow capability check.
+from ...providers.studios.blender_runtime import availability as availability, build_local, render_local
 
 BLEND = "application/x-blender"
 

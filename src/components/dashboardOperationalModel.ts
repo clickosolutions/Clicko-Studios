@@ -1,8 +1,16 @@
 import type { Post } from '../types';
+import { localDateKey } from '../utils/calendarDates';
 
-const isScheduled = (post: Post) => ['scheduled', 'approved'].includes(post.status)
-  && Boolean(post.scheduledAt) && Number.isFinite(Date.parse(post.scheduledAt!));
-const localKey = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+function scheduledInRange(posts: Post[], workspaceId: string, from: number, until = Infinity) {
+  const entries: { post: Post; time: number }[] = [];
+  for (const post of posts) {
+    if (post.workspaceId !== workspaceId || !post.scheduledAt) continue;
+    if (post.status !== 'scheduled' && post.status !== 'approved') continue;
+    const time = Date.parse(post.scheduledAt);
+    if (time >= from && time < until) entries.push({ post, time });
+  }
+  return entries.sort((a, b) => a.time - b.time);
+}
 
 /** Uses the user's local access time. Early-morning hours remain part of the night period. */
 export function dashboardGreeting(now = new Date()) {
@@ -16,19 +24,24 @@ export function dashboardGreeting(now = new Date()) {
 export function dashboardWeek(posts: Post[], workspaceId: string, now = new Date()) {
   const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   start.setDate(start.getDate() - (start.getDay() + 6) % 7);
-  const scheduled = posts.filter(post => post.workspaceId === workspaceId && isScheduled(post))
-    .sort((a, b) => Date.parse(a.scheduledAt!) - Date.parse(b.scheduledAt!));
-  return Array.from({ length: 7 }, (_, index) => {
+  const end = new Date(start);
+  end.setDate(start.getDate() + 7);
+  const today = localDateKey(now);
+  const days = Array.from({ length: 7 }, (_, index) => {
     const date = new Date(start);
     date.setDate(start.getDate() + index);
-    const key = localKey(date);
-    return { date, key, today: key === localKey(now), posts: scheduled.filter(post => localKey(new Date(post.scheduledAt!)) === key) };
+    const key = localDateKey(date);
+    return { date, key, today: key === today, posts: [] as Post[] };
   });
+  for (const {post, time} of scheduledInRange(posts, workspaceId, start.getTime(), end.getTime())) {
+    const mondayIndex = (new Date(time).getDay() + 6) % 7;
+    days[mondayIndex].posts.push(post);
+  }
+  return days;
 }
 
 export function dashboardUpcoming(posts: Post[], workspaceId: string, now = new Date()) {
-  return posts.filter(post => post.workspaceId === workspaceId && isScheduled(post) && Date.parse(post.scheduledAt!) >= now.getTime())
-    .sort((a, b) => Date.parse(a.scheduledAt!) - Date.parse(b.scheduledAt!)).slice(0, 3);
+  return scheduledInRange(posts, workspaceId, now.getTime()).slice(0, 3).map(entry => entry.post);
 }
 
 /** Keep missing provider days as gaps rather than implying zero or inventing a trend. */

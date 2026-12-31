@@ -1,7 +1,6 @@
 """Sequential RVM ONNX inference, isolated from the API. No network or model download."""
 import hashlib
 import json
-import os
 from pathlib import Path
 import socket
 import subprocess

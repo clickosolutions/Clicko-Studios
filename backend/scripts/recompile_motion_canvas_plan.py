@@ -16,7 +16,7 @@ from pathlib import Path
 
 from app.domain.studios.contextual_editing_v2 import ContextualPlanRequestV2
 from app.domain.studios.contracts import CreativeDocumentV1, VideoRenderRequestV1
-from app.domain.studios.motion import MotionGraphV1, evaluate_motion_graph, project_motion_graph
+from app.domain.studios.motion import evaluate_motion_graph, project_motion_graph
 from app.providers.studios.motion_canvas_projection import compile_motion_canvas_composition
 from app.providers.studios.motion_canvas_render import MotionCanvasGraphicsProvider
 from app.services.object_storage import sha256_file
