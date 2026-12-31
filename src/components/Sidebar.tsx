@@ -2,7 +2,7 @@ import React from 'react';
 import {
   LayoutDashboard, Clapperboard, CalendarDays, CheckCircle2,
   ChartNoAxesCombined, Workflow, Link2, User, Users,
-  Settings, ChevronLeft, FolderKanban, CreditCard, Gauge, BookOpen, AudioLines
+  Settings, ChevronLeft, FolderKanban, CreditCard, Gauge, AudioLines
 } from 'lucide-react';
 import type { NavigationTab } from '../types';
 import { ClickoLogo } from './ClickoLogo';
@@ -136,12 +136,12 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentTab, onSelectTab, isCom
       {/* Navigation Group Scroll */}
       <nav className={`clicko-sidebar-nav custom-scrollbar flex-1 overflow-y-auto py-4 ${isCompact ? 'px-2' : 'px-3'}`}>
         <div className="space-y-0.5">{navItems.map(renderItem)}</div>
-        {[{path:'/evolution', label:'Evolução', Icon:BookOpen}, ...(canAccess('library') ? [{path:'/library/identities', label:'Rostos e vozes', Icon:AudioLines}] : [])].map(({path, label, Icon}) => <a key={path} href={path}
-          aria-current={window.location.pathname === path ? 'page' : undefined} title={label}
+        {canAccess('library') && <a href="/library/identities"
+          aria-current={window.location.pathname === '/library/identities' ? 'page' : undefined} title="Rostos e vozes"
           onClick={event => { if (isStudioModule(currentTab) && !studioNavigationAllowed()) event.preventDefault(); }}
           className="clicko-nav-item flex items-center gap-3 rounded-lg px-3 py-2 text-[11px] text-[#808080] hover:text-white aria-[current=page]:text-[#FF7F50] max-[900px]:justify-center max-[900px]:px-2">
-          <Icon className="h-[15px] w-[15px] shrink-0" />{!isCompact && <span className="max-[900px]:hidden">{label}</span>}
-        </a>)}
+          <AudioLines className="h-[15px] w-[15px] shrink-0" />{!isCompact && <span className="max-[900px]:hidden">Rostos e vozes</span>}
+        </a>}
       </nav>
 
       {/* Subscription actions */}
