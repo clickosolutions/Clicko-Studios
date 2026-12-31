@@ -52,6 +52,7 @@ export type StoredOAuthState = {
   metaPageHint?: string;
   instagramLogin?: boolean;
   instagramPageSelection?: boolean;
+  threadsBasicOnly?: boolean;
   stateHash: string;
   browserBindingHash: string;
   provider: SocialProviderId;

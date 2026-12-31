@@ -430,6 +430,7 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
       destination.searchParams.set('reason', 'authorization_denied');
       return res.redirect(destination.toString());
     }
+    let stage = 'configuration';
     try {
       const provider = state.provider === 'instagram' && state.instagramLogin ? instagramLoginProvider : providers.get(state.provider)!;
       const encrypted = requireCipher();
@@ -437,9 +438,14 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
       if (!code || code.length > 4096) throw new SocialIntegrationError('SOCIAL_CALLBACK_INCOMPLETE', 400, 'A resposta de autorização está incompleta.');
       const context = providerContext(provider, fetcher);
       if (state.redirectUri !== context.credentials.redirectUri || !validRedirectUri(state.redirectUri)) throw new SocialIntegrationError('SOCIAL_CONFIGURATION_REQUIRED', 503, 'A URL de retorno mudou. Reinicie a conexão.');
+      stage = 'exchange';
       const exchanged = await provider.exchangeCode(context, { code, redirectUri: state.redirectUri, codeVerifier: state.codeVerifier });
-      const scopes = provider.grantedScopes ? await provider.grantedScopes(context, exchanged) : exchanged.scopes;
+      stage = 'permissions';
+      // A successful /me read proves basic access. Never infer write permissions.
+      const basicThreads = state.provider === 'threads' && (connectionsPreview || state.threadsBasicOnly);
+      const scopes = basicThreads ? ['threads_basic'] : provider.grantedScopes ? await provider.grantedScopes(context, exchanged) : exchanged.scopes;
       const token = { ...exchanged, scopes };
+      stage = 'profile';
       const accounts = await provider.accounts({ ...context, metaPageHint: state.metaPageHint }, token);
       if (!accounts.length && provider.id === 'youtube') {
         throw new SocialIntegrationError('YOUTUBE_CHANNEL_MISSING', 422, 'O Google não retornou nenhum canal do YouTube nesta conta.');
@@ -449,6 +455,7 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
       }
       if (!accounts.length) throw new SocialIntegrationError('SOCIAL_PERMISSION_INSUFFICIENT', 403, 'Nenhuma conta compatível foi disponibilizada pela plataforma.');
       const timestamp = new Date(now()).toISOString();
+      stage = 'storage';
       const pendingAccounts: StoredOAuthSelectionAccount[] = accounts.map(account => ({
         providerAccountId: account.id, accountType: account.accountType, username: account.username,
         displayName: account.displayName, avatarUrl: account.avatarUrl,
@@ -480,7 +487,7 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
     } catch (error) {
       const failure = publicIntegrationError(error);
       await repository.audit({ ownerType: state.ownerType, ownerId: state.ownerId, actorId: state.actorId, provider: state.provider, action: 'oauth_failed', outcome: 'failure', code: failure.code }, new Date(now()).toISOString());
-      console.warn('SOCIAL_INTEGRATION_EVENT', { requestId, provider: state.provider, code: failure.code, status: failure.status });
+      console.warn('SOCIAL_INTEGRATION_EVENT', { requestId, provider: state.provider, stage, code: failure.code, status: failure.status });
       destination.searchParams.set('status', 'error');
       destination.searchParams.set('reason', state.instagramPageSelection && failure.code === 'META_NO_PAGE_TARGET'
         ? 'instagram_page_unavailable' : callbackReason(error));
@@ -834,6 +841,7 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
         instagramLogin: provider === instagramLoginProvider,
         metaPageHint,
         instagramPageSelection,
+        ...(provider.id === 'threads' && connectionOnly ? { threadsBasicOnly: true } : {}),
         redirectUri: callback, returnTo: safeReturnTo(req.body?.returnTo), codeVerifier,
         expiresAt: new Date(now() + 10 * 60_000).toISOString(), createdAt: new Date(now()).toISOString(),
       });

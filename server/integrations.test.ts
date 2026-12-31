@@ -932,6 +932,46 @@ test('only TikTok v2 accepts the ok envelope, and only on HTTP success', async (
   await assert.rejects(providerJson(async () => json(success),'https://provider.example/v2/user/info/'));
 });
 
+test('Threads preview requires a verified profile and never imports write access', async t => {
+  const env = {
+    THREADS_APP_ID: 'fixture', THREADS_APP_SECRET: 'fixture-secret',
+    THREADS_REDIRECT_URI: 'http://localhost/api/integrations/oauth/callback',
+    SOCIAL_TOKEN_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64url'),
+    CLICKO_YOUTUBE_TRIAL: 'true', PUBLIC_APP_URL: '', APP_URL: '',
+  };
+  const previous = new Map(Object.keys(env).map(key => [key, process.env[key]]));
+  t.after(() => previous.forEach((value, key) => value === undefined ? delete process.env[key] : process.env[key] = value));
+  Object.assign(process.env, env);
+  let verified = false;
+  const app = express();
+  app.use(express.json());
+  app.use(createIntegrationsRouter({ dataFile: null, schedulerIntervalMs: 0, fetch: async input => {
+    switch (new URL(String(input)).pathname) {
+      case '/oauth/access_token': return json({ access_token: 'short', scope: 'threads_content_publish' });
+      case '/access_token': return json({ access_token: 'long', expires_in: 5184000 });
+      case '/v1.0/me': return json(verified ? { id: '123', username: 'sample' } : {});
+      default: throw new Error('Unexpected provider request');
+    }
+  }}));
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise<void>(resolve => server.once('listening', resolve));
+  t.after(() => { server.close(); });
+  const base = 'http://127.0.0.1:' + (server.address() as { port: number }).port;
+  const headers = { 'x-workspace-id': 'ws-1', 'x-user-id': 'usr-master', 'Content-Type': 'application/json' };
+  for (verified of [false, true]) {
+    const start = await fetch(base + '/threads/authorize', { method: 'POST', headers, body: '{}' });
+    assert.equal(start.status, 200);
+    const state = new URL((await start.json()).authorizationUrl).searchParams.get('state');
+    const result = await fetch(base + '/oauth/callback?code=test&state=' + state, {
+      redirect: 'manual', headers: { Cookie: start.headers.get('set-cookie')!.split(';')[0] },
+    });
+    assert.equal(new URL(result.headers.get('location')!, base).searchParams.get('status'), verified ? 'connected' : 'error');
+    const { connections } = await (await fetch(base + '/connections', { headers })).json();
+    assert.equal(connections.length, verified ? 1 : 0);
+    if (verified) assert.equal(connections[0].capabilities.canPublishText, false);
+  }
+});
+
 test('Threads preview requests basic access only and preserves the redirect and state', () => {
   const adapter = socialProviderRegistry().get('threads')!;
   const redirectUri = 'https://clicko-studios-previa.vercel.app/api/integrations/oauth/callback';
