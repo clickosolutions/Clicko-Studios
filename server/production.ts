@@ -29,7 +29,11 @@ export function trialHandoff(req: Request, res: Response) {
 
 // The preview may connect accounts but must never expose publishing endpoints.
 const previewProviders = { facebook: 'META', instagram: 'META', tiktok: 'TIKTOK', x: 'X', threads: 'THREADS' } as const;
-export function youtubeTrialRoute(path: string) {
+export function youtubeTrialRoute(path: string, method?: string) {
+  // Only expose authenticated reads. Scheduling, delivery and the worker stay off in trial.
+  if (method === 'GET' && (path === '/integrations/publications/scheduled' ||
+    path === '/integrations/analytics/snapshots' ||
+    /^\/integrations\/connections\/[a-zA-Z0-9_-]{1,128}\/analytics$/.test(path))) return true;
   const social = /^\/integrations\/([a-z]+)\/(authorize|status|sync|test|refresh|disconnect)$/.exec(path);
   if (social && Object.hasOwn(previewProviders, social[1])) {
     return hasCredentials(previewProviders[social[1] as keyof typeof previewProviders]);

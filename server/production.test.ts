@@ -1,6 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { validateProductionEnvironment, youtubeTrialRoute, trialHandoff } from './production';
+
+test('public preview limits calendar and analytics access to exact read routes', () => {
+  for (const path of ['/integrations/publications/scheduled', '/integrations/analytics/snapshots',
+    '/integrations/connections/social-123/analytics']) {
+    assert.equal(youtubeTrialRoute(path, 'GET'), true);
+    for (const method of ['POST', 'PATCH', 'DELETE', 'PUT']) assert.equal(youtubeTrialRoute(path, method), false);
+  }
+  for (const path of ['/integrations/publications/schedule', '/integrations/connections/../analytics',
+    '/integrations/publications/scheduled/job', '/integrations/youtube/publish'])
+    assert.equal(youtubeTrialRoute(path, 'GET'), false);
+});
 import express from 'express';
 import { once } from 'node:events';
 

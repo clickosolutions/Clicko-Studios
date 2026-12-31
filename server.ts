@@ -64,7 +64,7 @@ async function startServer() {
   const youtubeTrial = isProduction && process.env.CLICKO_YOUTUBE_TRIAL === 'true';
   if (youtubeTrial) {
     app.use('/api', (req, res, next) => {
-      if (youtubeTrialRoute(req.path)) return next();
+      if (youtubeTrialRoute(req.path, req.method)) return next();
       res.status(503).json({code:'UNAVAILABLE_IN_YOUTUBE_TRIAL'});
     });
   } else {
