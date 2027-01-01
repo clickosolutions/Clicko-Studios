@@ -2,7 +2,7 @@ import React from 'react';
 import {
   LayoutDashboard, Clapperboard, CalendarDays, CheckCircle2,
   ChartNoAxesCombined, Workflow, Link2, User, Users,
-  Settings, ChevronLeft, FolderKanban, CreditCard, Gauge, AudioLines
+  Settings, ChevronLeft, FolderKanban, Gauge, AudioLines
 } from 'lucide-react';
 import type { NavigationTab } from '../types';
 import { ClickoLogo } from './ClickoLogo';
@@ -148,13 +148,11 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentTab, onSelectTab, isCom
       {hasPermission(currentUser, 'subscription.read') && !isCompact && (
         <section className="clicko-plan-widget mx-2.5 my-2 max-[900px]:hidden" aria-label={`Plano ativo: ${currentPlanName}`}>
           <strong>{`Plano ${currentPlanName}`}</strong>
-          <button type="button" className="clicko-plan-widget__primary" onClick={() => onSelectTab('subscription')}><CreditCard size={14} />Mudar de plano</button>
           <button type="button" className="clicko-plan-widget__secondary" onClick={openConsumption}><Gauge size={14} />Ver consumo</button>
         </section>
       )}
       {hasPermission(currentUser, 'subscription.read') && (
         <div className={`clicko-plan-widget-compact my-2 ${isCompact ? 'grid' : 'hidden max-[900px]:grid'}`} aria-label={`Plano ativo: ${currentPlanName}`}>
-          <button type="button" onClick={() => onSelectTab('subscription')} aria-label={`Mudar de plano. Plano atual: ${currentPlanName}`} title={`Plano ${currentPlanName}`}><CreditCard size={16} /></button>
           <button type="button" onClick={openConsumption} aria-label="Ver consumo do plano" title="Ver consumo"><Gauge size={16} /></button>
         </div>
       )}

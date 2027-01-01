@@ -32,6 +32,8 @@ import { klicPageScope, useKlicPageDetails } from "../../klic/pageContext";
 import type { NavigationTab } from "../../types";
 import { craftApi, type CraftDocument } from "../craft/craftApi";
 import { craftError } from "../craft/useCraftStudio";
+import { KlicImageReview } from "./KlicImageReview";
+import { localApi } from "../local/localApi";
 import { verifyEditorialBlob } from "../editorialReview";
 import { imageApi, type ImageAIStatus, type ImageUsage } from "./imageApi";
 import {
@@ -254,7 +256,7 @@ function ImageRoom({
             : "Criar imagem"
           : view,
       selected: doc
-        ? { kind: "projeto de imagem", id: doc.documentId }
+        ? { kind: "studio-document", id: doc.documentId }
         : source
           ? { kind: "imagem", id: source.id }
           : undefined,
@@ -582,7 +584,7 @@ function ImageRoom({
     setPending(request);
     await submit(request);
   }
-  async function openDocument(id: string) {
+  async function openDocument(id: string, fromChat = false) {
     if (
       dirty &&
       !window.confirm(
@@ -591,8 +593,9 @@ function ImageRoom({
     )
       return;
     const next = (await productApi.studioDocument(id)) as CraftDocument;
+    if (!alive.current) return;
     if (
-      next.workspaceId !== workspaceId ||
+      next.documentId !== id || next.workspaceId !== workspaceId ||
       !["visual", "carousel"].includes(next.contentType)
     )
       throw new Error(
@@ -612,7 +615,8 @@ function ImageRoom({
         .map((item) => item.id)
         .slice(0, 3),
     );
-    setMode(selectedSource ? "edit" : "create");
+    if (fromChat) updateMode(selectedSource ? "edit" : "create");
+    else setMode(selectedSource ? "edit" : "create");
     for (const ref of next.assets.filter(
       (item) => item.provenance?.imageStudioRole,
     ))
@@ -876,6 +880,13 @@ function ImageRoom({
               <X size={15} />
             </button>
           </div>
+        )}
+        {requestedEntry === "edit" && !loading && (
+          <KlicImageReview workspaceId={workspaceId} locked={locked} dirty={dirty}
+            current={doc} open={(id, plan) => run(async () => {
+              if (plan) await localApi.apply(id, plan);
+              if (alive.current) await openDocument(id, true);
+            })} />
         )}
         {busy && (
           <div className="is-feedback" role="status">

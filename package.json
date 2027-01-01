@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "tsx server.ts",
     "dev:local": "node scripts/dev-local.mjs",
+    "dev:klic": "node scripts/klic-local.mjs",
+    "check:klic": "node scripts/klic-local.mjs check",
     "dev:status": "node scripts/dev-local.mjs status",
     "dev:stop": "node scripts/dev-local.mjs stop",
     "dev:reset": "node scripts/dev-reset.mjs",
@@ -18,7 +20,7 @@
     "postbuild": "esbuild scripts/migrate-identity.mjs --bundle --platform=node --format=esm --packages=external --outfile=dist/migrate-identity.js && node scripts/verify-build.mjs",
     "validate:production": "node scripts/validate-production-env.mjs",
     "lint": "tsc --noEmit",
-    "test": "node scripts/run-audit-tests.cjs && node --test scripts/private-files.test.mjs scripts/public-origins.test.mjs",
+    "test": "node scripts/run-audit-tests.cjs && node --test scripts/private-files.test.mjs scripts/public-origins.test.mjs scripts/check-social-pilot.test.mjs",
     "check:public": "node scripts/check-public.mjs",
     "verify:studios": "node scripts/verify-studios.mjs",
     "mcp:studios": "node scripts/mcp-studios.mjs"

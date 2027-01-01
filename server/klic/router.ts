@@ -13,6 +13,7 @@ import type { RadarTrend } from '../radar';
 import { radarHistoryStore } from '../radar/history';
 import { logProviderFailure, providerFailure } from './providerErrors';
 import { orchestrateKlic } from './orchestrator';
+import { operationalAnswer } from './operationalAnswer';
 import { prepareKlicAction } from './actions';
 
 export type KlicAttachment = { mimeType: string; data: string };
@@ -109,7 +110,7 @@ export function createKlicRuntime(options: Options = {}) {
       ...scopesOnly(actor),
       clientId: plan.scopeMode === 'workspace' ? null : actor.clientId,
     };
-    const context = { scope: contextScope, page: plan.page, operationalPlan: plan, sources, goals: plan.goals, preferences: engine.memory.preferences(actor).map(({ key, value }) => ({ key, value })), conversation: history };
+    const context = { scope: contextScope, page: plan.page, operationalPlan: plan, sources: sources.map(s => ({ ...s, records: s.records.filter(r => r.metric !== 'publication') })), goals: plan.goals, preferences: engine.memory.preferences(actor).map(({ key, value }) => ({ key, value })), conversation: history };
     const attachments: KlicAttachment[] = [];
     if (req.body.attachments !== undefined) {
       if (!Array.isArray(req.body.attachments) || req.body.attachments.length > 4) throw new KlicError('KLIC_ATTACHMENT_LIMIT', 413);
@@ -124,8 +125,9 @@ export function createKlicRuntime(options: Options = {}) {
     let status: 'ok' | 'unavailable' = 'unavailable';
     const started = Date.now();
     try {
-      if (!options.generate) throw new Error('KLIC_PROVIDER_NOT_CONFIGURED');
-      reply = await timed(options.generate(instructions, JSON.stringify({ context, request: req.body.message }), attachments));
+      reply = attachments.length ? null : operationalAnswer(req.body.message, sources, Boolean(contextScope.clientId)) ?? null;
+      if (!reply && !options.generate) throw new Error('KLIC_PROVIDER_NOT_CONFIGURED');
+      reply ??= await timed(options.generate!(instructions, JSON.stringify({ context, request: req.body.message }), attachments));
       if (!reply?.trim()) throw new Error('KLIC_EMPTY_RESPONSE');
       status = 'ok';
     } catch (error) {

@@ -4,6 +4,12 @@ Atualizado em 05/12/2026. Cada item precisa de uma evidência de conclusão. Qua
 
 | Entrega | Estado | Evidência ou critério de aceite |
 |---|---|---|
+| Free completo por padrão | Implementado localmente | Cadastro, novos ambientes, capacidades e bloqueio de checkout em server/billing.test.ts. Validar em hospedagem antes de anunciar. |
+| Calendário — planejamento e fila | Criação, recarga, edição e bloqueio sem conta validados localmente. PostgreSQL temporário: 1.000 tarefas, oito consumidores sem reserva duplicada. | Homologar entrega por rede com conta, mídia e horário autorizados. Não confundir persistência de rascunho neste navegador com sincronização entre dispositivos. |
+| KLIC — voz | Duas vozes e reconhecimento pt-BR validados no piloto local por áudio sintético e HTTP | Conferir microfone físico, eco, troca durante conversa, latência em dispositivos e provedores públicos antes de homologar. |
+| KLIC — Analytics e Calendário | Coleta por publicação, comparação, sugestões e triagem de clientes implementadas e testadas localmente | Validar sincronização e permissões por rede em homologação, com clientes vinculados. X exige X_POST_ANALYTICS_ENABLED=true e revisão de custos; TikTok requer video.list além das permissões de Analytics. |
+| KLIC — conversa local | Qwen3-0.6B em CPU, via API e navegador no Windows | Histórico e recuperação testados. Contagem de conexões verificada em cliente vazio. Investigar interrupção pontual e validar outros dados operacionais, concorrência e produção. |
+| KLIC → Imagem | Piloto local de revisão e exportação | API testada com sessão nova e isolamento de cliente/workspace. Validar navegador, Biblioteca em outro dispositivo, inferência e carga antes de liberar. |
 | TikTok — Login Kit | OAuth, recarga e sincronização do perfil confirmados na prévia com sandbox | Revisão pública e publicação de mídia não homologadas. |
 | YouTube — conexão e leitura | Google externo em teste com youtube.readonly; Render e Neon ativos, Vercel com proxy autenticado, prontidão YouTube 200 | Validar consentimento do testador, canal, sincronização e persistência. Studios não provisionados nesta prévia. |
 | OAuth Meta por plano | Gratuito na prévia: Página selecionada explicitamente no Facebook e Instagram profissional vinculado, ambos sincronizados e persistidos após recarga. | Consulta por ID público não validada; faltam Instagram Login direto, revisão pública, demais planos e publicação. |

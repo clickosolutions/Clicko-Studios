@@ -17,6 +17,7 @@ import { createKlicVoiceRouter } from './server/voice/router';
 import { createKlicRuntime } from './server/klic/router';
 import { getKlicAiClient, assertKlicText } from './server/klic/provider';
 import { klicProviderConfig, klicTranscriptionModel } from './server/klic/providerConfig';
+import { localChat } from './server/klic/localChat';
 import { logProviderFailure } from './server/klic/providerErrors';
 import { streamWithKlicRetry, withKlicRetry } from './server/klic/providerRetry';
 import { createStudiosProxy } from './server/studios/proxy';
@@ -95,7 +96,7 @@ async function startServer() {
     );
   };
 
-  const klic = createKlicRuntime({ conversationProvider: {
+  const klic = createKlicRuntime({ conversationProvider: localChat() ?? {
     async *stream(system, prompt, files, signal, requestId) {
       const provider = klicProviderConfig();
       const startedAt = Date.now();
@@ -189,7 +190,7 @@ async function startServer() {
       if (!identityPool || (await identityPool.query('SELECT revision FROM identity_state WHERE singleton')).rowCount !== 1)
         throw Error('IDENTITY_STATE_MISSING');
       await socialIntegrationReadiness();
-      res.json({status:'youtube_ready'});
+      res.json({status:'youtube_ready', planMode:process.env.CLICKO_PAID_PLANS_ENABLED === 'true' ? 'legacy' : 'free-full-v1'});
     } catch { res.status(503).json({status:'not_ready'}); }
   });
   app.get('/api/ready', async (_req, res) => {

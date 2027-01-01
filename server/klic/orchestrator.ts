@@ -87,8 +87,8 @@ function stagesFor(intent: KlicIntent, sources: KlicSource[], action: KlicAction
 export async function orchestrateKlic(core: KlicCore, actor: KlicActor, request: KlicRequest, rawPageContext?: unknown) {
   const text = normalized(request.message || '');
   const aggregateRequested = /\b(todos os|todas as|meus|minhas|carteira de)\b.{0,40}\bclientes?\b|\bclientes?\b.{0,40}\b(todos|todas|sem conteudo|aguardando aprovacao|pior desempenho)\b/.test(text);
-  const canAggregate = actor.user.role === 'master' || actor.user.scope?.allClients === true || Boolean(actor.user.scope?.clientIds.length);
-  const scopeMode: KlicOrchestration['scopeMode'] = aggregateRequested && canAggregate ? 'workspace' : 'client';
+  const canAggregate = hasPermission(actor.user, 'clients.read') && (actor.user.role === 'master' || actor.user.scope?.allClients === true || Boolean(actor.user.scope?.clientIds.length));
+  const scopeMode: KlicOrchestration['scopeMode'] = (aggregateRequested || /clientes.*(atencao|priori|risco)|priori.*clientes/.test(text)) && canAggregate ? 'workspace' : 'client';
   const scopedActor = scopeMode === 'workspace' ? { ...actor, clientId: null } : actor;
   // Aggregate analysis deliberately excludes browser-local client snapshots. Only
   // workspace services may contribute multi-client evidence.

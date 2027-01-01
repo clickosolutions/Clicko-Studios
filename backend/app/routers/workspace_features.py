@@ -9,6 +9,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..database import get_db
+from ..plan_policy import paid_plans_enabled
 from ..dependencies import require_workspace_access
 from ..models import ApprovalEvent, AuditEvent, Membership, Post, User, Workspace, WorkspaceResource
 from ..schemas import (
@@ -46,7 +47,13 @@ MODULES = [
     "automations",
     "analytics",
 ]
+FREE_PLAN = {
+    "id": "free", "name": "Gratuito", "maxUsers": 16, "monthlyPrice": 0,
+    "description": "Todos os módulos da Clicko, sem cartão ou cobrança.",
+    "features": ["KLIC e Studios", "Biblioteca e calendário", "Gestão e automações"],
+}
 PLANS = [
+    FREE_PLAN,
     {
         "id": "solo",
         "name": "Solo",
@@ -80,7 +87,7 @@ PLANS = [
         "features": ["Usuários personalizados", "Auditoria completa", "Suporte prioritário"],
     },
 ]
-PLAN_BY_DB = {"Solo Creator": "solo", "Solo": "solo", "Growth": "team", "Pro": "business", "Enterprise": "enterprise"}
+PLAN_BY_DB = {"free": "free", "Solo Creator": "solo", "Solo": "solo", "Growth": "team", "Pro": "business", "Enterprise": "enterprise"}
 DB_BY_PLAN = {"solo": "Solo Creator", "team": "Growth", "business": "Pro", "enterprise": "Enterprise"}
 PUBLIC_RESOURCE_KINDS = {
     "template",
@@ -619,16 +626,16 @@ def governance(workspace_id: str, db: Session = Depends(get_db), user: User = De
     )
     return {
         "users": members,
-        "plans": PLANS,
+        "plans": PLANS if paid_plans_enabled() else [FREE_PLAN],
         "subscription": {
             "id": workspace.id,
             "workspaceId": workspace.id,
             "planId": plan_id,
-            "status": "active",
+            "status": "free" if plan_id == "free" else "active",
             "startedAt": workspace.created_at.isoformat(),
             "renewsAt": "",
             "billingEmail": user.email,
-            "paymentMethod": "Cobrança não configurada",
+            "paymentMethod": "Não necessário" if plan_id == "free" else "Cobrança não configurada",
         },
         "workspace": {
             "id": workspace.id,
@@ -638,7 +645,7 @@ def governance(workspace_id: str, db: Session = Depends(get_db), user: User = De
             "maxUsers": plan["maxUsers"],
             "activeUsers": len([item for item in members if item["status"] != "disabled"]),
             "subscriptionDate": workspace.created_at.isoformat(),
-            "subscriptionStatus": "active",
+            "subscriptionStatus": "free" if plan_id == "free" else "active",
             "settings": {"inviteExpiryDays": 7, "requireApproval": True, "timezone": "America/Sao_Paulo"},
         },
         "auditLogs": [
@@ -796,6 +803,8 @@ def change_plan(
 ) -> dict:
     membership = require_workspace_access(workspace_id, db, user)
     require_admin(membership)
+    if not paid_plans_enabled():
+        raise HTTPException(status_code=403, detail="Contratações pagas estão suspensas.")
     workspace = db.get(Workspace, workspace_id)
     workspace.plan = DB_BY_PLAN[data.plan_id]
     audit(db, workspace_id, user, "changed", "subscription", f"Plano alterado para {data.plan_id}")

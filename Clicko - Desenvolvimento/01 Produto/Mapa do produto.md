@@ -1,5 +1,16 @@
 # Mapa do produto
 
+- Calendário: `src/components/EditorialCalendarView.tsx` e `src/operations/calendarQueue.ts`. Um planejamento pode indicar rede sem conta. O envio exige conta autorizada e confirmação da fila. Para editar um rascunho sem aprovação ou histórico de envio, abra os detalhes. Para reutilizar um conteúdo já enviado ou cancelado, duplique como rascunho e confira anexos e consentimento.
+
+- Conversa por voz: chat e assistente flutuante compartilham `src/klic/KlicVoiceSession.tsx` e `src/hooks/useKlicVoice.ts`. Escolha de voz por usuário e ambiente neste navegador. Piloto offline opcional em `server/voice/local.ts` e `scripts/klic-voice.py`; instalação em `docs/klic-local.md`. O servidor público mantém os provedores anteriores.
+
+- KLIC operacional: seguidores, inscritos, agenda e análises por publicação usam registros autorizados dos serviços. Ver `server/klic/operationalAnswer.ts` e `server/klic/socialInsights.ts`. Na sincronização de Analytics, `server/integrations/postMetrics.ts` lê até dez posts (quatro no Threads) e guarda a amostra no registro diário da conta. Sem histórico retroativo garantido. A resposta de Analytics distingue postStatus available, empty, unavailable e not_enabled. A amostra só entra na KLIC se o vínculo cliente/conta continuar válido.
+- Perguntas: “Analise a publicação ID Ab_C”, “Qual post teve mais visualizações no YouTube?”, “Quais recomendações estratégicas para o Instagram?”, “Quais clientes precisam de atenção?”. Comparação de totais acumulados por conta e formato informado, não taxa nem causalidade. Alertas da carteira exigem nome e vínculo no servidor. A fila consultada é a da Clicko, não toda a atividade da rede.
+
+- KLIC em CPU: `npm run dev:klic` inicia o perfil privado com o provedor de conversa local. `npm run check:klic` exercita duas mensagens reais em armazenamento temporário. Consulte [operação do piloto](../../docs/klic-local.md).
+
+- KLIC → Imagem: pedidos de produção local geram uma proposta. O link em /studios/image/edit identifica documento e tarefa, consultados na sessão ativa. A aplicação exige confirmação e revisão compatível. Exportar PNG usa a revisão salva como parte da chave de idempotência. Não equivale a geração por modelo de difusão.
+
 - Threads na prévia: configurar THREADS_APP_ID, THREADS_APP_SECRET e THREADS_REDIRECT_URI somente no servidor. Callback /api/integrations/oauth/callback na origem pública. Permissão solicitada: threads_basic. A presença de credenciais não comprova o vínculo real.
 
 - LinkedIn suspenso por decisão de produto. Em `server/integrations/types.ts`, `suspendedProviders` controla o registro ativo e a fila. O ID continua válido para ler dados históricos. Para reativar, revisar agendamentos vencidos antes de liberar a fila, restaurar opções e configuração, verificar a Página da empresa e validar OAuth real.
@@ -38,7 +49,7 @@
 
 - OAuth Meta: `server/integrations.ts` consulta o plano no servidor antes de gerar a URL. Em `server/integrations/providers/meta.ts`, Gratuito solicita apenas `pages_show_list` e `pages_read_engagement` para Facebook, mais `instagram_basic` para Instagram. Os demais planos mantêm os escopos anteriores. Ao migrar de plano, reautorizar a rede para obter permissões adicionais.
 
-- Planos: `SubscriptionExperience.tsx` apresenta o Gratuito e as opções pagas. Em `server/governance.ts`, POST `/billing/free` exige proprietário de workspace independente sem assinatura e registra a ativação sem Stripe. Dashboard e Contas Conectadas liberados, sem Studios ou créditos de IA. Disponibilidade das redes depende da configuração OAuth.
+- Plano único: `server/governance.ts` e `backend/app/plan_policy.py` ativam o Gratuito por padrão. O catálogo não oferece contratação e o checkout fica bloqueado. Todos os módulos disponíveis conforme perfil, papel e escopo. KLIC e Studios mantêm cotas e controles de custo. O acesso corporativo inclui 16 vagas. Configurações de leitura das prévias e autorizações OAuth continuam independentes da oferta. A variável privada `CLICKO_PAID_PLANS_ENABLED=true` é reservada ao modo legado; rever a interface antes de retomar vendas.
 
 Contas Conectadas: `src/components/ConnectedAccountsView.tsx` → `server/integrations.ts`. Testar e sincronizar usam o ID da conexão e conferem o perfil retornado. A coleta de métricas é separada. Para a KLIC, `server/klic/attachmentProcessing.ts` usa IPC no Windows e worker_threads nos demais sistemas, com o mesmo parser em `attachmentWorker.ts`.
 

@@ -15,6 +15,7 @@ type Props = {
   muted: boolean;
   error?: string;
   profile: 'female' | 'male';
+  onProfile: (profile: 'female' | 'male') => void;
   messages: ChatMessage[];
   onMute: () => void;
   onEnd: () => void;
@@ -30,7 +31,7 @@ const phaseLabel: Record<KlicPlasmaState, string> = {
   error: 'Conexão interrompida',
 };
 
-export function KlicVoiceSession({ phase, status, intensity, audioSignal, muted, error, profile, messages, onMute, onEnd, onRetry }: Props) {
+export function KlicVoiceSession({ phase, status, intensity, audioSignal, muted, error, profile, onProfile, messages, onMute, onEnd, onRetry }: Props) {
   const [transcriptOpen, setTranscriptOpen] = React.useState(false);
   const endRef = React.useRef<HTMLButtonElement>(null);
   React.useEffect(() => {
@@ -56,7 +57,14 @@ export function KlicVoiceSession({ phase, status, intensity, audioSignal, muted,
   return createPortal(
     <div className="klic-voice-session" role="dialog" aria-modal="true" aria-label="Conversa por voz com a KLIC">
       <div className="klic-voice-session__top">
-        <div><strong>KLIC AI</strong><span>Conversa por voz · {profile === 'female' ? 'voz feminina' : 'voz masculina'}</span></div>
+        <div><strong>KLIC AI</strong><span>Conversa por voz</span></div>
+        <div className="klic-voice-session__profiles" role="group" aria-label="Voz da próxima resposta">
+          {(['female','male'] as const).map(id => (
+            <button key={id} type="button" aria-pressed={id === profile} onClick={() => onProfile(id)}>
+              {id === 'female' ? 'Feminina' : 'Masculina'}
+            </button>
+          ))}
+        </div>
         <button ref={endRef} type="button" onClick={onEnd} aria-label="Encerrar conversa por voz" className="klic-voice-session__close"><X size={18} /></button>
       </div>
       <div className="klic-voice-session__center">

@@ -135,6 +135,8 @@ export const localApi = {
         method: 'PUT', body: JSON.stringify({ expectedRevision: roles.revision, audiovisual: roles.audiovisual, image: roles.image })
     }),
     tasks: (id: string) => apiFetch<AgentTask[]>(`${localBase}/documents/${encodeURIComponent(id)}/agent-tasks`),
+    task: (id: string, task: string, signal?: AbortSignal) =>
+        apiFetch<AgentTask>(`${localBase}/documents/${encodeURIComponent(id)}/agent-tasks/${encodeURIComponent(task)}`, { signal }),
     plan: (id: string, revision: number, instruction: string, key: string) => apiFetch<AgentTask>(`${localBase}/documents/${encodeURIComponent(id)}/agent-tasks`, post({ expectedRevision: revision, instruction, role: 'auto' }, key)),
     apply: (id: string, task: AgentTask) => apiFetch<LocalDocument>(`${localBase}/documents/${encodeURIComponent(id)}/agent-tasks/${encodeURIComponent(task.id)}/apply`, post({ expectedRevision: task.documentRevision })),
     commands: (id: string, revision: number, commands: LocalOperation[], key: string) => apiFetch<LocalDocument>(`${localBase}/documents/${encodeURIComponent(id)}/local-commands`, post({ expectedRevision: revision, commands }, key)),

@@ -367,7 +367,7 @@ export function FloatingAIAssistant({
     <div className={`klic-floating-root ${open ? 'is-open' : ''}`}>
       {voiceSessionOpen && <KlicVoiceSession
         phase={plasmaState} status={voiceStatus} intensity={voiceIntensity} audioSignal={audioSignal}
-        muted={voicePaused} error={voiceError} profile={voiceProfile} messages={messages}
+        muted={voicePaused} error={voiceError} profile={voiceProfile} onProfile={setVoiceProfile} messages={messages}
         onMute={() => voicePaused ? resumeConversation() : pauseConversation()}
         onEnd={closeVoiceSession} onRetry={startConversation}
       />}

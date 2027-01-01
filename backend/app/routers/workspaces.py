@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 
 from ..database import get_db
 from ..models import BrandProfile, Membership, User, Workspace
+from ..plan_policy import initial_plan
 from ..schemas import BrandReadinessOut, BrandVersionOut, WorkspaceCreate, WorkspaceOut, WorkspaceUpdate
 from ..security import get_current_user
 from ..serializers import workspace_out
@@ -39,7 +40,7 @@ def create_workspace(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> WorkspaceOut:
-    workspace = Workspace(name=data.name.strip(), avatar="", plan="Growth")
+    workspace = Workspace(name=data.name.strip(), avatar="", plan=initial_plan())
     db.add(workspace)
     db.flush()
     db.add(Membership(user_id=user.id, workspace_id=workspace.id, role="Owner"))

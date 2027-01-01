@@ -204,15 +204,6 @@ export function WorkspaceView({ onNavigate }: { onNavigate: (tab: NavigationTab)
     finally { setActivationBusy(false); }
   };
 
-  const startManagedCheckout = async () => {
-    if (!activationClient) return;
-    setActivationBusy(true); setActivationError('');
-    try {
-      await ensureRegistered(activationClient);
-      const result = await operations.mutate<{ checkoutUrl: string }>(`/clients/${encodeURIComponent(activationClient.id)}/managed-checkout`, {});
-      window.location.assign(result.checkoutUrl);
-    } catch (error) { setActivationError(error instanceof Error ? error.message : 'Não foi possível iniciar o pagamento.'); setActivationBusy(false); }
-  };
 
   const saveProfile = () => {
     if (!activeClient) return;
@@ -224,7 +215,7 @@ export function WorkspaceView({ onNavigate }: { onNavigate: (tab: NavigationTab)
   return <div className="cx-clients-shell">
     {screen === 'portfolio' || !activeClient ? <>
       <header className="cx-clients-page-header">
-        <div><span className="cx-eyebrow"><Building2 />Carteira de clientes</span><h1>Clientes</h1><p>Cadastre clientes sem custo. Uma operação própria exige assinatura ou adicional gerenciado.</p></div>
+        <div><span className="cx-eyebrow"><Building2 />Carteira de clientes</span><h1>Clientes</h1><p>Cadastre clientes sem custo. Convide clientes para colaborar ou criar uma conta gratuita.</p></div>
         <button className="cx-client-button is-primary" onClick={() => setAddOpen(true)}><Plus />Adicionar cliente</button>
       </header>
 
@@ -263,12 +254,11 @@ export function WorkspaceView({ onNavigate }: { onNavigate: (tab: NavigationTab)
     </div>}
     {activationClient && <div className="cx-client-dialog-backdrop" role="presentation" onMouseDown={(event) => { if (event.currentTarget === event.target) setActivationClient(null); }}>
       <section className="cx-client-dialog cx-activation-dialog" role="dialog" aria-modal="true" aria-labelledby="cx-activation-title">
-        <header><div><span className="cx-eyebrow">Licença por operação</span><h2 id="cx-activation-title">Ativar operação na Clicko</h2><p>{activationClient.name} já pode permanecer na carteira sem custo. Escolha como abrir uma operação separada.</p></div><button type="button" onClick={() => setActivationClient(null)} aria-label="Fechar"><X /></button></header>
-        <div className="cx-activation-options"><article><strong>O cliente assina diretamente</strong><p>Prepare um convite para criar uma conta própria e contratar um plano. A operação só será liberada após assinatura ativa.</p><label>E-mail do cliente<input type="email" value={activationEmail} onChange={event => setActivationEmail(event.target.value)} placeholder="cliente@empresa.com" /></label><button type="button" className="cx-client-button" disabled={activationBusy || !activationEmail.trim()} onClick={() => void inviteClient('independent')}>Preparar convite de assinatura <ArrowRight /></button></article><article><strong>Eu gerencio e pago por ele</strong><p>Inicie a contratação de uma operação gerenciada. O cliente não recebe uma conta gratuita nem assume a cobrança.</p><button type="button" className="cx-client-button is-primary" disabled={activationBusy} onClick={() => void startManagedCheckout()}>Continuar para pagamento <ArrowRight /></button></article></div>
+        <header><div><span className="cx-eyebrow">Acesso do cliente</span><h2 id="cx-activation-title">Ativar operação na Clicko</h2><p>{activationClient.name} já pode permanecer na carteira sem custo. Escolha como abrir uma operação separada.</p></div><button type="button" onClick={() => setActivationClient(null)} aria-label="Fechar"><X /></button></header>
+        <div className="cx-activation-options"><article><strong>Conta gratuita do cliente</strong><p>Convide o cliente para criar a própria conta.</p><label>E-mail do cliente<input type="email" value={activationEmail} onChange={event => setActivationEmail(event.target.value)} placeholder="cliente@empresa.com" /></label><button type="button" className="cx-client-button" disabled={activationBusy || !activationEmail.trim()} onClick={() => void inviteClient('independent')}>Preparar convite <ArrowRight /></button></article></div>
         <div className="cx-portal-invite"><strong>Acesso limitado para colaborar</strong><p>Convidar para o portal não ativa uma operação nem libera custos, integrações ou automações.</p><button type="button" className="cx-client-button" disabled={activationBusy || !activationEmail.trim()} onClick={() => void inviteClient('portal')}>Preparar convite limitado</button></div>
         {invitationUrl && <div className="cx-invitation-link"><span>Envio automático indisponível. Compartilhe o link de cadastro com o cliente:</span><input readOnly aria-label="Link do convite" value={invitationUrl} onFocus={event => event.currentTarget.select()} /></div>}
         {activationError && <p className="cx-activation-error" role="alert">{activationError}</p>}
-        <p className="cx-activation-disclaimer">Clientes apenas cadastrados não são cobrados. O adicional gerenciado depende de preço configurado no provedor e pagamento confirmado. Condições de plano Parceiro/Gestor, transferência de cobrança e indicação dependem de contratação específica.</p>
       </section>
     </div>}
     {notice && <div className="cx-client-toast" role="status"><Check />{notice}</div>}

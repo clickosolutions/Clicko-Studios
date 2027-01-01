@@ -24,6 +24,7 @@ import { calendarIncludesDate, calendarPeriodBounds, calendarPeriodDates, calend
 import { ClickoLoader } from './ClickoLoader';
 import { createRequestGuard } from '../utils/requestGuard';
 import { calendarPublishRequest } from '../operations/publicationRequest';
+import { calendarDestination, calendarStage, mergeCalendarPost } from '../operations/calendarQueue';
 import { studioLibraryApi, type LibraryUpload } from './library/studioLibrary';
 import { PublishedHistory, type ConfirmedPublication } from './PublishedHistory';
 import { KlicSymbol } from './KlicSymbol';
@@ -126,11 +127,18 @@ export const EditorialCalendarView: React.FC<EditorialCalendarViewProps> = ({ po
   const calendarScope = React.useRef(activeWorkspace.id);
   calendarScope.current = activeWorkspace.id;
   const saving = React.useRef(false);
+  const [submitting, setSubmitting] = React.useState(false);
+  const [editingId, setEditingId] = React.useState<string>();
+  const contentKey = React.useRef('');
+  const queueRevision = React.useRef(0);
   const moving = React.useRef(false);
   const moveGuard = React.useRef(createRequestGuard());
   React.useEffect(() => {
     calendarScope.current = activeWorkspace.id;
     saving.current = false;
+    setSubmitting(false);
+    setEditingId(undefined);
+    queueRevision.current++;
     moving.current = false;
     moveGuard.current.invalidate();
     setCreateOpen(false); setAiOpen(false); setAiLoading(false); setAiSuggestions([]); setSelectedSuggestions([]);
@@ -169,21 +177,23 @@ export const EditorialCalendarView: React.FC<EditorialCalendarViewProps> = ({ po
     const workspaceId = activeWorkspace.id;
     let active = true;
     const reconcile = async () => {
+      const revision = ++queueRevision.current;
       let response: Response;
       try {
         response = await fetch('/api/integrations/publications/scheduled', { credentials: 'same-origin', headers: { 'x-workspace-id': workspaceId } });
       } catch {
-        if (active && calendarScope.current === workspaceId) { setPublicationHistoryError(true); setPublicationHistoryLoading(false); }
+        if (active && revision === queueRevision.current && calendarScope.current === workspaceId) { setPublicationHistoryError(true); setPublicationHistoryLoading(false); }
         return;
       }
-      if (!active || calendarScope.current !== workspaceId) return;
+      if (!active || revision !== queueRevision.current || calendarScope.current !== workspaceId) return;
       if (!response.ok) { setPublicationHistoryError(true); setPublicationHistoryLoading(false); return; }
       const body = await response.json().catch(() => ({})) as { publications?: Array<{
         id: string; ownerId: string; contentId: string; connectionId: string; clientId?: string; provider?: SocialPlatform; title?: string;
         status: string; scheduledAt: string; createdAt: string; updatedAt: string; request: { kind: string; text?: string; mediaUrls?: string[] };
         providerPostId?: string; errorCode?: string; permalink?: string;
       }> };
-      if (!active || calendarScope.current !== workspaceId) return;
+      if (!active || revision !== queueRevision.current || calendarScope.current !== workspaceId) return;
+      if (!Array.isArray(body.publications)) { setPublicationHistoryError(true); setPublicationHistoryLoading(false); return; }
       setPublicationJobs((body.publications || []) as ConfirmedPublication[]);
       setPublicationHistoryError(false); setPublicationHistoryLoading(false);
       const jobs = new Map((body.publications || []).map(item => [item.contentId, item]));
@@ -235,11 +245,37 @@ export const EditorialCalendarView: React.FC<EditorialCalendarViewProps> = ({ po
   const approvalByContent = React.useMemo(() => new Map(approvals.map((item) => [item.contentId, item])), [approvals]);
   const normalizedPosts = React.useMemo(() => posts.filter(post => post.workspaceId === activeWorkspace.id).map((post) => {
     const approval = approvalByContent.get(post.id);
-    return approval ? { ...post, status: approval.stage === 'approved' && ['scheduled', 'processing', 'published', 'error', 'cancelled'].includes(post.status)
-      ? post.status : approvalStatus(approval.stage) || post.status, scheduledAt: approval.scheduledAt || post.scheduledAt } : post;
+    return calendarStage(post, approval && {status:approvalStatus(approval.stage), scheduledAt:approval.scheduledAt});
   }), [approvalByContent, posts, activeWorkspace.id]);
   const selectedPost = normalizedPosts.find((post) => post.id === selectedPostId);
+  const openDetails = (id:string) => { setNotice(undefined); setSelectedPostId(id); };
   const selectedApproval = selectedPost ? approvalByContent.get(selectedPost.id) : undefined;
+  const canEditDraft = (post: Post) => hasPermission(currentUser,'content.edit') &&
+    ['draft','in_production'].includes(post.status) && !post.scheduledPublicationId && !post.externalPostId &&
+    !approvalByContent.has(post.id) && !publicationJobs.some(job => job.contentId === post.id);
+
+  const reopenPost = (source: Post, duplicate: boolean) => {
+    if (duplicate ? !hasPermission(currentUser,'content.create') : !canEditDraft(source)) return;
+    const date = !duplicate && source.scheduledAt ? new Date(source.scheduledAt) : new Date();
+    if (duplicate) date.setDate(date.getDate()+1);
+    const channels = source.channels?.length ? source.channels : [source.platform];
+    contentKey.current = duplicate ? 'post-' + crypto.randomUUID() : source.id;
+    setEditingId(duplicate ? undefined : source.id);
+    setForm({
+      title: source.title, copy: source.copy, channels, format: source.format,
+      date: dateKey(date), time: duplicate ? '09:00' : pad(date.getHours()) + ':' + pad(date.getMinutes()),
+      status: !duplicate && source.status === 'in_production' ? 'in_production' : 'draft',
+      responsibleId: (!duplicate && source.responsibleId) || currentUser?.id || '',
+      campaignId: source.campaignId || '', assetIds: source.assetIds || [], clientId: source.clientId || '',
+      accountIds: (source.socialAccountIds || []).filter(id => connectedAccounts.some(account => account.id === id && account.connected
+        && channels.includes(account.platform) && (!source.clientId || source.clientId === account.clientId))),
+      requiresApproval: false, tiktokConsent: false,
+      mediaUrl: source.videoUrl || source.imageUrl, mediaType: source.videoUrl ? 'video' : 'image',
+    });
+    setNotice(undefined);
+    setSelectedPostId(undefined);
+    setCreateOpen(true);
+  };
 
   const filteredPosts = React.useMemo(() => normalizedPosts.filter((post) => {
     const channels = post.channels?.length ? post.channels : [post.platform];
@@ -287,6 +323,8 @@ export const EditorialCalendarView: React.FC<EditorialCalendarViewProps> = ({ po
   }, [authorizedAccounts, calendarDates, currentDate, periodMode, periodPosts, postsByDay]);
 
   const openCreate = (date = new Date()) => {
+    contentKey.current = 'post-' + crypto.randomUUID();
+    setEditingId(undefined);
     const available = connectedAccounts.filter(account => account.connected && ['connected', 'synced'].includes(account.connectionStatus || '')
       && (environmentMode !== 'company' || !activeClient?.id || account.clientId === activeClient.id));
     const firstConnected = available[0]?.platform;
@@ -308,12 +346,12 @@ export const EditorialCalendarView: React.FC<EditorialCalendarViewProps> = ({ po
 
   const saveContent = async () => {
     if (saving.current) return;
+    const original = editingId ? normalizedPosts.find(post => post.id === editingId) : undefined;
+    if (editingId && (!original || !canEditDraft(original))) return setNotice({tone:'error',text:'O conteúdo mudou. Feche e confira o estado atual antes de editar.'});
     if (!form.title.trim()) return setNotice({ tone: 'error', text: 'Informe um título para o conteúdo.' });
-    if (!form.channels.length) return setNotice({ tone: 'error', text: 'Selecione ao menos uma rede social para o planejamento.' });
-    if (form.channels.some(platform => !form.accountIds.some(id => authorizedAccounts.some(account => account.id === id && account.platform === platform))))
-      return setNotice({ tone: 'error', text: 'Selecione uma conta conectada e vinculada ao cliente para cada rede escolhida.' });
+    const destinationError = calendarDestination(form.status === 'scheduled',form.channels,form.accountIds,authorizedAccounts);
+    if (destinationError) return setNotice({tone:'error',text:destinationError});
     if (form.status === 'scheduled') {
-      if (form.accountIds.length !== 1) return setNotice({ tone: 'error', text: 'O agendamento automático exige uma conta por conteúdo. Crie uma publicação para cada conta.' });
       const unavailable = form.channels.filter((platform) => !hasPublishingPermission(platform));
       if (unavailable.length) return setNotice({ tone: 'error', text: `Para agendar, autorize publicação em ${unavailable.map(formatPlatform).join(', ')} na área Conexões.` });
     }
@@ -335,9 +373,10 @@ export const EditorialCalendarView: React.FC<EditorialCalendarViewProps> = ({ po
     if (form.status === 'scheduled' && form.channels.includes('youtube') && !form.youtubePrivacy) {
       return setNotice({ tone: 'error', text: 'Selecione a visibilidade no YouTube.' });
     }
-    const postId = 'post-' + crypto.randomUUID();
+    const postId = contentKey.current;
     const createdAt = new Date().toISOString();
     const post: Post = {
+      ...original,
       id: postId, workspaceId: activeWorkspace.id, title: form.title.trim(), copy: form.copy.trim(), hashtags: [],
       platform: form.channels[0], channels: form.channels, format: form.format, scheduledAt,
       status: needsApproval ? 'pending_approval' : form.status, author: currentUser?.name || 'Usuário', createdAt,
@@ -349,8 +388,24 @@ export const EditorialCalendarView: React.FC<EditorialCalendarViewProps> = ({ po
       clientId: form.clientId || undefined, tiktokConsentConfirmed: form.tiktokConsent, origin: 'manual', contextRevision: contextSnapshot.revision,
       history: [{ id: `post-history-${Date.now()}`, action: 'created', detail: needsApproval ? 'Conteúdo criado e enviado para aprovação' : 'Conteúdo criado pelo Calendário', actorName: currentUser?.name || 'Usuário', createdAt }],
     };
+    if (original) {
+      post.origin = original.origin;
+      if (form.status === 'scheduled') {
+        post.imageUrl = form.mediaType === 'video' ? undefined : mediaUrl;
+        post.videoUrl = form.mediaType === 'video' ? mediaUrl : undefined;
+        post.libraryUploadId = form.upload?.id;
+        post.libraryUploadType = form.upload?.kind;
+      }
+      post.createdAt = original.createdAt;
+      post.author = original.author;
+      post.hashtags = original.hashtags;
+      post.history = [{ id: crypto.randomUUID(), action: 'edited', detail: 'Conteúdo atualizado no Calendário', actorName: currentUser?.name || 'Usuário', createdAt }, ...(original.history || [])];
+    }
     saving.current = true;
+    setSubmitting(true);
+    setNotice(undefined);
     try {
+    if (form.accountIds.length) {
     const validated = await fetch('/api/integrations/connections/validate', {
       method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'x-workspace-id': activeWorkspace.id },
       body: JSON.stringify({ connectionIds: form.accountIds, clientId: environmentMode === 'company' ? form.clientId || null : null, requireScheduling: form.status === 'scheduled' }),
@@ -360,28 +415,33 @@ export const EditorialCalendarView: React.FC<EditorialCalendarViewProps> = ({ po
       if (calendarScope.current === activeWorkspace.id) setNotice({ tone: 'error', text: result.error || 'Não foi possível validar as contas escolhidas.' });
       return;
     }
+    }
     if (calendarScope.current !== activeWorkspace.id) return;
     if (form.status === 'scheduled' && !needsApproval) {
       const publication = await schedulePost(post);
       if (calendarScope.current !== activeWorkspace.id) return;
       post.scheduledPublicationId = publication.id;
+      queueRevision.current++;
     }
-    addPosts([post]);
+    updatePosts(current => mergeCalendarPost(current,post));
     if (needsApproval) {
       const approval = await createApproval({ contentId: post.id, title: post.title, copy: post.copy, platform: post.platform, format: post.format, scheduledAt: post.scheduledAt, campaignId: post.campaignId, strategyId: post.strategyId });
       if (calendarScope.current !== activeWorkspace.id) return;
       if (!approval) {
-        updatePosts((current) => current.map((item) => item.id === post.id ? { ...item, status: 'draft' } : item));
+        updatePosts((current) => current.map((item) => item.id === post.id && item.workspaceId === post.workspaceId ? { ...item, status: 'draft' } : item));
         setCreateOpen(false);
         setNotice({ tone: 'error', text: 'Não foi possível enviar para aprovação. O conteúdo foi preservado como rascunho no calendário.' });
         return;
       }
     }
     setCreateOpen(false);
-    setNotice({ tone: 'success', text: needsApproval ? 'Conteúdo adicionado e enviado para aprovação.' : 'Conteúdo adicionado ao calendário.' });
+    setCurrentDate(new Date(scheduledAt));
+    if (periodMode === 'custom' && !calendarIncludesDate(scheduledAt,currentDate,'custom',customRange)) setPeriodMode('day');
+    setCalendarArea('schedule');
+    setNotice({ tone: 'success', text: needsApproval ? 'Conteúdo enviado para aprovação.' : post.scheduledPublicationId ? 'Agendamento confirmado na fila da Clicko.' : 'Planejamento salvo. Nenhum envio automático foi programado.' });
     } catch (error) {
       if (calendarScope.current === activeWorkspace.id) setNotice({ tone: 'error', text: error instanceof Error ? error.message : 'Não foi possível validar as contas escolhidas.' });
-    } finally { if (calendarScope.current === activeWorkspace.id) saving.current = false; }
+    } finally { if (calendarScope.current === activeWorkspace.id) { saving.current = false; setSubmitting(false); } }
   };
 
   const movePost = async (postId: string, date: Date) => {
@@ -420,9 +480,10 @@ export const EditorialCalendarView: React.FC<EditorialCalendarViewProps> = ({ po
     if (!selectedPost || !selectedApproval) return;
     const comment = action === 'request_changes' ? 'Ajustes solicitados pelo Calendário.' : undefined;
     const result = await approvalAction(selectedApproval.id, action, comment);
-    if (!result) return;
+    if (calendarScope.current !== activeWorkspace.id) return;
+    if (!result) return setNotice({tone:'error',text:'Não foi possível atualizar a aprovação. Tente novamente.'});
     const nextStatus: PostStatus = action === 'approve' ? 'approved' : 'changes_requested';
-    updatePosts((current) => current.map((post) => post.id === selectedPost.id ? { ...post, status: nextStatus, history: [{ id: `post-history-${Date.now()}`, action, detail: action === 'approve' ? 'Conteúdo aprovado' : 'Alterações solicitadas', actorName: currentUser?.name || 'Usuário', createdAt: new Date().toISOString() }, ...(post.history || [])] } : post));
+    updatePosts((current) => current.map((post) => post.id === selectedPost.id && post.workspaceId === activeWorkspace.id ? { ...post, status: nextStatus, history: [{ id: `post-history-${Date.now()}`, action, detail: action === 'approve' ? 'Conteúdo aprovado' : 'Alterações solicitadas', actorName: currentUser?.name || 'Usuário', createdAt: new Date().toISOString() }, ...(post.history || [])] } : post));
     setNotice({ tone: 'success', text: action === 'approve' ? 'Conteúdo aprovado.' : 'Alterações solicitadas ao responsável.' });
   };
 
@@ -433,6 +494,7 @@ export const EditorialCalendarView: React.FC<EditorialCalendarViewProps> = ({ po
     try {
       const publication = await schedulePost(selectedPost);
       if (calendarScope.current !== workspaceId) return;
+      queueRevision.current++;
       updatePosts(current => current.map(post => post.id === selectedPost.id && post.workspaceId === workspaceId
         ? { ...post, status: 'scheduled', scheduledPublicationId: publication.id, publicationError: undefined } : post));
       setNotice({ tone: 'success', text: 'Publicação automática confirmada para a data escolhida.' });
@@ -451,8 +513,10 @@ export const EditorialCalendarView: React.FC<EditorialCalendarViewProps> = ({ po
         method: 'DELETE', credentials: 'same-origin', headers: { 'x-workspace-id': workspaceId },
       });
       const result = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(result.error || 'Não foi possível cancelar. A publicação pode já estar em andamento.');
+      if (!response.ok || result.publication?.id !== selectedPost.scheduledPublicationId || result.publication?.status !== 'cancelled') throw new Error(result.error || 'Não foi possível cancelar. A publicação pode já estar em andamento.');
       if (calendarScope.current !== workspaceId) return;
+      queueRevision.current++;
+      setPublicationJobs(current => current.map(job => job.id === result.publication.id ? result.publication : job));
       updatePosts(current => current.map(post => post.id === postId && post.workspaceId === workspaceId
         ? { ...post, status: 'draft', scheduledAt: undefined, scheduledPublicationId: undefined, publicationError: undefined } : post));
       setNotice({ tone: 'success', text: 'Publicação automática cancelada. O conteúdo permanece como rascunho.' });
@@ -476,8 +540,9 @@ export const EditorialCalendarView: React.FC<EditorialCalendarViewProps> = ({ po
           body: JSON.stringify({ scheduledAt }),
         });
         const body = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(body.error || 'Não foi possível alterar o agendamento.');
+        if (!response.ok || body.publication?.id !== selectedPost.scheduledPublicationId || body.publication?.scheduledAt !== scheduledAt || body.publication?.status !== 'scheduled') throw new Error(body.error || 'Não foi possível confirmar a nova data.');
         if (calendarScope.current !== workspaceId) return;
+        queueRevision.current++;
         setPublicationJobs(current => current.map(job => job.id === selectedPost.scheduledPublicationId ? { ...job, scheduledAt, updatedAt: body.publication?.updatedAt || job.updatedAt } : job));
       } else if (selectedApproval) {
         if (!canApprove) throw new Error('Solicite ao administrador a alteração da data.');
@@ -487,7 +552,9 @@ export const EditorialCalendarView: React.FC<EditorialCalendarViewProps> = ({ po
       if (calendarScope.current !== workspaceId) return;
       updatePosts(current => current.map(post => post.id === postId && post.workspaceId === workspaceId
         ? { ...post, scheduledAt, history: [{ id: `post-history-${Date.now()}`, action: 'rescheduled', detail: `Reagendado para ${new Date(scheduledAt).toLocaleString('pt-BR')}`, actorName: currentUser?.name || 'Usuário', createdAt: new Date().toISOString() }, ...(post.history || [])] } : post));
-      setNotice({ tone: 'success', text: 'Agendamento atualizado.' });
+      setCurrentDate(new Date(scheduledAt));
+      if (periodMode === 'custom' && !calendarIncludesDate(scheduledAt,currentDate,'custom',customRange)) setPeriodMode('day');
+      setNotice({ tone: 'success', text: selectedPost.scheduledPublicationId ? 'Agendamento atualizado.' : 'Data do planejamento atualizada. Nenhum envio foi programado.' });
     } catch (error) {
       if (calendarScope.current === workspaceId) setNotice({ tone: 'error', text: error instanceof Error ? error.message : 'Não foi possível alterar o agendamento.' });
     } finally { if (calendarScope.current === workspaceId) setSchedulingId(undefined); }
@@ -504,9 +571,9 @@ export const EditorialCalendarView: React.FC<EditorialCalendarViewProps> = ({ po
 
   const generatePlan = async () => {
     if (!aiObjective.trim()) return setNotice({ tone: 'error', text: 'Descreva o objetivo do planejamento.' });
-    setAiLoading(true); setAiSuggestions([]); setSelectedSuggestions([]); setNotice(undefined);
     const bounds = calendarPeriodBounds(currentDate, periodMode, customRange);
     if (!bounds) return setNotice({ tone: 'error', text: 'Selecione um intervalo de datas válido.' });
+    setAiLoading(true); setAiSuggestions([]); setSelectedSuggestions([]); setNotice(undefined);
     const periodStart = bounds.start;
     const periodEnd = new Date(bounds.end.getTime() - 1);
     try {
@@ -603,6 +670,8 @@ export const EditorialCalendarView: React.FC<EditorialCalendarViewProps> = ({ po
   };
 
   const duplicateFromHistory = (job: ConfirmedPublication, post?: Post) => {
+    contentKey.current = 'post-' + crypto.randomUUID();
+    setEditingId(undefined);
     const source = historySource(job, post);
     if (!source) return setNotice({ tone: 'error', text: 'A rede desta publicação não está disponível para duplicação.' });
     const account = connectedAccounts.find(item => item.id === job.connectionId && item.connected);
@@ -633,7 +702,8 @@ export const EditorialCalendarView: React.FC<EditorialCalendarViewProps> = ({ po
       <div className="calendar-header-actions flex flex-wrap gap-2"><button onClick={() => openCreate()} className="inline-flex h-9 items-center gap-2 rounded-lg bg-[#FF7F50] px-4 text-[10px] font-semibold text-[#000000]"><Plus className="h-4 w-4" />Novo conteúdo</button></div>
     </header>
 
-    {notice && <div role="status" className={`flex items-center justify-between gap-4 rounded-xl border px-4 py-3 text-[10px] ${notice.tone === 'error' ? 'border-[#F28500]/15 bg-[#F28500]/[0.045] text-[#F28500]' : 'border-[#FF7F50]/15 bg-[#FF7F50]/[0.035] text-[rgba(255,255,255,0.72)]'}`}><span className="flex items-center gap-2">{notice.tone === 'error' ? <AlertCircle className="h-4 w-4 text-[#F28500]" /> : <Check className="h-4 w-4 text-[#FF7F50]" />}{notice.text}</span><button onClick={() => setNotice(undefined)} aria-label="Fechar aviso"><X className="h-3.5 w-3.5" /></button></div>}
+    {publicationHistoryError && calendarArea === 'schedule' && <p role="alert" className="text-sm text-[#FF7F50]">Não foi possível atualizar a fila. Confira a conexão antes de reenviar. A Clicko tentará novamente.</p>}
+    {notice && !selectedPost && !createOpen && <div role="status" className={`flex items-center justify-between gap-4 rounded-xl border px-4 py-3 text-[10px] ${notice.tone === 'error' ? 'border-[#F28500]/15 bg-[#F28500]/[0.045] text-[#F28500]' : 'border-[#FF7F50]/15 bg-[#FF7F50]/[0.035] text-[rgba(255,255,255,0.72)]'}`}><span className="flex items-center gap-2">{notice.tone === 'error' ? <AlertCircle className="h-4 w-4 text-[#F28500]" /> : <Check className="h-4 w-4 text-[#FF7F50]" />}{notice.text}</span><button onClick={() => setNotice(undefined)} aria-label="Fechar aviso"><X className="h-3.5 w-3.5" /></button></div>}
 
     <nav className="calendar-area-tabs" aria-label="Áreas do Calendário"><button type="button" className={calendarArea === 'schedule' ? 'is-active' : ''} aria-current={calendarArea === 'schedule' ? 'page' : undefined} onClick={() => setCalendarArea('schedule')}><CalendarDays />Agenda</button><button type="button" className={calendarArea === 'published' ? 'is-active' : ''} aria-current={calendarArea === 'published' ? 'page' : undefined} onClick={() => setCalendarArea('published')}><Check />Publicados</button></nav>
 
@@ -641,7 +711,7 @@ export const EditorialCalendarView: React.FC<EditorialCalendarViewProps> = ({ po
 
     <section aria-label="Próximos conteúdos" className="calendar-upcoming rounded-xl border border-white/[0.06] bg-[rgba(128,128,128,0.14)] p-4">
       <div className="mb-3 flex items-center justify-between"><div><h2 className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[rgba(255,255,255,0.72)]">Próximos conteúdos</h2><p className="mt-1 text-[9px] text-[#808080]">O que exige atenção nas próximas horas e dias.</p></div><button onClick={() => { setCurrentDate(new Date()); setPeriodMode('day'); setDisplayMode('calendar'); setShowCustomRange(false); }} className="rounded-lg px-2.5 py-2 text-[9px] text-[#808080] hover:bg-white/[0.04] hover:text-white">Ir para hoje</button></div>
-      {futurePosts.length ? <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">{futurePosts.map((post) => <button key={post.id} onClick={() => { setSelectedPostId(post.id); onSelectPost?.(post); }} className="flex min-w-0 items-center gap-3 rounded-lg border border-white/[0.05] bg-black/15 p-3 text-left transition hover:border-white/[0.1]"><span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-white/[0.04] text-[8px] font-semibold text-[rgba(255,255,255,0.72)]">{visiblePlatforms.find((item) => item.id === post.platform)?.short}</span><span className="min-w-0 flex-1"><strong className="block truncate text-[9px] font-medium text-white">{post.title}</strong><span className="mt-1 block text-[8px] text-[#808080]">{new Date(post.scheduledAt!).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' })} · {scheduledTime(post)}</span></span><span className={`h-1.5 w-1.5 rounded-full ${statusDot[post.status]}`} /></button>)}</div> : <div className="rounded-lg border border-dashed border-white/[0.06] py-4 text-center text-[9px] text-[#808080]">Nenhum conteúdo futuro com os filtros atuais.</div>}
+      {futurePosts.length ? <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">{futurePosts.map((post) => <button key={post.id} onClick={() => { openDetails(post.id); onSelectPost?.(post); }} className="flex min-w-0 items-center gap-3 rounded-lg border border-white/[0.05] bg-black/15 p-3 text-left transition hover:border-white/[0.1]"><span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-white/[0.04] text-[8px] font-semibold text-[rgba(255,255,255,0.72)]">{visiblePlatforms.find((item) => item.id === post.platform)?.short}</span><span className="min-w-0 flex-1"><strong className="block truncate text-[9px] font-medium text-white">{post.title}</strong><span className="mt-1 block text-[8px] text-[#808080]">{new Date(post.scheduledAt!).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' })} · {scheduledTime(post)}</span></span><span className={`h-1.5 w-1.5 rounded-full ${statusDot[post.status]}`} /></button>)}</div> : <div className="rounded-lg border border-dashed border-white/[0.06] py-4 text-center text-[9px] text-[#808080]">Nenhum conteúdo futuro com os filtros atuais.</div>}
     </section>
 
     <section className="calendar-main-section space-y-3">
@@ -661,13 +731,13 @@ export const EditorialCalendarView: React.FC<EditorialCalendarViewProps> = ({ po
         <FilterSelect label="Campanha" value={filterCampaign} onChange={setFilterCampaign} options={[['all', 'Todas'], ...campaigns.map((campaign) => [campaign.id, campaign.name])]} />
       </div>}
 
-      {displayMode === 'list' ? <ListView posts={listPosts} onOpen={(post) => { setSelectedPostId(post.id); onSelectPost?.(post); }} /> : <div className="calendar-grid-shell custom-scrollbar overflow-x-auto rounded-xl border border-white/[0.06] bg-[rgba(128,128,128,0.14)] p-3">
+      {displayMode === 'list' ? <ListView posts={listPosts} onOpen={(post) => { openDetails(post.id); onSelectPost?.(post); }} /> : <div className="calendar-grid-shell custom-scrollbar overflow-x-auto rounded-xl border border-white/[0.06] bg-[rgba(128,128,128,0.14)] p-3">
         <div style={{ minWidth: periodMode === 'month' || periodMode === 'week' ? 820 : Math.max(220, calendarDates.length * 170) }}><div className="calendar-weekdays grid border-b border-white/[0.05] pb-2 text-center text-[8px] font-semibold uppercase tracking-[0.12em] text-[#808080]" style={{ gridTemplateColumns: `repeat(${Math.max(1, periodMode === 'month' || periodMode === 'week' ? 7 : calendarDates.length)}, minmax(0, 1fr))` }}>{periodMode === 'month' || periodMode === 'week' ? ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'].map((day) => <div key={day}>{day}</div>) : calendarDates.map(date => <div key={dateKey(date)}>{date.toLocaleDateString('pt-BR', { weekday: 'short' })}</div>)}</div>
           <div className="calendar-days-grid mt-2 grid gap-1.5" style={{ gridTemplateColumns: `repeat(${Math.max(1, periodMode === 'month' || periodMode === 'week' ? 7 : calendarDates.length)}, minmax(0, 1fr))` }}>{calendarDates.map((date) => {
             const key = dateKey(date); const dayPosts = postsByDay.get(key) || []; const today = key === dateKey(new Date()); const otherMonth = periodMode === 'month' && date.getMonth() !== currentDate.getMonth();
             return <div key={key} onDragOver={(event) => event.preventDefault()} onDrop={() => draggedPostId && movePost(draggedPostId, date)} className={`group flex ${periodMode === 'month' ? 'min-h-[128px]' : 'min-h-[360px]'} flex-col rounded-lg border p-2 transition ${today ? 'border-[#FF7F50]/25 bg-[#FF7F50]/[0.035]' : otherMonth ? 'border-white/[0.025] bg-white/[0.008] opacity-40' : 'border-white/[0.045] bg-white/[0.014] hover:border-white/[0.09]'}`}>
               <button onClick={() => openCreate(date)} className="flex items-center justify-between text-left"><span className={`text-[9px] font-medium ${today ? 'text-[#FF7F50]' : 'text-[#808080]'}`}>{date.getDate()}</span>{today && <span className="text-[7px] uppercase text-[#FF7F50]">Hoje</span>}<Plus className="h-3 w-3 text-[#808080] opacity-0 transition group-hover:opacity-100" /></button>
-              <div className="mt-2 space-y-1.5">{dayPosts.slice(0, periodMode === 'month' ? 3 : 8).map((post) => <CalendarEvent key={post.id} post={post} onDrag={() => setDraggedPostId(post.id)} onOpen={() => { setSelectedPostId(post.id); onSelectPost?.(post); }} />)}{dayPosts.length > (periodMode === 'month' ? 3 : 8) && <button onClick={() => setDisplayMode('list')} className="w-full py-1 text-center text-[7px] text-[#808080]">+{dayPosts.length - (periodMode === 'month' ? 3 : 8)} conteúdos</button>}</div>
+              <div className="mt-2 space-y-1.5">{dayPosts.slice(0, periodMode === 'month' ? 3 : 8).map((post) => <CalendarEvent key={post.id} post={post} onDrag={() => setDraggedPostId(post.id)} onOpen={() => { openDetails(post.id); onSelectPost?.(post); }} />)}{dayPosts.length > (periodMode === 'month' ? 3 : 8) && <button onClick={() => { setCurrentDate(date); setPeriodMode('day'); setDisplayMode('list'); }} className="w-full py-1 text-center text-[7px] text-[#808080]">+{dayPosts.length - (periodMode === 'month' ? 3 : 8)} conteúdos</button>}</div>
             </div>;
           })}</div>
         </div>
@@ -677,9 +747,9 @@ export const EditorialCalendarView: React.FC<EditorialCalendarViewProps> = ({ po
     <section aria-label="Planejamento inteligente" className="border-t border-white/[0.06] pt-5"><div className="mb-3 flex items-center gap-2"><KlicSymbol className="h-4 w-4 text-[#FF7F50]" /><h2 className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[rgba(255,255,255,0.72)]">Planejamento inteligente</h2></div><div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">{planningSignals.map((signal) => <div key={signal.label} className="rounded-lg border border-white/[0.05] bg-white/[0.015] px-3 py-2.5"><span className="text-[8px] text-[#808080]">{signal.label}</span><strong className={`mt-1 block text-[9px] font-medium ${signal.tone === 'warning' ? 'text-[#F28500]' : signal.tone === 'positive' ? 'text-[#FF7F50]' : 'text-[rgba(255,255,255,0.72)]'}`}>{signal.value}</strong></div>)}</div></section>
     </> : <PublishedHistory key={activeWorkspace.id} jobs={publicationJobs.filter(job => job.ownerId === activeWorkspace.id)} posts={normalizedPosts} accounts={connectedAccounts} clients={clients} assets={assets} loading={publicationHistoryLoading} error={publicationHistoryError} canRead={canReadConnections} onDuplicate={duplicateFromHistory} onReuse={reuseFromHistory} onPerformance={viewHistoryPerformance} onContextChange={setPublishedContext} />}
 
-    {createOpen && <CreatePanel form={form} setForm={setForm} connectedPlatforms={connectedPlatforms} connectedAccounts={authorizedAccounts} clients={clients} assets={assets} users={users} campaigns={campaigns} environmentMode={environmentMode} requiresWorkspaceApproval={Boolean(workspace?.settings.requireApproval)} toggleChannel={toggleChannel} toggleAsset={toggleAsset} onClose={() => setCreateOpen(false)} onSave={saveContent} onAdvanced={() => { setCreateOpen(false); onNewPost(); }} onNavigate={(tab) => { setCreateOpen(false); onNavigate?.(tab); }} />}
+    {createOpen && <CreatePanel editing={Boolean(editingId)} submitting={submitting} error={notice?.tone === 'error' ? notice.text : undefined} form={form} setForm={setForm} connectedPlatforms={connectedPlatforms} connectedAccounts={authorizedAccounts} clients={clients} assets={assets} users={users} campaigns={campaigns} environmentMode={environmentMode} requiresWorkspaceApproval={Boolean(workspace?.settings.requireApproval)} toggleChannel={toggleChannel} toggleAsset={toggleAsset} onClose={() => { if (!saving.current) setCreateOpen(false); }} onSave={saveContent} onAdvanced={() => { if (saving.current) return; setCreateOpen(false); onNewPost(); }} onNavigate={(tab) => { if (saving.current) return; setCreateOpen(false); onNavigate?.(tab); }} />}
     {aiOpen && <AIPlanningPanel objective={aiObjective} setObjective={setAiObjective} loading={aiLoading} suggestions={aiSuggestions} selected={selectedSuggestions} connectedPlatforms={connectedPlatforms} onToggle={(id) => setSelectedSuggestions((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id])} onGenerate={generatePlan} onAdd={addSuggestions} onClose={() => setAiOpen(false)} onConnect={() => { setAiOpen(false); onNavigate?.('connected-accounts'); }} />}
-    {selectedPost && <DetailPanel post={selectedPost} approval={selectedApproval} campaignName={campaigns.find((campaign) => campaign.id === selectedPost.campaignId)?.name} assetNames={(selectedPost.assetIds || []).map((id) => assets.find((asset) => asset.id === id)?.title).filter(Boolean) as string[]} canApprove={canApprove && Boolean(selectedApproval && ['pending_approval', 'in_review'].includes(selectedApproval.stage))} canSchedule={canPublish && selectedApproval?.stage === 'approved' && selectedPost.status !== 'cancelled' && !selectedPost.scheduledPublicationId && Boolean(selectedPost.scheduledAt && Date.parse(selectedPost.scheduledAt) > Date.now())} canCancelSchedule={canPublish && selectedPost.status === 'scheduled' && Boolean(selectedPost.scheduledPublicationId)} canEditSchedule={Boolean(selectedPost.scheduledAt && !['processing', 'published', 'cancelled'].includes(selectedPost.status) && (!selectedApproval || canApprove) && (!selectedPost.scheduledPublicationId || canPublish))} canRemoveSchedule={Boolean(selectedPost.scheduledAt && !selectedPost.scheduledPublicationId && !['processing', 'published'].includes(selectedPost.status) && (!selectedApproval || canApprove))} scheduling={schedulingId === selectedPost.id} onSchedule={() => void handleScheduleApproved()} onCancelSchedule={() => void handleCancelSchedule()} onReschedule={(date, time) => void handleRescheduleSelected(date, time)} onRemoveSchedule={removeUnconfirmedSchedule} onApprove={() => handleApproval('approve')} onRequestChanges={() => handleApproval('request_changes')} onClose={() => setSelectedPostId(undefined)} onFixConnection={() => { setSelectedPostId(undefined); onNavigate?.('connected-accounts'); }} />}
+    {selectedPost && <DetailPanel key={selectedPost.id} notice={notice?.text} onEdit={canEditDraft(selectedPost) ? () => reopenPost(selectedPost,false) : undefined} onDuplicate={hasPermission(currentUser,'content.create') ? () => reopenPost(selectedPost,true) : undefined} post={selectedPost} approval={selectedApproval} campaignName={campaigns.find((campaign) => campaign.id === selectedPost.campaignId)?.name} assetNames={(selectedPost.assetIds || []).map((id) => assets.find((asset) => asset.id === id)?.title).filter(Boolean) as string[]} canApprove={canApprove && Boolean(selectedApproval && ['pending_approval', 'in_review'].includes(selectedApproval.stage))} canSchedule={canPublish && selectedApproval?.stage === 'approved' && selectedPost.status !== 'cancelled' && !selectedPost.scheduledPublicationId && Boolean(selectedPost.scheduledAt && Date.parse(selectedPost.scheduledAt) > Date.now())} canCancelSchedule={canPublish && selectedPost.status === 'scheduled' && Boolean(selectedPost.scheduledPublicationId)} canEditSchedule={Boolean(selectedPost.scheduledAt && !['processing', 'published', 'cancelled','error'].includes(selectedPost.status) && (!selectedApproval || canApprove) && (!selectedPost.scheduledPublicationId || canPublish))} canRemoveSchedule={Boolean(selectedPost.scheduledAt && !selectedPost.scheduledPublicationId && !selectedApproval && canEditDraft(selectedPost))} scheduling={schedulingId === selectedPost.id} onSchedule={() => void handleScheduleApproved()} onCancelSchedule={() => void handleCancelSchedule()} onReschedule={(date, time) => void handleRescheduleSelected(date, time)} onRemoveSchedule={removeUnconfirmedSchedule} onApprove={() => handleApproval('approve')} onRequestChanges={() => handleApproval('request_changes')} onClose={() => setSelectedPostId(undefined)} onFixConnection={() => { setSelectedPostId(undefined); onNavigate?.('connected-accounts'); }} />}
   </div>;
 };
 
@@ -701,7 +771,8 @@ type CreationForm = { title: string; copy: string; date: string; time: string; c
 
 const privacyLabels: Record<string, string> = { SELF_ONLY: 'Só eu', MUTUAL_FOLLOW_FRIENDS: 'Amigos', FOLLOWER_OF_CREATOR: 'Seguidores', PUBLIC_TO_EVERYONE: 'Todos' };
 
-function CreatePanel({ form, setForm, connectedPlatforms, connectedAccounts, clients, assets, users, campaigns, environmentMode, requiresWorkspaceApproval, toggleChannel, toggleAsset, onClose, onSave, onAdvanced, onNavigate }: {
+function CreatePanel({ editing, submitting, error, form, setForm, connectedPlatforms, connectedAccounts, clients, assets, users, campaigns, environmentMode, requiresWorkspaceApproval, toggleChannel, toggleAsset, onClose, onSave, onAdvanced, onNavigate }: {
+  editing: boolean; submitting: boolean; error?: string;
   form: CreationForm; setForm: React.Dispatch<React.SetStateAction<CreationForm>>; connectedPlatforms: SocialPlatform[]; connectedAccounts: ReturnType<typeof useOperations>['connectedAccounts']; clients: ReturnType<typeof useOperations>['clients']; assets: ReturnType<typeof useOperations>['assets']; users: ReturnType<typeof useGovernance>['users']; campaigns: ReturnType<typeof useOperations>['campaigns']; environmentMode: ReturnType<typeof useGovernance>['environmentMode']; requiresWorkspaceApproval: boolean; toggleChannel: (platform: SocialPlatform) => void; toggleAsset: (id: string) => void; onClose: () => void; onSave: () => void; onAdvanced: () => void; onNavigate: (tab: NavigationTab) => void;
 }) {
   const { activeWorkspace } = useOperations();
@@ -746,12 +817,12 @@ function CreatePanel({ form, setForm, connectedPlatforms, connectedAccounts, cli
     return () => controller.abort();
   }, [activeWorkspace.id, tiktokId, setForm]);
   return <div className="fixed inset-0 z-[100] flex justify-end bg-black/70 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="new-content-title"><button className="absolute inset-0" onClick={onClose} aria-label="Fechar criação" /><aside className="relative h-full w-full max-w-[520px] overflow-y-auto border-l border-white/[0.07] bg-[rgba(128,128,128,0.14)] p-5 shadow-2xl sm:p-6">
-    <div className="flex items-start justify-between border-b border-white/[0.06] pb-5"><div><p className="text-[9px] uppercase tracking-[0.18em] text-[#FF7F50]">Planejar conteúdo</p><h2 id="new-content-title" className="mt-1.5 text-lg font-semibold text-white">Novo conteúdo</h2><p className="mt-1 text-[9px] text-[#808080]">Defina somente o essencial. Você poderá refinar depois.</p></div><button onClick={onClose} aria-label="Fechar" className="rounded-lg p-2 text-[#808080] hover:bg-white/[0.05] hover:text-white"><X className="h-4 w-4" /></button></div>
+    <div className="flex items-start justify-between border-b border-white/[0.06] pb-5"><div><p className="text-[9px] uppercase tracking-[0.18em] text-[#FF7F50]">Planejar conteúdo</p><h2 id="new-content-title" className="mt-1.5 text-lg font-semibold text-white">{editing ? 'Editar conteúdo' : 'Novo conteúdo'}</h2><p className="mt-1 text-[9px] text-[#808080]">Você pode salvar um rascunho sem conectar uma conta.</p></div><button onClick={onClose} aria-label="Fechar" className="rounded-lg p-2 text-[#808080] hover:bg-white/[0.05] hover:text-white"><X className="h-4 w-4" /></button></div>
     <div className="mt-5 grid grid-cols-2 gap-2"><button onClick={onAdvanced} className="rounded-lg border border-white/[0.06] p-3 text-left hover:border-white/[0.12]"><Plus className="h-4 w-4 text-[#FF7F50]" /><strong className="mt-2 block text-[9px] text-white">Editor completo</strong><span className="mt-1 block text-[7px] text-[#808080]">Criar do zero</span></button><button onClick={() => onNavigate('library')} className="rounded-lg border border-white/[0.06] p-3 text-left hover:border-white/[0.12]"><FolderOpen className="h-4 w-4 text-[#FF7F50]" /><strong className="mt-2 block text-[9px] text-white">Biblioteca</strong><span className="mt-1 block text-[7px] text-[#808080]">Escolher material</span></button></div>
     <div className="mt-6 space-y-4"><Field label="Título"><input value={form.title} onChange={(event) => setForm((current) => ({ ...current, title: event.target.value }))} placeholder="Identificação curta do conteúdo" /></Field><Field label="Texto ou orientação"><textarea rows={4} value={form.copy} onChange={(event) => setForm((current) => ({ ...current, copy: event.target.value }))} placeholder="Legenda, roteiro ou orientação para a equipe" /></Field>
-      <div><span className="mb-2 block text-[8px] text-[#808080]">Canais</span><div className="grid grid-cols-3 gap-2">{visiblePlatforms.map((platform) => { const connected = connectedPlatforms.includes(platform.id); const selected = form.channels.includes(platform.id); return <button key={platform.id} onClick={() => toggleChannel(platform.id)} className={`rounded-lg border p-2.5 text-left transition ${selected ? 'border-[#FF7F50]/30 bg-[#FF7F50]/[0.045]' : 'border-white/[0.06] bg-white/[0.012]'}`}><span className="flex items-center justify-between"><strong className="text-[8px] text-[rgba(255,255,255,0.88)]">{platform.short}</strong><span className={`h-1.5 w-1.5 rounded-full ${connected ? 'bg-[#FF7F50]' : 'bg-[#808080]'}`} /></span><span className="mt-1.5 block truncate text-[7px] text-[#808080]">{platform.label}</span></button>; })}</div>{!connectedPlatforms.length && <button onClick={() => onNavigate('connected-accounts')} className="mt-2 text-[8px] text-[#F28500]">Nenhuma rede autorizada · abrir Conexões</button>}</div>
+      <div><span className="mb-2 block text-[8px] text-[#808080]">Canais</span><div className="grid grid-cols-3 gap-2">{visiblePlatforms.map((platform) => { const connected = connectedPlatforms.includes(platform.id); const selected = form.channels.includes(platform.id); return <button key={platform.id} aria-pressed={selected} onClick={() => toggleChannel(platform.id)} className={`rounded-lg border p-2.5 text-left transition ${selected ? 'border-[#FF7F50]/30 bg-[#FF7F50]/[0.045]' : 'border-white/[0.06] bg-white/[0.012]'}`}><span className="flex items-center justify-between"><strong className="text-[8px] text-[rgba(255,255,255,0.88)]">{platform.short}</strong><span className={`h-1.5 w-1.5 rounded-full ${connected ? 'bg-[#FF7F50]' : 'bg-[#808080]'}`} /></span><span className="mt-1.5 block truncate text-[7px] text-[#808080]">{platform.label}</span></button>; })}</div>{!connectedPlatforms.length && <button onClick={() => onNavigate('connected-accounts')} className="mt-2 text-[8px] text-[#F28500]">Nenhuma rede autorizada · abrir Conexões</button>}</div>
       {environmentMode === 'company' && <Field label="Cliente"><select value={form.clientId} onChange={event => setForm(current => ({ ...current, clientId: event.target.value, campaignId: '', accountIds: [] }))}><option value="">Sem cliente</option>{clients.map(client => <option key={client.id} value={client.id}>{client.name}</option>)}</select></Field>}
-      {form.channels.map(platform => <Field key={platform} label={`Conta ${formatPlatform(platform)}`}><select value={form.accountIds.find(id => connectedAccounts.some(account => account.id === id && account.platform === platform)) || ''} onChange={event => setForm(current => ({ ...current, accountIds: [...current.accountIds.filter(id => !connectedAccounts.some(account => account.id === id && account.platform === platform)), event.target.value] }))}><option value="">Selecione uma conta</option>{connectedAccounts.filter(account => account.platform === platform).map(account => <option key={account.id} value={account.id}>{account.name || account.handle} · {account.handle}</option>)}</select></Field>)}
+      {form.channels.map(platform => <Field key={platform} label={`Conta ${formatPlatform(platform)}`}><select value={form.accountIds.find(id => connectedAccounts.some(account => account.id === id && account.platform === platform)) || ''} onChange={event => setForm(current => ({ ...current, accountIds: [...current.accountIds.filter(id => !connectedAccounts.some(account => account.id === id && account.platform === platform)), event.target.value].filter(Boolean) }))}><option value="">Sem conta · apenas planejamento</option>{connectedAccounts.filter(account => account.platform === platform).map(account => <option key={account.id} value={account.id}>{account.name || account.handle} · {account.handle}</option>)}</select></Field>)}
       <div className="grid grid-cols-2 gap-3"><Field label="Formato"><select value={form.format} onChange={(event) => setForm((current) => ({ ...current, format: event.target.value as PostFormat }))}>{formats.map((format) => <option key={format.id} value={format.id}>{format.label}</option>)}</select></Field><Field label="Etapa"><select value={form.status} onChange={(event) => setForm((current) => ({ ...current, status: event.target.value as CreationForm['status'] }))}><option value="draft">Rascunho</option><option value="in_production">Em produção</option><option value="scheduled">Agendado</option></select></Field></div>
       <div className="grid grid-cols-2 gap-3"><Field label="Data"><input type="date" value={form.date} onChange={(event) => setForm((current) => ({ ...current, date: event.target.value }))} /></Field><Field label="Horário"><input type="time" value={form.time} onChange={(event) => setForm((current) => ({ ...current, time: event.target.value }))} /></Field></div>
       <p className="text-xs opacity-75">Horário local · {Intl.DateTimeFormat().resolvedOptions().timeZone}</p>
@@ -781,7 +852,8 @@ function CreatePanel({ form, setForm, connectedPlatforms, connectedAccounts, cli
       </select></Field>}
       {form.channels.includes('tiktok') && form.status === 'scheduled' && <label className="flex items-center justify-between rounded-lg border border-white/[0.055] p-3"><span className="text-[9px] text-[rgba(255,255,255,0.88)]">Autorizo o envio deste vídeo ao TikTok no horário escolhido.</span><input type="checkbox" checked={form.tiktokConsent} onChange={event => setForm(current => ({ ...current, tiktokConsent: event.target.checked }))} className="accent-[#FF7F50]" /></label>}
     </div>
-    <button onClick={onSave} className="mt-6 h-10 w-full rounded-lg bg-[#FF7F50] text-[10px] font-semibold text-[#000000]">Adicionar ao calendário</button>
+    {error && <p role="alert" className="mt-4 text-sm text-[#FF7F50]">{error}</p>}
+    <button disabled={submitting} onClick={onSave} className="mt-6 h-10 w-full rounded-lg bg-[#FF7F50] text-[10px] font-semibold text-[#000000]">{submitting ? 'Salvando…' : editing ? 'Salvar alterações' : 'Adicionar ao calendário'}</button>
   </aside></div>;
 }
 
@@ -794,17 +866,23 @@ function AIPlanningPanel({ objective, setObjective, loading, suggestions, select
   </aside></div>;
 }
 
-function DetailPanel({ post, approval, campaignName, assetNames, canApprove, canSchedule, canCancelSchedule, canEditSchedule, canRemoveSchedule, scheduling, onSchedule, onCancelSchedule, onReschedule, onRemoveSchedule, onApprove, onRequestChanges, onClose, onFixConnection }: { post: Post; approval?: ReturnType<typeof useGovernance>['approvals'][number]; campaignName?: string; assetNames: string[]; canApprove: boolean; canSchedule: boolean; canCancelSchedule: boolean; canEditSchedule: boolean; canRemoveSchedule: boolean; scheduling: boolean; onSchedule: () => void; onCancelSchedule: () => void; onReschedule: (date: string, time: string) => void; onRemoveSchedule: () => void; onApprove: () => void; onRequestChanges: () => void; onClose: () => void; onFixConnection: () => void }) {
+function DetailPanel({ notice, onEdit, onDuplicate, post, approval, campaignName, assetNames, canApprove, canSchedule, canCancelSchedule, canEditSchedule, canRemoveSchedule, scheduling, onSchedule, onCancelSchedule, onReschedule, onRemoveSchedule, onApprove, onRequestChanges, onClose, onFixConnection }: { notice?: string; onEdit?: () => void; onDuplicate?: () => void; post: Post; approval?: ReturnType<typeof useGovernance>['approvals'][number]; campaignName?: string; assetNames: string[]; canApprove: boolean; canSchedule: boolean; canCancelSchedule: boolean; canEditSchedule: boolean; canRemoveSchedule: boolean; scheduling: boolean; onSchedule: () => void; onCancelSchedule: () => void; onReschedule: (date: string, time: string) => void; onRemoveSchedule: () => void; onApprove: () => void; onRequestChanges: () => void; onClose: () => void; onFixConnection: () => void }) {
   const history = [...(approval?.history || []).map((entry) => ({ id: entry.id, detail: entry.detail, actorName: entry.actorName, createdAt: entry.createdAt })), ...(post.history || [])].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const channels = post.channels?.length ? post.channels : [post.platform];
   const [date, setDate] = React.useState(() => post.scheduledAt ? dateKey(new Date(post.scheduledAt)) : '');
   const [time, setTime] = React.useState(() => post.scheduledAt ? `${pad(new Date(post.scheduledAt).getHours())}:${pad(new Date(post.scheduledAt).getMinutes())}` : '09:00');
   return <div className="fixed inset-0 z-[100] flex justify-end bg-black/70 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="content-detail-title"><button className="absolute inset-0" onClick={onClose} aria-label="Fechar conteúdo" /><aside className="relative h-full w-full max-w-[500px] overflow-y-auto border-l border-white/[0.07] bg-[rgba(128,128,128,0.14)] p-5 sm:p-6"><div className="flex items-start justify-between border-b border-white/[0.06] pb-5"><div className="min-w-0"><span className={`inline-flex rounded-full px-2 py-1 text-[8px] ${statusStyle[post.status]}`}>{postStatusLabel[post.status]}</span><h2 id="content-detail-title" className="mt-3 text-lg font-semibold leading-snug text-white">{post.title}</h2></div><button onClick={onClose} aria-label="Fechar" className="rounded-lg p-2 text-[#808080] hover:bg-white/[0.05]"><X className="h-4 w-4" /></button></div>
+    {notice && <p role="status" className="mt-4 text-sm">{notice}</p>}
+    <div className="mt-4 flex flex-wrap gap-2">
+      {onEdit && <button type="button" disabled={scheduling} onClick={onEdit} className="rounded-lg bg-[#FF7F50] px-4 py-2 text-sm font-semibold text-black">Editar conteúdo</button>}
+      {onDuplicate && <button type="button" disabled={scheduling} onClick={onDuplicate} className="rounded-lg border border-current/20 px-4 py-2 text-sm">Duplicar como rascunho</button>}
+    </div>
+
     <div className="mt-5 grid grid-cols-2 gap-2"><Meta label="Publicação" value={post.scheduledAt ? new Date(post.scheduledAt).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : 'Sem data'} /><Meta label="Formato" value={formatName(post.format)} /><Meta label="Responsável" value={post.responsibleName || post.author} /><Meta label="Campanha" value={campaignName || 'Sem campanha'} /></div>
     <section className="mt-6"><h3 className="text-[8px] uppercase tracking-[0.15em] text-[#808080]">Canais</h3><div className="mt-2 flex flex-wrap gap-1.5">{channels.map((platform) => <span key={platform} className="rounded-full border border-white/[0.06] px-2.5 py-1 text-[8px] text-[rgba(255,255,255,0.72)]">{formatPlatform(platform)}</span>)}</div></section>
     {post.copy && <section className="mt-6"><h3 className="text-[8px] uppercase tracking-[0.15em] text-[#808080]">Conteúdo</h3><p className="mt-2 whitespace-pre-wrap rounded-xl border border-white/[0.05] bg-black/15 p-4 text-[9px] leading-relaxed text-[rgba(255,255,255,0.72)]">{post.copy}</p></section>}
     {assetNames.length > 0 && <section className="mt-6"><h3 className="text-[8px] uppercase tracking-[0.15em] text-[#808080]">Materiais vinculados</h3><div className="mt-2 space-y-1.5">{assetNames.map((name) => <div key={name} className="flex items-center gap-2 rounded-lg border border-white/[0.05] px-3 py-2 text-[8px] text-[rgba(255,255,255,0.72)]"><FolderOpen className="h-3.5 w-3.5" />{name}</div>)}</div></section>}
-    {post.publicationError && <div className="mt-5 rounded-xl border border-[#FF7F50]/15 bg-[#FF7F50]/[0.04] p-3 text-[8px] leading-relaxed text-[#FF7F50]"><strong className="block text-[9px]">Falha na publicação</strong><span className="mt-1 block">{post.publicationError}</span><button onClick={onFixConnection} className="mt-2 text-[#FF7F50] underline underline-offset-2">Corrigir conexão</button></div>}
+    {post.publicationError && <div role="alert" className="mt-5 rounded-xl border border-[#FF7F50]/15 bg-[#FF7F50]/[0.04] p-3 text-[8px] leading-relaxed text-[#FF7F50]"><strong className="block text-[9px]">Publicação não confirmada</strong><span className="mt-1 block">{post.publicationError} Confira a rede antes de repetir o envio.</span><button onClick={onFixConnection} className="mt-2 text-[#FF7F50] underline underline-offset-2">Corrigir conexão</button></div>}
     {canApprove && <div className="mt-6 grid grid-cols-2 gap-2"><button onClick={onRequestChanges} className="h-9 rounded-lg border border-white/[0.07] text-[9px] text-[rgba(255,255,255,0.72)]">Solicitar alterações</button><button onClick={onApprove} className="h-9 rounded-lg bg-[#FF7F50] text-[9px] font-semibold text-[#000000]">Aprovar conteúdo</button></div>}
     {canSchedule && <button type="button" disabled={scheduling} onClick={onSchedule} className="mt-5 h-9 w-full rounded-lg bg-[#FF7F50] text-[9px] font-semibold text-[#000000] disabled:opacity-50">{scheduling ? 'Confirmando agendamento…' : 'Confirmar agendamento'}</button>}
     {canEditSchedule && <section className="calendar-schedule-edit"><h3>Editar agendamento</h3><p>Altere a data e o horário antes do início da publicação.</p><div><label>Data<input type="date" value={date} onChange={event => setDate(event.target.value)} /></label><label>Horário<input type="time" value={time} onChange={event => setTime(event.target.value)} /></label></div><button type="button" disabled={scheduling || !date || !time} onClick={() => onReschedule(date, time)}>{scheduling ? 'Salvando…' : 'Salvar nova data'}</button></section>}

@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { isKlicVoicePreference, KLIC_VOICES } from './config';
 import { klicVoiceEngine } from './klicVoiceEngine';
+import { localVoice, localVoiceEnabled } from './local';
 import { authenticate, readKlicGovernance } from '../governance';
 import { canAccessNavigation } from '../../src/security/accessControl';
 
@@ -32,7 +33,7 @@ export function createKlicVoiceRouter() {
 
   router.get('/capabilities', (_req, res) => {
     res.json({
-      enabled: klicVoiceEngine.isEnabled(),
+      enabled: localVoiceEnabled() || klicVoiceEngine.isEnabled(),
       voices: [publicVoice('male'), publicVoice('female')],
     });
   });
@@ -46,6 +47,19 @@ export function createKlicVoiceRouter() {
       return;
     }
 
+    if (localVoiceEnabled()) {
+      if (text.length > 500) return res.status(400).json({ error: 'INVALID_KLIC_VOICE_REQUEST' });
+      const controller = new AbortController();
+      res.once('close', () => { if (!res.writableEnded) controller.abort(); });
+      try {
+        const audio = await localVoice({mode:'speak',text,profile:voice}, controller.signal);
+        res.set({'Content-Type':'audio/wav','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'});
+        return res.send(Buffer.from(audio,'base64'));
+      } catch {
+        if (!controller.signal.aborted) res.status(503).json({error:'KLIC_VOICE_SYNTHESIS_FAILED'});
+        return;
+      }
+    }
     if (!klicVoiceEngine.isEnabled()) {
       res.status(503).json({ error: 'KLIC_VOICE_UNAVAILABLE' });
       return;

@@ -30,7 +30,6 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({ isOpen, onClos
   const [createType, setCreateType] = React.useState<'personal' | 'company'>('company');
   const [createName, setCreateName] = React.useState('');
   const [createEmail, setCreateEmail] = React.useState('');
-  const [selectedPlan, setSelectedPlan] = React.useState('Plano Team');
 
   React.useEffect(() => {
     if (isOpen) {
@@ -44,7 +43,6 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({ isOpen, onClos
       setCreateType('company');
       setCreateName('');
       setCreateEmail('');
-      setSelectedPlan('Plano Team');
     }
   }, [isOpen]);
 
@@ -74,7 +72,7 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({ isOpen, onClos
         name: createName.trim(),
         type: createType,
         email: createEmail.trim() || undefined,
-        planName: selectedPlan,
+        planName: 'Gratuito',
         role: createType === 'company' ? 'Master / Admin' : 'Solo Creator',
         membersCount: createType === 'company' ? 1 : undefined,
       });
@@ -112,10 +110,10 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({ isOpen, onClos
             <div>
               <h2 id="add-account-title" className="text-base font-bold text-white">Adicionar Conta</h2>
               <p className="text-[11px] text-[#808080]">
-                {step === 'choose' && 'Vincule uma conta existente ou assine um novo ambiente.'}
+                {step === 'choose' && 'Vincule uma conta existente ou crie um novo ambiente.'}
                 {step === 'login' && 'Informe as credenciais da conta que deseja conectar.'}
                 {step === 'create-type' && 'Selecione a modalidade da nova conta.'}
-                {step === 'create-form' && 'Defina o nome do ambiente e escolha o plano.'}
+                {step === 'create-form' && 'Dê um nome ao seu ambiente gratuito.'}
               </p>
             </div>
           </div>
@@ -165,10 +163,10 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({ isOpen, onClos
               </div>
               <div className="flex-1 min-w-0">
                 <h3 className="text-xs font-bold text-white group-hover:text-[#FF7F50] transition-colors">
-                  Criar / Assinar uma nova conta
+                  Criar uma nova conta
                 </h3>
                 <p className="mt-1 text-[11px] text-[#808080] leading-relaxed">
-                  Criar uma nova Conta Pessoal ou Workspace Corporativo com plano dedicado.
+                  Conta pessoal ou ambiente corporativo gratuito.
                 </p>
               </div>
             </button>
@@ -269,7 +267,6 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({ isOpen, onClos
                 type="button"
                 onClick={() => {
                   setCreateType('personal');
-                  setSelectedPlan('Plano Solo');
                   setStep('create-form');
                 }}
                 className="group flex flex-col items-center justify-center rounded-xl border border-white/[0.08] bg-[rgba(128,128,128,0.14)] p-4 text-center transition-colors hover:border-[#FF7F50]/50 hover:bg-[#FF7F50]/5"
@@ -287,7 +284,6 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({ isOpen, onClos
                 type="button"
                 onClick={() => {
                   setCreateType('company');
-                  setSelectedPlan('Plano Team');
                   setStep('create-form');
                 }}
                 className="group flex flex-col items-center justify-center rounded-xl border border-white/[0.08] bg-[rgba(128,128,128,0.14)] p-4 text-center transition-colors hover:border-[#FF7F50]/50 hover:bg-[#FF7F50]/5"
@@ -332,61 +328,7 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({ isOpen, onClos
               />
             </div>
 
-            <div>
-              <label className="block text-[11px] font-semibold text-[rgba(255,255,255,0.72)] mb-1.5">Escolha o Plano da Nova Conta</label>
-              <div className="space-y-2">
-                {createType === 'personal' ? (
-                  <>
-                    {[
-                      { id: 'Plano Solo', price: 'R$ 49/mês', desc: '1 usuário · KLIC e posts ilimitados' },
-                      { id: 'Plano Pro Creator', price: 'R$ 99/mês', desc: '1 usuário · Créditos estendidos + Studio HD' },
-                    ].map((plan) => (
-                      <button
-                        key={plan.id}
-                        type="button"
-                        onClick={() => setSelectedPlan(plan.id)}
-                        className={`flex w-full items-center justify-between rounded-xl border p-3 text-left transition-all ${
-                          selectedPlan === plan.id
-                            ? 'border-[#FF7F50] bg-[#FF7F50]/10 text-white'
-                            : 'border-white/[0.08] bg-[rgba(128,128,128,0.14)] text-[#808080] hover:border-white/20'
-                        }`}
-                      >
-                        <div>
-                          <span className="text-xs font-bold text-white block">{plan.id}</span>
-                          <span className="text-[10px] text-[#808080]">{plan.desc}</span>
-                        </div>
-                        <span className="text-xs font-bold text-[#FF7F50]">{plan.price}</span>
-                      </button>
-                    ))}
-                  </>
-                ) : (
-                  <>
-                    {[
-                      { id: 'Plano Team', price: 'R$ 149/mês', desc: 'Até 5 membros · Fila de aprovação & Governança' },
-                      { id: 'Plano Business', price: 'R$ 299/mês', desc: 'Até 15 membros · Automações avançadas' },
-                      { id: 'Plano Enterprise', price: 'R$ 599/mês', desc: 'Membros ilimitados · Suporte VIP & SLA' },
-                    ].map((plan) => (
-                      <button
-                        key={plan.id}
-                        type="button"
-                        onClick={() => setSelectedPlan(plan.id)}
-                        className={`flex w-full items-center justify-between rounded-xl border p-3 text-left transition-all ${
-                          selectedPlan === plan.id
-                            ? 'border-[#FF7F50] bg-[#FF7F50]/10 text-white'
-                            : 'border-white/[0.08] bg-[rgba(128,128,128,0.14)] text-[#808080] hover:border-white/20'
-                        }`}
-                      >
-                        <div>
-                          <span className="text-xs font-bold text-white block">{plan.id}</span>
-                          <span className="text-[10px] text-[#808080]">{plan.desc}</span>
-                        </div>
-                        <span className="text-xs font-bold text-[#FF7F50]">{plan.price}</span>
-                      </button>
-                    ))}
-                  </>
-                )}
-              </div>
-            </div>
+            <p className="text-sm">Plano Gratuito · Todos os módulos, sem cartão.</p>
 
             <button
               type="submit"

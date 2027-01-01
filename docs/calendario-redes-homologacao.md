@@ -29,6 +29,12 @@ Para os envios binários, configurar SOCIAL_MEDIA_ORIGIN com a origem HTTPS de u
 
 ## Critérios para liberar
 
+### Checagem antes do piloto
+
+Rode `node scripts/check-social-pilot.mjs https://<origem-da-homologacao>`. A checagem usa somente GET sem sessão: exige prontidão completa, Studios ativos e rejeição das consultas privadas com 401. Não atesta fila, plano, sessão válida nem OAuth. Na prévia pública atual a prontidão completa retorna 503; esse ambiente não é um destino para o piloto de envio.
+
+Antes do primeiro envio, registre conta de teste, conteúdo, formato e horário autorizados. Use um workspace isolado, confirme que a fila começa vazia e confira a confirmação do provedor. Tire evidências sem tokens: ID da operação, estados, horário e resultado conferido na rede. Repita o cenário de reinício com destino controlado e verifique que o conteúdo não foi duplicado.
+
 1. Homologação isolada com servidor persistente, PostgreSQL e plano com Calendário/Analytics. Não habilitar o worker na prévia de conexão (CLICKO_YOUTUBE_TRIAL). Inventariar trabalhos vencidos antes de ligar o processamento. Verificar se os processos de governança e o worker recebem permissões atualizadas.
 2. Validar cada app e escopo fora de sandbox, incluindo o domínio de mídia exigido pelo TikTok. Usar consentimento individual, sem desconectar previamente. Testar revogação, renovação e troca de workspace em contas controladas.
 3. Com autorização específica para conteúdo e destino, conferir envio, fuso, cancelamento, reprogramação, falha, reinício e número de publicações diretamente na rede. Validar mídia após processamento e moderação. Verificar se o endereço do arquivo pode ser emitido novamente para material privado da Biblioteca.

@@ -79,7 +79,10 @@ test('governance API regression audit', async t => {
     assert.equal(ownerRecord.portalTokenHash, undefined);
     assert.equal((await call(`/clients/${clientId}/operation-access`)).status, 402);
   });
-  await t.test('independent invitation links only the matching new account and stays unlicensed before payment', async () => {
+  await t.test('paid mode: independent invitation links only the matching new account and stays unlicensed before payment', async t => {
+    const previousPaid = process.env.CLICKO_PAID_PLANS_ENABLED;
+    process.env.CLICKO_PAID_PLANS_ENABLED = 'true';
+    t.after(() => { if (previousPaid === undefined) delete process.env.CLICKO_PAID_PLANS_ENABLED; else process.env.CLICKO_PAID_PLANS_ENABLED = previousPaid; });
     const clientId = 'client-independent-audit';
     assert.equal((await call('/clients/register', 'POST', { id: clientId, name: 'Empresa Independente' })).status, 201);
     const invitationResponse = await call(`/clients/${clientId}/invite`, 'POST', { email: 'independent@example.test', kind: 'independent' });

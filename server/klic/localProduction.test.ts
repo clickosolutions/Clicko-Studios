@@ -9,7 +9,14 @@ import { createGovernanceRouter } from '../governance';
 import { createKlicRuntime } from './router';
 import { ConversationStore } from './conversations';
 import { KlicMemory } from './store';
-import { shouldUseLocalProduction } from './localProduction';
+import { productionModule, shouldUseLocalProduction } from './localProduction';
+
+test('explicit studio mode and Portuguese visual requests select the intended editor', () => {
+    assert.equal(productionModule('create.image', 'Crie uma capa'), 'create-image');
+    assert.equal(productionModule('create.general', 'Crie um cartão'), 'create-image');
+    assert.equal(productionModule('create.video', 'Crie uma imagem animada'), 'create-video');
+    assert.equal(productionModule('create.general', 'Crie um vídeo com esta imagem'), 'create-video');
+});
 
 test('KLIC routes explicit creation and in-project editing while leaving informational questions to conversation', () => {
     assert.equal(shouldUseLocalProduction('create.general', 'Crie um motion de 30 segundos', false), true);
@@ -27,6 +34,7 @@ test('KLIC local production uses its existing conversation and signed Studio aut
     const documentId = randomUUID(), taskId = randomUUID();
     let created = 0, planned = 0, paid = 0;
     const selections: string[][] = [];
+    let expectedModule = 'create-video';
     const studio = express();
     studio.use(express.json());
     studio.use((req, _res, next) => {
@@ -34,7 +42,7 @@ test('KLIC local production uses its existing conversation and signed Studio aut
         assert.ok(token);
         const claims = JSON.parse(Buffer.from(token!.split('.')[1], 'base64url').toString());
         assert.equal(claims.sub, 'usr-master');
-        assert.equal(claims.module, 'create-video');
+        assert.equal(claims.module, expectedModule);
         assert.equal(claims.aud, 'clicko-studios');
         next();
     });
@@ -101,4 +109,12 @@ test('KLIC local production uses its existing conversation and signed Studio aut
     assert.equal(planned, 2);
     assert.equal(paid, 0);
     assert.deepEqual(selections, [[], ['scene-2-title']]);
+    expectedModule = 'create-image';
+    const visual = await post('conversations/send', { ...input, requestId: randomUUID(),
+        actionId: 'create.image', message: 'Crie uma capa para a campanha' });
+    const result = (await visual.text()).trim().split('\n').map(line => JSON.parse(line)).find(event => event.type === 'done');
+    assert.equal(created, 2);
+    assert.equal(result.data.messages.at(-1).production.module, 'create-image');
+    assert.ok(result.data.messages.at(-1).content.includes('/studios/image/edit?document=' + documentId + '&task=' + taskId));
+    assert.equal(paid, 0);
 });

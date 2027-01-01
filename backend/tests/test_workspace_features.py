@@ -80,7 +80,8 @@ def test_factory_round_resource_preserves_cells_and_job_identity(client):
     assert round_payload["cells"][0]["versionNumber"] == 2
 
 
-def test_settings_team_and_subscription_flow(client):
+def test_settings_team_and_subscription_flow(client, monkeypatch):
+    monkeypatch.delenv("CLICKO_PAID_PLANS_ENABLED", raising=False)
     token, workspace_id = register(client, "owner@example.com")
 
     settings = client.put(
@@ -126,13 +127,23 @@ def test_settings_team_and_subscription_flow(client):
         headers=auth(token),
         json={"planId": "business"},
     )
+    assert changed.status_code == 403
+    governance = client.get(f"/api/v1/workspace-features/{workspace_id}/governance", headers=auth(token)).json()
+    assert governance["subscription"]["planId"] == "free"
+    assert [plan["id"] for plan in governance["plans"]] == ["free"]
+    monkeypatch.setenv("CLICKO_PAID_PLANS_ENABLED", "true")
+    changed = client.patch(
+        f"/api/v1/workspace-features/{workspace_id}/subscription",
+        headers=auth(token),
+        json={"planId": "business"},
+    )
     assert changed.status_code == 200
     governance = client.get(f"/api/v1/workspace-features/{workspace_id}/governance", headers=auth(token)).json()
     assert governance["subscription"]["planId"] == "business"
     assert any(item["email"] == "colaborador@example.com" for item in governance["users"])
 
 
-def test_workspace_features_enforce_tenant_and_private_resource_boundaries(client):
+def test_workspace_features_enforce_tenant_and_private_resource_boundaries(client, monkeypatch):
     first_token, first_workspace = register(client, "first-features@example.com")
     second_token, _ = register(client, "second-features@example.com")
 
@@ -148,6 +159,8 @@ def test_workspace_features_enforce_tenant_and_private_resource_boundaries(clien
     )
     assert private_kind.status_code == 400
 
+    # Preserve the historical one-seat capacity test without enabling sales by default.
+    monkeypatch.setenv("CLICKO_PAID_PLANS_ENABLED", "true")
     solo = client.patch(
         f"/api/v1/workspace-features/{first_workspace}/subscription",
         headers=auth(first_token),

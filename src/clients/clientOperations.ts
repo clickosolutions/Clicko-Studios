@@ -24,7 +24,7 @@ export const clientOperationLabels: Record<ClientOperationState, string> = {
   independent: 'Conta independente',
 };
 
-export const CLIENT_OPERATION_REQUIRED = 'Para operar separadamente em nome deste cliente, ative uma operação gerenciada ou convide-o para criar uma conta própria.';
+export const CLIENT_OPERATION_REQUIRED = 'Para abrir uma operação separada, convide o cliente para criar uma conta gratuita.';
 
 export const hasClientOperation = (record?: ClientOperationRecord | null) =>
   Boolean(record && (record.operationState === 'managed' || record.operationState === 'independent') && record.billingStatus === 'active');

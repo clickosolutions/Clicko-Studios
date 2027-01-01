@@ -5,7 +5,50 @@ import { createHmac } from 'node:crypto';
 import { createGovernanceRouter } from './governance';
 import { createIntegrationsRouter } from './integrations';
 
+test('default signups and additional workspaces get full Free access without a checkout', async t => {
+  const previous = new Map(['CLICKO_PAID_PLANS_ENABLED', 'AUTH_EMAIL_VERIFICATION_REQUIRED'].map(key => [key, process.env[key]]));
+  delete process.env.CLICKO_PAID_PLANS_ENABLED;
+  process.env.AUTH_EMAIL_VERIFICATION_REQUIRED = 'false';
+  t.after(() => previous.forEach((v, k) => v === undefined ? delete process.env[k] : process.env[k] = v));
+  const app = express();
+  app.use(express.json());
+  app.use('/api/governance', createGovernanceRouter({ dataFile: null }));
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise<void>(resolve => server.once('listening', resolve));
+  t.after(() => { server.close(); });
+  const base = 'http://127.0.0.1:' + (server.address() as { port: number }).port + '/api/governance';
+  let cookie = '';
+  const call = (path: string, body?: object) => fetch(base + path, { method: body ? 'POST' : 'GET',
+    headers: { 'Content-Type': 'application/json', cookie }, body: JSON.stringify(body) });
+  const signup = await call('/auth/signup', {name:'Free Access',email:'free-access@example.test',password:'SenhaForte9',confirmation:'SenhaForte9',termsAccepted:true,privacyAccepted:true});
+  assert.equal(signup.status, 201);
+  cookie = signup.headers.get('set-cookie')!.split(';')[0];
+  assert.equal((await signup.json()).account.subscriptionStatus, 'free');
+  for (const type of ['personal', 'company']) {
+    if (type === 'company') assert.equal((await call('/workspaces/register', {type, name:'Free Team', planName:'enterprise'})).status, 201);
+    const {account} = await (await call('/auth/session')).json();
+    assert.equal(account.type, type);
+    assert.equal(account.subscriptionStatus, 'free');
+    assert.equal(account.subscriptionAccessAllowed, true);
+    for (const key of ['klic','image_generation','video_generation','video_editing','analytics','calendar','team','approvals','library','automations']) assert.equal(account.capabilities[key], true, key);
+    const {resources} = await (await call('/usage')).json();
+    for (const key of ['klic_credits','video_minutes','image_generations','storage_bytes']) assert.ok(resources[key].limit > 0);
+    assert.deepEqual((await (await call('/plans')).json()).map((plan: {id:string}) => plan.id), ['free']);
+    assert.equal((await (await call('/billing/catalog')).json()).plans.length, 1);
+    assert.equal((await call('/billing/checkout', {planId:'solo'})).status, 403);
+    assert.equal((await call('/clients/test/managed-checkout', {})).status, 403);
+    assert.equal((await call('/subscription/add-ons', {resource:'klic_credits',quantity:500})).status, 403);
+    if (type === 'company') {
+      assert.equal((await call('/licenses', {quantity:1})).status, 403);
+      assert.equal((await (await call('/licenses')).json()).length, 16);
+    }
+  }
+});
+
 test('billing gates access and only signed idempotent provider events activate a subscription', async t => {
+  const previousPaid = process.env.CLICKO_PAID_PLANS_ENABLED;
+  process.env.CLICKO_PAID_PLANS_ENABLED = 'true';
+  t.after(() => { if (previousPaid === undefined) delete process.env.CLICKO_PAID_PLANS_ENABLED; else process.env.CLICKO_PAID_PLANS_ENABLED = previousPaid; });
   const previous = { nodeEnv: process.env.NODE_ENV, verification: process.env.AUTH_EMAIL_VERIFICATION_REQUIRED, checkout: process.env.STRIPE_TEST_CHECKOUT, webhook: process.env.STRIPE_WEBHOOK_SECRET, managedPrice: process.env.STRIPE_MANAGED_OPERATION_PRICE_ID };
   process.env.NODE_ENV = 'test';
   process.env.AUTH_EMAIL_VERIFICATION_REQUIRED = 'false';

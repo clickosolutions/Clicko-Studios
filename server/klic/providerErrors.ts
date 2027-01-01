@@ -44,7 +44,13 @@ export function providerFailure(error: unknown) {
   let httpStatus = 503;
   let retryable = true;
   let text = 'O serviço de IA não respondeu. Tente novamente em instantes.';
-  if (message.startsWith('FINANCE_')) {
+  if (message === 'KLIC_LOCAL_TEXT_ONLY') {
+    code = message; retryable = false; httpStatus = 422;
+    text = 'O piloto local da KLIC aceita apenas texto. Para continuar sem anexos de áudio ou imagem, inicie uma nova conversa.';
+  } else if (message === 'KLIC_LOCAL_BUSY') {
+    code = message; httpStatus = 429;
+    text = 'A KLIC local está atendendo outro pedido. Tente em instantes.';
+  } else if (message.startsWith('FINANCE_')) {
     code = 'KLIC_FINANCIAL_ADMISSION_REQUIRED'; retryable = false;
     httpStatus = message.includes('CONFLICT') ? 409 : 503;
     text = 'A operação não foi admitida pelo controle financeiro da Clicko. O responsável precisa revisar disponibilidade, tarifas e limites de orçamento.';

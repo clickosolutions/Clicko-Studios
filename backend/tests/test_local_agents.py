@@ -150,6 +150,31 @@ def test_commands_reject_arbitrary_code_unbound_assets_and_locked_layers(monkeyp
         assert client.get(BASE + f"/documents/{doc['documentId']}", headers=auth).json()["revision"] == 2
 
 
+def test_klic_image_resume_export_and_client_isolation(monkeypatch, tmp_path):
+    auth = prepare(monkeypatch, tmp_path, visual=True)
+    with TestClient(app) as client:
+        doc, _ = create(client, auth, visual=True)
+        task = plan(client, auth, doc, 'Crie um cartão com título "Clicko"')
+        path = BASE + f"/documents/{doc['documentId']}"
+        review = path + f"/agent-tasks/{task['id']}"
+        assert client.get(review, headers=auth).json()["result"]["commands"]
+        saved = apply(client, auth, doc, task)
+        assert saved["revision"] == 2
+        assert client.get(path + "/local-preview", headers=auth).content.startswith(b"\x89PNG")
+        export = client.post(
+            path + "/local-image-export", headers={**auth, "Idempotency-Key": "klic-pilot-export"},
+            json={"expectedRevision": 2},
+        ).json()
+    with TestClient(app) as reopened:
+        same = headers(module="create-image", client="local-agents")
+        assert reopened.get(path, headers=same).json()["composition"] == saved["composition"]
+        assert reopened.get(review, headers=same).json()["appliedRevision"] == 2
+        assert reopened.get(export["downloadUrl"], headers=same).content.startswith(b"\x89PNG")
+        for other in (headers(client="other"), headers(workspace="ws-2", client="local-agents")):
+            for url in (path, review, path + "/local-preview", export["downloadUrl"]):
+                assert reopened.get(url, headers=other).status_code in (403, 404), url
+
+
 def test_unsupported_operation_has_no_fake_generation_or_edit(monkeypatch, tmp_path):
     auth = prepare(monkeypatch, tmp_path, visual=True)
     with TestClient(app) as client:

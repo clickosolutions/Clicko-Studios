@@ -11,6 +11,7 @@ import { logProviderFailure, providerFailure } from './providerErrors';
 import { consumeGovernanceUsage } from '../governance';
 import { orchestrateKlic } from './orchestrator';
 import { prepareLocalProduction, shouldUseLocalProduction } from './localProduction';
+import { operationalAnswer } from './operationalAnswer';
 
 export type ConversationProvider = {
   stream: (system: string, prompt: string, files: Array<{ mimeType: string; data: string }>, signal: AbortSignal, requestId?: string) => AsyncIterable<string>;
@@ -170,14 +171,16 @@ export function registerConversationRoutes(router: Router, obtain: () => KlicCor
       const query=user.content; const allFiles=conversation.messages.flatMap(m=>m.attachments||[]);
       const files=allFiles.filter(f=>f.text===undefined).reverse().sort((a,b)=>Number(query.includes(b.name))-Number(query.includes(a.name))).slice(0,4);
       const docs=allFiles.filter(f=>f.text!==undefined).reverse().sort((a,b)=>Number(query.includes(b.name))-Number(query.includes(a.name))).slice(0,12);
-      const orchestrationRequest={...req.body, source:req.body.source || 'ai-chat'};
+      const orchestrationRequest={...req.body, message:query, source:req.body.source || 'ai-chat'};
       const { plan, sources }=await orchestrateKlic(obtain(),actor,orchestrationRequest,req.body.pageContext); controller.signal.throwIfAborted();
       const pageContext=plan.page;
       const preferences=obtain().memory.preferences(actor).map(({key,value})=>({key,value}));
-      const prompt=JSON.stringify({ preferences, goals:plan.goals, operationalPlan:plan, interfaceContext:pageContext, requestedMode:typeof req.body.actionId==="string"?req.body.actionId.slice(0,100):undefined, conversation:modelWindow(conversation.messages), documents:docs.map(f=>({ id:f.id,name:f.name,text:selectExcerpts(f.text!,query,Math.max(2000,Math.floor(22000/Math.max(1,docs.length)))) })), binaryFiles:files.map(f=>({id:f.id,name:f.name})), omittedFiles:allFiles.length-docs.length-files.length, operationalSources:sources.map(s=>({domain:s.domain,status:s.status,records:s.records.slice(0,8)})) });
+      const prompt=JSON.stringify({ preferences, goals:plan.goals, operationalPlan:plan, interfaceContext:pageContext, requestedMode:typeof req.body.actionId==="string"?req.body.actionId.slice(0,100):undefined, conversation:modelWindow(conversation.messages), documents:docs.map(f=>({ id:f.id,name:f.name,text:selectExcerpts(f.text!,query,Math.max(2000,Math.floor(22000/Math.max(1,docs.length)))) })), binaryFiles:files.map(f=>({id:f.id,name:f.name})), omittedFiles:allFiles.length-docs.length-files.length, operationalSources:sources.map(s=>({domain:s.domain,status:s.status,records:s.records.filter(r => r.metric !== 'publication').slice(0,8)})) });
       if (Buffer.byteLength(prompt,'utf8')>220000) throw new Error('KLIC_CONTEXT_LIMIT');
       emit('phase','generating');
-      for await (const delta of provider.stream(system,prompt,files.map(f=>({mimeType:f.type,data:f.dataUrl!.split(',')[1]})),controller.signal,requestId)) {
+      const answer = operationalAnswer(query, sources, Boolean(actor.clientId));
+      const output = answer ? [answer] : provider.stream(system,prompt,files.map(f=>({mimeType:f.type,data:f.dataUrl!.split(',')[1]})),controller.signal,requestId);
+      for await (const delta of output) {
         controller.signal.throwIfAborted(); authorize(req);
         if (typeof delta!=='string') continue;
         accumulated+=delta; if (accumulated.length>64000) throw new Error('KLIC_OUTPUT_LIMIT');

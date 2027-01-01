@@ -11,6 +11,7 @@
 }
 
 .klic-voice-session__top {
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -23,7 +24,17 @@
 .klic-voice-session__top strong,
 .klic-voice-session__top span { display: block; }
 .klic-voice-session__top strong { font-size: 15px; letter-spacing: -.025em; }
-.klic-voice-session__top span { margin-top: 3px; color: #808080; font-size: 11px; }
+.klic-voice-session__top span { margin-top: 3px; color: #a8acb1; font-size: 11px; }
+.klic-voice-session__profiles { display: flex; gap: 3px; border-radius: 24px; padding: 4px; background: #10151b; border: 1px solid #263441; }
+.klic-voice-session__profiles button { color: #bcc9d4; border-radius: 20px; min-height: 38px; padding: 0 17px; font-size: 13px; transition: background .16s ease; }
+.klic-voice-session__profiles button:hover { background: #1b2732; }
+.klic-voice-session__profiles button[aria-pressed="true"] { background: #6eb8f5; color: #07141f; font-weight: 600; }
+@media (max-width: 480px) {
+  .klic-voice-session__profiles { order: 3; margin-inline: auto; }
+  .klic-voice-session__top { row-gap: 10px; }
+  .klic-voice-session__top > div:first-child { flex: 1 0 60%; }
+}
+.klic-voice-session { overflow-y: auto; }
 .klic-voice-session__close,
 .klic-voice-session__control {
   display: inline-flex;

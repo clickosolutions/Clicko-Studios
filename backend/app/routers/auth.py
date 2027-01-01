@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 
 from ..database import get_db
 from ..models import BrandProfile, Membership, User, Workspace
+from ..plan_policy import initial_plan
 from ..schemas import LoginIn, PasswordChangeIn, ProfileUpdateIn, RegisterIn, TokenOut, UserOut
 from ..security import create_access_token, get_current_user, hash_password, verify_password
 
@@ -16,7 +17,7 @@ def register(data: RegisterIn, db: Session = Depends(get_db)) -> TokenOut:
     if db.scalar(select(User).where(User.email == email)):
         raise HTTPException(status_code=409, detail="Email already registered")
     user = User(email=email, name=data.name.strip(), password_hash=hash_password(data.password))
-    workspace = Workspace(name=data.workspace_name.strip(), avatar="", plan="Growth")
+    workspace = Workspace(name=data.workspace_name.strip(), avatar="", plan=initial_plan())
     db.add_all([user, workspace])
     db.flush()
     db.add(Membership(user_id=user.id, workspace_id=workspace.id, role="Owner"))

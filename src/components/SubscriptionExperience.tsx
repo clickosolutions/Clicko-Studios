@@ -13,7 +13,7 @@ const money = (value: number | null) => value === null ? 'Sob consulta' : new In
 const statusCopy: Partial<Record<SubscriptionStatus, string>> = {
   no_plan: 'Escolha o plano para iniciar sua operação.', pending_checkout: 'Seu checkout foi iniciado. Conclua o pagamento no ambiente seguro.',
   pending_payment: 'Aguardando confirmação do pagamento. O acesso será liberado automaticamente.', past_due: 'Há uma cobrança em atraso. Regularize a assinatura para continuar.',
-  payment_failed: 'O pagamento não foi confirmado. Você pode tentar novamente.', canceled: 'Esta assinatura foi cancelada. Escolha um plano para retornar.',
+  payment_failed: 'O pagamento não foi confirmado. Contate o suporte.', canceled: 'Esta assinatura foi cancelada. Contate o suporte para revisar o acesso.',
   suspended: 'Esta assinatura está suspensa. Escolha um plano para continuar.', ended: 'Esta assinatura terminou. Escolha um plano para retornar.',
 };
 type ComparisonRow = { group: string; label: string; resource?: UsageResource; capability?: PlanCapability; suffix?: string; licenses?: boolean };
@@ -81,8 +81,9 @@ export function SubscriptionExperience() {
         : undefined;
       const [catalog, nextStatus] = await Promise.all([billingRequest<{ plans: SaaSPlan[] }>('/catalog'), sessionStatus ?? billingRequest<BillingStatus>('/status')]);
       if (!Array.isArray(catalog.plans) || !nextStatus?.subscription) throw new Error('O servidor de assinatura ainda não está disponível. Reinicie o backend da Clicko.');
-      setPlans(catalog.plans); setStatus(nextStatus); setError('');
-      if (nextStatus.accessAllowed && nextStatus.subscription.status !== 'free') await refresh();
+      // A rolling deploy can briefly serve the previous catalog from Render.
+      setPlans(catalog.plans.filter(plan => plan.id === 'free')); setStatus(nextStatus); setError('');
+      if (nextStatus.accessAllowed) await refresh();
     } catch (reason) { setError(reason instanceof Error ? reason.message : 'Não foi possível carregar os planos.'); }
     finally { setLoading(false); }
   }, [refresh, account?.workspaceId, account?.subscriptionStatus, account?.type, account?.subscriptionAccessAllowed]);
@@ -115,6 +116,17 @@ export function SubscriptionExperience() {
       window.location.assign(result.checkoutUrl);
     } catch (reason) { setError(reason instanceof Error ? reason.message : 'Não foi possível iniciar o checkout.'); setBusy(false); }
   };
+  if (!plans.some(plan => plan.id !== 'free')) {
+    return <main data-theme={theme} className="clicko-app-shell clicko-subscription-gate"><div className="clicko-subscription-gate__inner">
+      <header className="clicko-subscription-gate__top"><h1>Acesso à Clicko</h1><button onClick={() => void logout()}>Sair</button></header>
+      {loading ? <ClickoLoader context="section" label="Verificando acesso" /> : <section className="clicko-plan-notice" role="status">
+        {error || (status?.subscription.status === 'no_plan' && freePlan
+          ? <button disabled={busy} onClick={() => void activateFree()}>Ativar plano gratuito</button>
+          : statusCopy[status?.subscription.status || 'no_plan'] || 'Não foi possível liberar este ambiente. Entre em contato com o suporte.')}
+        <button disabled={busy} onClick={() => void load()}>Verificar novamente</button>
+      </section>}
+    </div></main>;
+  }
   return <main data-theme={theme} className="clicko-app-shell clicko-subscription-gate"><div className="clicko-subscription-gate__inner">
     <header className="clicko-subscription-gate__top">
       <ClickoLogo appearance="seamless" className="plan-brand" />

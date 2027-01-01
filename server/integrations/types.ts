@@ -137,6 +137,7 @@ export type StoredScheduledPublication = {
 };
 
 export type StoredSocialAnalyticsSnapshot = {
+  postSample?: { clientId: string | null; accountId: string; posts: import('./postMetrics').PostMetric[] };
   ownerType: SocialOwnerType;
   ownerId: string;
   connectionId: string;

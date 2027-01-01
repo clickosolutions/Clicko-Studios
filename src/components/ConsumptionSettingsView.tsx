@@ -1,6 +1,6 @@
 import React from 'react';
 import {
-  ArrowUpRight, CalendarClock, CircleAlert, HardDrive, Image as ImageIcon,
+  CalendarClock, CircleAlert, HardDrive, Image as ImageIcon,
   Link2, RefreshCw, Users, Video, Workflow,
 } from 'lucide-react';
 import { useGovernance } from '../context/GovernanceContext';
@@ -39,10 +39,6 @@ function formatAmount(resource: UsageResource, amount: number | null) {
   return formatter.format(amount);
 }
 
-function openPlans() {
-  window.history.pushState({}, '', '/subscription');
-  window.dispatchEvent(new PopStateEvent('popstate'));
-}
 
 export const ConsumptionSettingsView: React.FC = () => {
   const {
@@ -85,7 +81,7 @@ export const ConsumptionSettingsView: React.FC = () => {
       const isUnlimited = limit === null;
       return <article className={`cu-card ${resource === 'klic_credits' ? 'is-klic' : ''}`} data-state={state} key={resource}>
         <div className="cu-card-heading"><span className="cu-icon"><Icon size={17} /></span><h4>{meta.label}</h4>{isUnlimited && <span className="cu-unlimited">Ilimitado</span>}</div>
-        {limit === 0 ? <div className="cu-not-included"><strong>Não incluído neste plano</strong><button type="button" onClick={openPlans}>Ver opções <ArrowUpRight size={13} /></button></div> : <>
+        {limit === 0 ? <div className="cu-not-included"><strong>Não incluído neste plano</strong></div> : <>
           <div className="cu-value"><strong>{formatAmount(resource, used)}</strong><span>{isUnlimited ? 'utilizado' : `/ ${formatAmount(resource, limit)}`}</span></div>
           {!isUnlimited && <div className="cu-progress" role="progressbar" aria-label={`Consumo de ${meta.label}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(percent || 0)}><span style={{ width: `${percent || 0}%` }} /></div>}
           <div className="cu-card-note">{state === 'reached' ? 'Limite do período atingido.' : state === 'near' ? 'Você está próximo do limite deste recurso.' : isUnlimited ? 'Este recurso não possui limite definido.' : `${formatter.format(percent || 0)}% utilizado`}</div>
@@ -95,7 +91,7 @@ export const ConsumptionSettingsView: React.FC = () => {
   };
 
   return <div className="cu-shell">
-    <section className="cu-summary" aria-label="Resumo do período de consumo"><div><span className="cu-overline">PLANO ATUAL</span><h3>{planName}</h3><p>{environmentMode === 'company' ? 'Consumo compartilhado deste workspace.' : 'Consumo exclusivo do seu perfil pessoal.'}</p></div><div className="cu-cycle"><CalendarClock size={17} /><div><span>Período atual</span><strong>{formatDate(usage.periodStartedAt)} — {formatDate(periodEnd)}</strong></div></div><p className="cu-renewal">Os limites são renovados automaticamente a cada novo ciclo da assinatura.</p></section>
+    <section className="cu-summary" aria-label="Resumo do período de consumo"><div><span className="cu-overline">PLANO ATUAL</span><h3>{planName}</h3><p>{environmentMode === 'company' ? 'Consumo compartilhado deste workspace.' : 'Consumo exclusivo do seu perfil pessoal.'}</p></div><div className="cu-cycle"><CalendarClock size={17} /><div><span>Período atual</span><strong>{formatDate(usage.periodStartedAt)} — {formatDate(periodEnd)}</strong></div></div><p className="cu-renewal">Os limites são renovados automaticamente a cada mês.</p></section>
     {renderGroup('main', 'Uso principal', 'Criação e inteligência incluídas no plano.')}
     {renderGroup('account', 'Recursos da conta', 'Capacidade estrutural disponível neste ambiente.')}
   </div>;

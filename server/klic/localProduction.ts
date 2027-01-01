@@ -21,19 +21,27 @@ export function shouldUseLocalProduction(action: unknown, message: string, hasPr
     return create && (/\b(motion|video|imagem|cartao|cartaz)\b/.test(text) || action === 'create.video' || action === 'create.image')
         || hasProject && edit;
 }
+export function productionModule(action: unknown, instruction: string): Reference['module'] {
+    if (action === 'create.image') return 'create-image';
+    if (action === 'create.video') return 'create-video';
+    const text = instruction.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    return /\b(imagem|cartao|cartaz|composicao visual)\b/.test(text) && !/\b(video|motion)\b/.test(text)
+        ? 'create-image' : 'create-video';
+}
 /** Same governance and signed Studios bridge as the existing BFF. No provider SDK. */
 export async function prepareLocalProduction({ req, actor, instruction, requestId, previous, signal }: Input) {
     const selected = req.body.productionContext?.selected;
     const fromPage = selected?.kind === 'studio-document' && ['create-image', 'create-video'].includes(req.body.productionContext?.module)
         ? { documentId: selected.id, module: req.body.productionContext.module } : undefined;
-    const reference = fromPage || previous;
+    const requested = productionModule(req.body.actionId, instruction);
+    const explicitMode = ['create.image', 'create.video'].includes(req.body.actionId);
+    const reference = fromPage || (explicitMode && previous?.module !== requested ? undefined : previous);
     const selection: unknown = fromPage ? req.body.productionContext?.selectedLayerIds : undefined;
     if (selection !== undefined && (!Array.isArray(selection) || selection.length > 24
         || selection.some(id => typeof id !== 'string' || id.length > 120)))
         throw new KlicError('KLIC_INVALID_STUDIO_SELECTION');
     const selectedLayerIds = (selection || []) as string[];
-    const module: 'create-image' | 'create-video' = reference?.module ||
-        (/\b(imagem|cartaz|composi[çc][aã]o visual)\b/i.test(instruction) && !/\b(v[ií]deo|motion)\b/i.test(instruction) ? 'create-image' : 'create-video');
+    const module: 'create-image' | 'create-video' = reference?.module || requested;
     const auth = (req as Request & {
         auth: AuthContext;
     }).auth;
@@ -86,7 +94,8 @@ export async function prepareLocalProduction({ req, actor, instruction, requestI
         };
     }>(`documents/${document.documentId}/agent-tasks`, { expectedRevision: document.revision, instruction, role: 'auto',
         ...(selectedLayerIds.length ? { selectedLayerIds } : {}) }, 'klic-plan:' + requestId);
-    const url = `/studios/${module === 'create-video' ? 'video/motion' : 'image/edit'}?document=${document.documentId}`;
+    const url = `/studios/${module === 'create-video' ? 'video/motion' : 'image/edit'}?document=${document.documentId}`
+        + (module === 'create-image' ? `&task=${task.id}` : '');
     const detail = task.status === 'failed' ? 'O planejamento não pôde ser concluído. Confira a configuração local no Studio.'
         : task.result?.rationale || 'Plano registrado no projeto.';
     const provenance = task.result?.inference === 'none' ? 'Planejamento por regras locais, sem inferência de IA.'

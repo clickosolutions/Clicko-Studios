@@ -1,5 +1,41 @@
 # Devlog
 
+## Acesso gratuito sem seleção de plano
+
+Cadastro e criação de ambientes passam a oferecer todos os módulos sem nova contratação. A governança Node atualiza os ambientes gratuitos anteriores sem apagar consumo, usuários ou histórico. Mantidos os papéis, o isolamento, os contratos existentes e os controles de provedores. A navegação exibe consumo em vez de upgrade. Testes HTTP locais de governança e cobrança: 14 aprovados. Não houve publicação nem operação financeira.
+
+## Calendário — planejamento, edição e confirmação da fila
+
+Windows local: 58 testes de calendário, publicação, integrações, cobrança, regressão e KLIC passaram; TypeScript, build e verificação de separação pública passaram. PostgreSQL 18 temporário: reservas concorrentes, isolamento, migrações e restauração. Navegador integrado em DEV: Agenda, histórico vazio, título obrigatório, salvar rascunho sem OAuth, recarregar, bloquear agendamento sem conta e editar sem duplicar. Sem envio real. ID estável no formulário para repetir a mesma solicitação, proteção contra respostas atrasadas e prioridade da data confirmada sobre a proposta de aprovação. Rascunho QA mantido apenas no ambiente local.
+
+## KLIC — conversa por voz no piloto
+
+Windows/CPU: Whisper Base e Kokoro ONNX isolados do ambiente dos Studios. Duas saídas WAV distintas, transcrição das duas perguntas, consulta de seguidores de teste e síntese das respostas verificadas via Express. WebM/Opus decodificado e transcrito separadamente. Após tempo excedido em resposta longa, limitadas as threads de síntese e reduzidos os trechos. Escolha na sessão, preservação da preferência por ambiente e correção do início durante a prévia. Sem uso do microfone pessoal, deploy ou validação do provedor de produção.
+
+## KLIC — publicação individual e atenção por cliente
+
+Windows, ambiente isolado: TypeScript e 60 testes passaram. Cobertura de IDs, zeros, contadores omitidos, empates, datas, vínculos, mudança de cliente, alertas e leitura da API com resposta de rede controlada. Chat local com Qwen3 e Express: análise por ID, liderança, estratégia e ausência de vínculos, com recuperação do histórico. A coleta não executa publicação. Sem homologação com redes externas, PostgreSQL hospedado ou carga de produção. Nenhum deploy.
+
+## KLIC — consultas de seguidores e fila
+
+Windows: 55 testes de regressão e consultas passaram. O teste local com Qwen3 e Express verificou histórico, medição ausente, 4.321 seguidores de teste, ausência de envios futuros e limite da comparação entre posts. Aplicados filtros de conta e cliente antes de consultar métricas e agenda. O chat diferencia horário agendado, registro local e publicação efetiva. Sem conexão a provedores sociais ou envio de conteúdo nesta etapa.
+
+## KLIC — navegador e inventário de conexões
+
+Windows, ambiente DEV isolado: FFmpeg do piloto reconhecido, histórico recuperado após recarga e reinício. Uma interrupção na segunda mensagem foi recuperada pelo botão de nova tentativa; causa não isolada. A resposta do modelo repetia um código de campanha ao perguntar por conexões. A mesma pergunta passou a refletir o inventário vazio do cliente ativo. A contagem usa registros autorizados antes da amostragem e distingue contas de redes. Passaram 50 testes de conversas, provedor e integrações. Sem teste em conta social real.
+
+## KLIC — inferência local de texto
+
+Novo perfil opcional para Windows com llama.cpp em loopback, credencial efêmera e uma solicitação por vez. O chat local não recorre ao Gemini. No teste com Qwen3-0.6B Q8_0, duas respostas em fluxo recuperaram o mesmo identificador aleatório via rota Express e foram relidas do disco. Nove testes de provedor e transporte passaram. Não é homologação da interface, voz ou escala.
+
+## Piloto local — KLIC e projetos visuais
+
+Roteamento por modo, referência do documento ativo e link para revisão da tarefa. O editor recupera o projeto sem substituir silenciosamente um briefing alterado. Proposta, aplicação explícita, prévia e exportação PNG usam APIs existentes. Windows: TypeScript e build passaram. Teste de conversa Node com ponte simulada; FastAPI real com SQLite temporário verificou plano por regras, aplicação, PNG, reabertura e isolamento. Das 25 verificações Python, duas dependem de rotas Craft desativadas por padrão; as 25 passaram com STUDIO_LEGACY_CRAFT_ENABLED=true apenas no teste. Sem inferência paga, publicação ou validação de capacidade.
+
+## Calendário e Analytics — pré-verificação do piloto
+
+A checagem sem sessão valida prontidão e proteção das rotas de leitura, sem criar agendamentos nem enviar conteúdo. Passaram 346 testes existentes, dois novos, TypeScript e build. No PostgreSQL descartável, passaram migrações de identidade e dados sociais, isolamento, restauração e execução da fila com mil trabalhos e oito consumidores sem reservas duplicadas. Na prévia pública, saúde e proteção das rotas passaram, mas a prontidão completa retornou 503. Piloto real ainda pendente de ambiente isolado e conta de teste autorizada.
+
 ## Threads — preparação local
 
 Prévia e plano gratuito solicitam apenas threads_basic. Rotas de conexão na prévia exigem credenciais próprias do Threads e não liberam publicação. Validação local: 46 testes passaram, TypeScript e build sem erros. Homologação externa pendente.

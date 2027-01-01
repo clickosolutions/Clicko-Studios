@@ -351,7 +351,7 @@ export function AIChatView({ onNavigate }: { onNavigate?: (tab: NavigationTab) =
 
   return (
     <div className="klic-chat-workspace mx-auto flex h-[calc(100dvh-82px)] min-h-[420px] w-full max-w-[1560px] flex-col px-4 py-3 sm:px-6 lg:px-8 lg:py-5">
-      {voiceSessionOpen && <KlicVoiceSession phase={plasmaState} status={voiceStatus} intensity={voiceIntensity} audioSignal={audioSignal} muted={voicePaused} error={voiceError} profile={voiceProfile} messages={visibleMessages} onMute={voicePaused ? resumeConversation : pauseConversation} onEnd={closeVoiceSession} onRetry={startConversation} />}
+      {voiceSessionOpen && <KlicVoiceSession phase={plasmaState} status={voiceStatus} intensity={voiceIntensity} audioSignal={audioSignal} muted={voicePaused} error={voiceError} profile={voiceProfile} onProfile={setVoiceProfile} messages={visibleMessages} onMute={voicePaused ? resumeConversation : pauseConversation} onEnd={closeVoiceSession} onRetry={startConversation} />}
       {mobilePanelOpen && (
         <div className="fixed inset-0 z-50">
           <button aria-label="Fechar painel da KLIC" onClick={() => setMobilePanelOpen(false)} className="absolute inset-0 bg-black/70 backdrop-blur-sm" />

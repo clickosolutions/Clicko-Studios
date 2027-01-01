@@ -145,6 +145,9 @@ test('social OAuth persists encrypted tokens, isolates owners, refreshes, valida
     if (url.includes('/v2/post/publish/status/fetch/')) return json({ data: { status: 'PUBLISH_COMPLETE' } });
     if (url.includes('/v2/post/publish/video/init/')) { publications += 1; return publicationRateLimited
       ? json({ error: { code: 'rate_limit_exceeded' } }, 429) : json({ data: { publish_id: 'tt-post-1' } }); }
+    if (url.includes('/v2/video/list/')) return json({error:{code:'ok'},data:{videos:[
+      {id:'tt-post',title:'Amostra',create_time:Math.floor(currentTime/1000),like_count:0,comment_count:3}
+    ]}});
     if (url.includes('/v2/user/info/') && url.includes('follower_count')) return json({ data: { user: { open_id: 'tt-account-1', follower_count: 0 } } });
     if (url.includes('/v2/user/info/')) assert.equal(new URL(url).searchParams.get('fields'), 'open_id,display_name,avatar_url');
     if (url.includes('/v2/user/info/') && rejectNextProfile) {
@@ -276,9 +279,14 @@ test('social OAuth persists encrypted tokens, isolates owners, refreshes, valida
   assert.equal(synced.analytics, undefined);
   const counters = await request(`/connections/${connectionId}/analytics?from=2020-01-01&to=2020-01-05`);
   assert.equal(counters.status, 200);
-  const stats = (await counters.json()).analytics;
+  const countersBody = await counters.json();
+  assert.equal(countersBody.postStatus, 'available');
+  const stats = countersBody.analytics;
   assert.equal(stats.to, new Date(currentTime).toISOString().slice(0, 10));
   assert.deepEqual(stats.metrics, { followers: 0 });
+  const sampled = await readKlicAnalytics('ws-1','company','client-clicko');
+  assert.equal(sampled.find(row => row.metric === 'publication')?.accountName, 'Clicko TikTok');
+  assert.equal(JSON.stringify(await (await request('/analytics/snapshots')).json()).includes('tt-post'), false);
   assert.equal((await (await request('/analytics/snapshots')).json()).snapshots.length, 1);
   assert.deepEqual((await (await fetch(base + '/analytics/snapshots', { headers: personal })).json()).snapshots, []);
   assert.equal((await fetch(base + `/connections/${connectionId}/analytics`, { headers: personal })).status, 404);
@@ -339,6 +347,7 @@ test('social OAuth persists encrypted tokens, isolates owners, refreshes, valida
   assert.equal(jobs.find((job: { id: string }) => job.id === cancelId).status, 'cancelled');
   assert.equal(publications, 2);
   const klicCalendar = await readKlicScheduledPublications('ws-1', 'company', 'client-clicko');
+  assert.deepEqual(await readKlicScheduledPublications('ws-1', 'company', null, () => false), []);
   assert.equal(klicCalendar.find(record => record.publicationId === scheduleId)?.title, 'Vídeo agendado');
   assert.equal((await readKlicScheduledPublications('ws-1', 'company')).find(record => record.publicationId === scheduleId)?.clientId, null);
   assert.equal(JSON.stringify(klicCalendar).includes('access-two'), false);
@@ -565,11 +574,17 @@ test('provider analytics snapshots remain scoped to the social account and feed 
   assert.equal(JSON.stringify(accountRecords).includes('encrypted-test-only'), false);
   assert.equal((await readKlicConnections('ws-1', 'personal')).some(record => 'socialAccountId' in record && record.socialAccountId === connection.id), false);
   const records = await readKlicAnalytics('ws-1', 'company');
+  assert.deepEqual(await readKlicAnalytics('ws-1', 'company', null, () => false), []);
+  assert.equal(records[0].accountName, 'Canal 1');
   assert.deepEqual(records.map(record => [record.socialAccountId, record.metric, record.current]), [
     [connection.id, 'followers', 1250], [connection.id, 'views', 8400],
   ]);
   assert.deepEqual(await readKlicAnalytics('ws-other', 'company'), []);
   assert.deepEqual(await readKlicAnalytics('ws-1', 'company', 'client-other'), []);
+  repository.upsertAnalyticsSnapshot(owner, {...snapshot,postSample:{clientId:null,accountId:'channel-1',
+    posts:[{id:'v1',title:'Teste',publishedAt:snapshot.updatedAt,format:'video',views:0}]}});
+  assert.equal((await readKlicAnalytics('ws-1','company')).at(-1)?.metric,'publication');
+  assert.deepEqual(await readKlicAnalytics('ws-1','company',null,()=>false),[]);
   repository.update(connection.id, owner, { clientId: 'client-clicko' });
   assert.equal((await readKlicAnalytics('ws-1', 'company', 'client-clicko')).length, 2);
   assert.deepEqual(await readKlicAnalytics('ws-1', 'company', 'client-vitalis'), []);
@@ -744,7 +759,7 @@ test('Meta Page hint requires matching live Page identity, app and grant on both
 });
 
 test('Free Instagram recovery returns only the verified Instagram for confirmation, not the Facebook Page', async t => {
-  const env = { META_APP_ID: '123', META_APP_SECRET: 'test-only', META_REDIRECT_URI: 'http://localhost/api/integrations/oauth/callback',
+  const env = { CLICKO_PAID_PLANS_ENABLED: 'true', META_APP_ID: '123', META_APP_SECRET: 'test-only', META_REDIRECT_URI: 'http://localhost/api/integrations/oauth/callback',
     META_FACEBOOK_FREE_CONFIG_ID: '444', META_INSTAGRAM_FREE_CONFIG_ID: '555', INSTAGRAM_APP_ID: '',
     AUTH_EMAIL_VERIFICATION_REQUIRED: 'false', PUBLIC_APP_URL: 'http://localhost', SOCIAL_TOKEN_ENCRYPTION_KEY: Buffer.alloc(32, 10).toString('base64url') };
   const previous = Object.keys(env).map(key => [key, process.env[key]] as const);

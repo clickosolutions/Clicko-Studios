@@ -5,6 +5,7 @@ import { cookieValue } from './security/cookies';
 import { isDeepStrictEqual } from 'node:util';
 import { validateBinaryMedia } from './integrations/providers/binaryMedia';
 import { prepareLibraryUpload } from './integrations/libraryMedia';
+import { collectPosts } from './integrations/postMetrics';
 import { tiktokPrivacyOptions } from './integrations/providers/tiktok';
 import { assertGovernanceAccess, assertScheduledPublisher, authenticate, isFreeSocialWorkspace, permissionOnly, publicationApprovalStage, readGovernanceAccountType, workspaceOwnsClient, type AuthContext } from './governance';
 import { createTokenCipherFromEnvironment, type TokenCipher } from './integrations/crypto';
@@ -181,17 +182,19 @@ function providerSummary(provider: SocialProvider, cipher: TokenCipher | null) {
     ...(provider.id === 'instagram' ? { instagramLogin: provider === instagramLoginProvider } : {}) };
 }
 
-export async function readKlicConnections(workspaceId: string, accountType: 'personal' | 'company', clientId: string | null = null) {
+export async function readKlicConnections(workspaceId: string, accountType: 'personal' | 'company', clientId: string | null = null,
+  visible: (id: string, client?: string | null) => boolean = () => true) {
   const providers = socialProviderRegistry();
   const owner = { ownerType: accountType === 'personal' ? 'personal' as const : 'workspace' as const, ownerId: workspaceId };
-  const connections = readableRepository ? await readableRepository.list(owner) : [];
+  if (!readableRepository) throw new Error('SOCIAL_REPOSITORY_NOT_INITIALIZED');
+  const connections = (await readableRepository.list(owner)).filter(row => visible(row.id, row.clientId));
   let cipher: TokenCipher | null = null;
   try { cipher = createTokenCipherFromEnvironment(); } catch { cipher = null; }
   return [...providers.keys()].flatMap(provider => {
     const accounts = connections.filter(connection => connection.provider === provider && (!clientId || connection.clientId === clientId));
     const configured = providerSummary(providers.get(provider)!, cipher).configured;
     if (!accounts.length) return clientId ? [] : [{ workspaceId, clientId: null, platform: provider, connected: false, configured }];
-    return accounts.slice(0, 12).map(connection => ({
+    return accounts.map(connection => ({
       workspaceId, clientId, id: connection.id, socialAccountId: connection.id, platform: provider,
       accountName: connection.displayName, accountHandle: connection.username || null,
       assignedClientId: connection.clientId || null, status: connection.status,
@@ -201,29 +204,48 @@ export async function readKlicConnections(workspaceId: string, accountType: 'per
   });
 }
 
-export async function readKlicAnalytics(workspaceId: string, accountType: 'personal' | 'company', clientId: string | null = null) {
-  if (!readableRepository) return [];
+export async function readKlicAnalytics(workspaceId: string, accountType: 'personal' | 'company', clientId: string | null = null,
+  visible: (id: string, client?: string | null) => boolean = () => true) {
+  if (!readableRepository) throw new Error('SOCIAL_REPOSITORY_NOT_INITIALIZED');
   const owner = { ownerType: accountType === 'personal' ? 'personal' as const : 'workspace' as const, ownerId: workspaceId };
   const snapshots = await readableRepository.listAnalyticsSnapshots(owner);
   const connections = await readableRepository.list(owner);
-  const assigned = new Map(connections.map(connection => [connection.id, connection.clientId]));
+  const assigned = new Map(connections.filter(row => visible(row.id, row.clientId)).map(row => [row.id, row]));
   const latest = new Map<string, typeof snapshots[number]>();
   for (const snapshot of snapshots.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))) {
-    if (!assigned.has(snapshot.connectionId)) continue;
-    if ((!clientId || assigned.get(snapshot.connectionId) === clientId) && !latest.has(snapshot.connectionId)) latest.set(snapshot.connectionId, snapshot);
+    const account = assigned.get(snapshot.connectionId);
+    if (!account || account.provider !== snapshot.provider) continue;
+    if ((!clientId || account.clientId === clientId) && !latest.has(snapshot.connectionId)) latest.set(snapshot.connectionId, snapshot);
   }
-  return [...latest.values()].slice(0, 12).flatMap(snapshot => Object.entries(snapshot.metrics).map(([metric, current]) => ({
+  const profiles = [...latest.values()].flatMap(snapshot => Object.entries(snapshot.metrics).map(([metric, current]) => ({
+    accountName: assigned.get(snapshot.connectionId)?.displayName,
     workspaceId, clientId, id: `${snapshot.connectionId}:${metric}`, socialAccountId: snapshot.connectionId,
     platform: snapshot.provider, metric, current, start: snapshot.from, end: snapshot.to, dataStatus: 'available',
     updatedAt: snapshot.updatedAt,
   })));
+  const publications = [...latest.values()].flatMap(snapshot => {
+    const account = assigned.get(snapshot.connectionId)!;
+    const sample = snapshot.postSample;
+    if (!sample || account.status !== 'connected' || sample.accountId !== account.providerAccountId ||
+        sample.clientId !== (account.clientId || null) || !Array.isArray(sample.posts)) return [];
+    return sample.posts.map(post => ({
+      workspaceId, clientId, assignedClientId: sample.clientId, accountName: account.displayName,
+      socialAccountId: account.id, platform: account.provider, metric: 'publication', dataStatus: 'available',
+      updatedAt: snapshot.updatedAt, current: undefined, postId: post.id, title: post.title, publishedAt: post.publishedAt,
+      format: post.format, likes: post.likes, comments: post.comments, views: post.views, shares: post.shares,
+    }));
+  });
+  return [...profiles, ...publications];
 }
 
-export async function readKlicScheduledPublications(workspaceId: string, accountType: 'personal' | 'company', clientId: string | null = null) {
-  if (!readableRepository) return [];
+export async function readKlicScheduledPublications(workspaceId: string, accountType: 'personal' | 'company', clientId: string | null = null,
+  visible: (id: string, client?: string | null) => boolean = () => true) {
+  if (!readableRepository) throw new Error('SOCIAL_REPOSITORY_NOT_INITIALIZED');
   const owner = { ownerType: accountType === 'personal' ? 'personal' as const : 'workspace' as const, ownerId: workspaceId };
   const jobs = await readableRepository.listScheduled(owner);
-  return jobs.filter(job => !clientId || job.clientId === clientId).slice(0, 80).map(job => ({
+  const eligible = jobs.filter(job => (!clientId || job.clientId === clientId) && visible(job.connectionId, job.clientId));
+  const upcoming = eligible.filter(job => job.status === 'scheduled').sort((a,b) => Date.parse(a.scheduledAt) - Date.parse(b.scheduledAt));
+  return [...upcoming, ...eligible.filter(job => job.status !== 'scheduled').slice(0, 80)].map(job => ({
     workspaceId, clientId, assignedClientId: job.clientId || null, id: job.contentId, publicationId: job.id,
     socialAccountId: job.connectionId, platform: job.provider || null, title: job.title || 'Conteúdo agendado',
     copy: (job.request.text || '').slice(0, 500), status: job.status, scheduledAt: job.scheduledAt,
@@ -767,14 +789,19 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
     }
     const token = { accessToken: requireCipher().decrypt(connection.accessTokenEncrypted), scopes: connection.scopes };
     const today = new Date(now()).toISOString().slice(0, 10);
-    const analytics = await provider.analytics(providerContext(provider, fetcher), token, connection, { from: today, to: today });
+    const context = providerContext(provider, fetcher);
+    const analytics = await provider.analytics(context, token, connection, { from: today, to: today });
     if (!Object.keys(analytics.metrics).length) throw new SocialIntegrationError('SOCIAL_ANALYTICS_UNAVAILABLE', 502, 'A rede não retornou métricas para esta conta.');
     const updatedAt = new Date(now()).toISOString();
     analytics.from = analytics.to = updatedAt.slice(0, 10);
+    // Additional permissions may be absent. A failed post read must never invalidate profile counters.
+    const posts = await collectPosts(context, token.accessToken, connection).catch(() => null);
+    const postStatus = posts === null ? 'unavailable' : !posts ? 'not_enabled' : posts.length ? 'available' : 'empty';
+    const postSample = posts ? { clientId: connection.clientId || null, accountId: connection.providerAccountId, posts } : undefined;
     const saved = await repository.upsertAnalyticsSnapshot(owner, { connectionId: connection.id, provider: connection.provider,
-      from: analytics.from, to: analytics.to, metrics: analytics.metrics, updatedAt });
+      from: analytics.from, to: analytics.to, metrics: analytics.metrics, updatedAt, postSample });
     if (!saved) throw new SocialIntegrationError('SOCIAL_CONNECTION_REQUIRED', 409, 'A conexão não está mais disponível.');
-    return { analytics, updatedAt };
+    return { analytics, updatedAt, postStatus };
   }
 
   router.get('/analytics/snapshots', permissionOnly('analytics.read'), async (req: AuthenticatedRequest, res) => {
@@ -787,7 +814,7 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
         const connection = byId.get(snapshot.connectionId);
         try { if (!connection) return false; assertSocialScope(req, { clientId: connection.clientId, connectionId: connection.id }); return true; } catch { return false; }
       });
-      return res.json({ snapshots });
+      return res.json({ snapshots: snapshots.map(({ postSample, ...profile }) => profile) });
     } catch (error) { return respondError(res, error); }
   });
 
@@ -808,9 +835,9 @@ export function createIntegrationsRouter(options: RouterOptions = {}) {
         throw new SocialIntegrationError('SOCIAL_ANALYTICS_RANGE_INVALID', 400, 'Informe um período válido de até 366 dias.');
       }
       const connection = await refreshConnection(owner, provider, stored);
-      const { analytics, updatedAt } = await collectCounters(owner, connection);
+      const { analytics, updatedAt, postStatus } = await collectCounters(owner, connection);
       res.setHeader('Cache-Control', 'private, no-store');
-      return res.json({ source: 'provider-api', dataStatus: 'available', updatedAt, connectionId: connection.id, provider: connection.provider, analytics });
+      return res.json({ source: 'provider-api', dataStatus: 'available', postStatus, updatedAt, connectionId: connection.id, provider: connection.provider, analytics });
     } catch (error) { return respondError(res, error); }
   });
 

@@ -58,8 +58,13 @@ export function localContext(actor: KlicActor, envelope?: KlicEnvelope): Partial
 export function domainsFor(message: string, source: KlicRequest['source']): KlicDomain[] {
   const domains = new Set<KlicDomain>(['brand']);
   const text = message.toLocaleLowerCase('pt-BR');
+  if (/clientes?.*(aten[cç]|priori|risco)|priori.*clientes?/.test(text)) {
+    domains.add('connections'); domains.add('calendar'); domains.add('analytics');
+  }
+  if (/postagens?|postagem|posts?\b|reels?\b|publica|estrat[eé]gi|recomend|melhorar|repetir|conte[uú]do|v[ií]deo/.test(text)) domains.add('analytics');
   if (source === 'dashboard') ['calendar', 'approvals', 'connections'].forEach(d => domains.add(d as KlicDomain));
   if (source === 'calendar' || /calend|agend|frequência|publica/.test(text)) domains.add('calendar');
+  if (/seguidores?|inscritos?|visualiza[cç]|mais visto|melhor post|mais curtidas|melhor resultado/.test(text)) domains.add('analytics');
   if (source === 'analytics' || /alcance|desempenho|analis|anális|métrica|engajamento/.test(text)) { domains.add('analytics'); domains.add('calendar'); }
   if (source === 'library' || /biblioteca|conteúdo anterior/.test(text)) domains.add('library');
   if (source === 'workspace' || /cliente|empresa/.test(text)) domains.add('clients');

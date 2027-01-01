@@ -19,11 +19,11 @@ export type { KlicVoiceMode } from '../klic/voiceConversation';
 
 const VOICE_PROFILE_KEY = 'clicko:klic-voice-profile';
 const femaleVoicePattern = /female|feminina|mulher|maria|francisca|fernanda|luciana|camila|carolina|adriana|let[ií]cia|vit[oó]ria|helo[ií]sa|lara|thais/i;
-const maleVoicePattern = /male|masculina|homem|antonio|ant[oô]nio|ricardo|felipe|daniel|jo[aã]o|paulo|thiago|leandro|bruno|fabio|f[aá]bio/i;
+const maleVoicePattern = /\bmale\b|masculina|homem|ant[oô]nio|ricardo|felipe|daniel|jo[aã]o|paulo|thiago|leandro|bruno|f[aá]bio/i;
 
-const initialVoiceProfile = (): KlicVoiceProfile => {
+const initialVoiceProfile = (key: string): KlicVoiceProfile => {
   try {
-    return window.localStorage.getItem(VOICE_PROFILE_KEY) === 'male' ? 'male' : 'female';
+    return window.localStorage.getItem(key) === 'male' ? 'male' : 'female';
   } catch {
     return 'female';
   }
@@ -33,25 +33,26 @@ const speechText = (value: string) => value
   .replace(/```[\s\S]*?```/g, ' ')
   .replace(/https?:\/\/\S+/g, ' ')
   .replace(/[*_#`>|~]/g, '')
+  .replace(/(\d)\.(?=\d{3}\b)/g, '$1')
   .replace(/\s+/g, ' ')
   .trim();
 
 const speechChunks = (value: string) => {
   const clean = speechText(value);
   if (!clean) return [];
-  const sentences = clean.match(/[^.!?;:]+[.!?;:]?|[^.!?;:]+$/g) || [clean];
+  const sentences = clean.split(/(?<=[.!?;:])\s+/);
   const chunks: string[] = [];
   let current = '';
   sentences.forEach((sentence) => {
     const part = sentence.trim();
     if (!part) return;
-    if (part.length > 240) {
+    if (part.length > 100) {
       if (current) chunks.push(current);
       current = '';
       const words = part.split(/\s+/);
       let segment = '';
       words.forEach((word) => {
-        if (`${segment} ${word}`.trim().length <= 220) segment = `${segment} ${word}`.trim();
+        if (`${segment} ${word}`.trim().length <= 100) segment = `${segment} ${word}`.trim();
         else {
           if (segment) chunks.push(segment);
           segment = word;
@@ -60,7 +61,7 @@ const speechChunks = (value: string) => {
       if (segment) chunks.push(segment);
       return;
     }
-    if (`${current} ${part}`.trim().length <= 240) {
+    if (`${current} ${part}`.trim().length <= 100) {
       current = `${current} ${part}`.trim();
       return;
     }
@@ -74,7 +75,7 @@ const speechChunks = (value: string) => {
 const voiceForProfile = (profile: KlicVoiceProfile) => {
   const voices = window.speechSynthesis?.getVoices?.() || [];
   const portuguese = voices.filter((voice) => /^pt(?:-|_)/i.test(voice.lang));
-  const candidates = portuguese.length ? portuguese : voices;
+  const candidates = portuguese;
   const preferredPattern = profile === 'female' ? femaleVoicePattern : maleVoicePattern;
   const oppositePattern = profile === 'female' ? maleVoicePattern : femaleVoicePattern;
   return candidates.find((voice) => preferredPattern.test(voice.name))
@@ -93,7 +94,16 @@ export function useKlicVoice({ onInterim, onFinal, processing = false }: UseKlic
   const [voiceEnabled, setVoiceEnabled] = React.useState(false);
   const [voicePaused, setVoicePaused] = React.useState(false);
   const [voiceMode, setVoiceMode] = React.useState<KlicVoiceMode | null>(null);
-  const [voiceProfile, setVoiceProfileState] = React.useState<KlicVoiceProfile>(initialVoiceProfile);
+  const profileKey = VOICE_PROFILE_KEY + ':' + JSON.stringify([klic.workspaceId,klic.userId]);
+  const [voiceProfile, setVoiceProfileState] = React.useState<KlicVoiceProfile>(() => initialVoiceProfile(profileKey));
+  React.useEffect(() => {
+    setVoiceProfileState(initialVoiceProfile(profileKey));
+    const sync = (event: StorageEvent) => {
+      if (event.key === profileKey) setVoiceProfileState(initialVoiceProfile(profileKey));
+    };
+    window.addEventListener('storage',sync);
+    return () => window.removeEventListener('storage',sync);
+  },[profileKey]);
   const [errorMessage, setErrorMessage] = React.useState<string>();
   const phaseRef = React.useRef<KlicVoicePhase>('idle');
   const feedbackRef = React.useRef<KlicVoiceFeedbackSession | null>(null);
@@ -389,6 +399,7 @@ export function useKlicVoice({ onInterim, onFinal, processing = false }: UseKlic
       const selectedVoice = voiceForProfile(voiceProfile);
       if (selectedVoice) utterance.voice = selectedVoice;
       utterance.onstart = () => {
+        if (generation !== playbackGenerationRef.current || !sessionActiveRef.current) return;
         setPhase('speaking');
         stopPlaybackAnalysis();
         void startBargeInMonitor();
@@ -398,6 +409,7 @@ export function useKlicVoice({ onInterim, onFinal, processing = false }: UseKlic
         speakNext();
       };
       utterance.onerror = (event) => {
+        if (generation !== playbackGenerationRef.current || !sessionActiveRef.current) return;
         if (event.error === 'canceled' || event.error === 'interrupted') return;
         showError('A resposta por voz foi interrompida.');
       };
@@ -472,6 +484,12 @@ export function useKlicVoice({ onInterim, onFinal, processing = false }: UseKlic
       showError('A conversa por voz não é compatível com este navegador.');
       return;
     }
+    // A preview may still be loading when the user starts a conversation.
+    playbackGenerationRef.current++;
+    clearServerPlayback();
+    window.speechSynthesis?.cancel();
+    clearRecognition();
+    setPhase('idle');
     prepareKlicVoiceFeedback();
     sessionActiveRef.current = true;
     modeRef.current = mode;
@@ -482,7 +500,7 @@ export function useKlicVoice({ onInterim, onFinal, processing = false }: UseKlic
     setVoiceMode(mode);
     setErrorMessage(undefined);
     void startListening();
-  }, [showError, startListening, voiceSupported]);
+  }, [clearRecognition, clearServerPlayback, setPhase, showError, startListening, voiceSupported]);
 
   const startConversation = React.useCallback(() => beginVoice('conversation'), [beginVoice]);
   const startDictation = React.useCallback(() => beginVoice('dictation'), [beginVoice]);
@@ -536,10 +554,11 @@ export function useKlicVoice({ onInterim, onFinal, processing = false }: UseKlic
 
   const setVoiceProfile = React.useCallback((profile: KlicVoiceProfile) => {
     setVoiceProfileState(profile);
-    try { window.localStorage.setItem(VOICE_PROFILE_KEY, profile); } catch { /* Preference remains valid for this session. */ }
-  }, []);
+    try { window.localStorage.setItem(profileKey, profile); } catch { /* Preference remains valid for this session. */ }
+  }, [profileKey]);
 
   const previewVoice = React.useCallback(async (profile: KlicVoiceProfile) => {
+    if (sessionActiveRef.current) return;
     clearRecognition();
     clearRestartTimer();
     const previewText = 'Como posso ajudar?';

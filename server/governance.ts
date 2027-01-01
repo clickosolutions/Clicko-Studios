@@ -103,12 +103,19 @@ const personalCapabilities: Record<PlanCapability, boolean> = {
   approvals: false,
 };
 
-const freePlan: SaaSPlan = {
+const paidPlansEnabled = () => process.env.CLICKO_PAID_PLANS_ENABLED === 'true';
+const introductoryPlan: SaaSPlan = {
   id: 'free', name: 'Gratuito', monthlyPrice: 0, audience: 'both', maxUsers: 1, includedLicenses: 1,
   description: 'Conheça o painel e conecte suas redes sociais.',
   features: ['Dashboard', 'Conexão e teste de contas', 'Sem cartão de crédito'],
   capabilities: { dashboard: true, connected_accounts: true },
   entitlements: { image_generations: 0, video_minutes: 0, klic_credits: 0, automations: 0, storage_bytes: 0, clients: 0 },
+};
+const freePlan: SaaSPlan = {
+  id: 'free', name: 'Gratuito', monthlyPrice: 0, audience: 'both', maxUsers: 16, includedLicenses: 16,
+  description: 'Todos os módulos da Clicko, sem cartão ou cobrança.',
+  features: ['KLIC e Studios', 'Biblioteca, redes sociais e calendário', 'Analytics, automações e gestão de equipe'],
+  capabilities: baseCapabilities, entitlements: businessEntitlements, catalogVersion: 'free-full-v1',
 };
 const plans: SaaSPlan[] = [
   { id: 'solo', name: 'Solo', maxUsers: 1, monthlyPrice: 79, description: 'Para operações individuais.', features: ['1 usuário administrador', 'Criação com a KLIC', 'Calendário editorial'], audience: 'personal', includedLicenses: 1, entitlements: personalEntitlements, capabilities: personalCapabilities, catalogVersion: CATALOG_VERSION },
@@ -394,6 +401,26 @@ function newUsagePool(workspaceId: string): UsagePool {
   };
 }
 
+function activateFreeAccess(workspace: GovernanceWorkspace, sub: WorkspaceSubscription) {
+  const plan = paidPlansEnabled() ? introductoryPlan : freePlan;
+  if (sub.status === 'no_plan') {
+    const startedAt = nowIso();
+    sub.planId = workspace.planId = 'free';
+    sub.status = workspace.subscriptionStatus = 'free';
+    sub.startedAt = workspace.subscriptionDate = startedAt;
+    sub.paymentMethod = 'Não necessário';
+    sub.history ||= [];
+    sub.history.push({ id: id('sub-history'), event: 'activated', fromStatus: 'no_plan', toStatus: 'free', planId: 'free', occurredAt: startedAt });
+  }
+  workspace.maxUsers = workspace.kind === 'personal' ? 1 : Math.max(workspace.maxUsers ?? 0, plan.includedLicenses ?? 1);
+  if (sub.entitlementSnapshot?.catalogVersion !== plan.catalogVersion || !sub.entitlementSnapshot)
+    sub.entitlementSnapshot = captureEntitlements(plan);
+  const pool = usagePools.find(item => item.workspaceId === workspace.id);
+  if (pool) for (const resource of usageResources) {
+    if (pool.resources[resource]) pool.resources[resource].limit = entitlementLimit(workspace.id, resource);
+  }
+}
+
 function ensureGovernanceModel() {
   // A CRM registration is never a billable operation; migrate legacy client quotas.
   for (const subscription of subscriptions) {
@@ -415,6 +442,11 @@ function ensureGovernanceModel() {
       subscription.provider ||= 'none';
       subscription.billingCycle ||= 'monthly';
       subscription.history ||= [];
+      if (!paidPlansEnabled() && !workspace.parentWorkspaceId && subscription.provider === 'none'
+        && !subscription.providerSubscriptionId && !subscription.checkoutSessionId
+        && (subscription.status === 'no_plan' || (subscription.planId === 'free' && subscription.status === 'free'))) {
+        activateFreeAccess(workspace, subscription);
+      }
       workspace.subscriptionStatus = subscription.status;
     }
     if (!usagePools.some(pool => pool.workspaceId === workspace.id)) usagePools.push(newUsagePool(workspace.id));
@@ -870,7 +902,7 @@ export function assertGovernanceAccess(auth: AuthContext, input: { permission?: 
     throw Object.assign(new Error('Regularize a assinatura para acessar os recursos da Clicko.'), { status: 402, code: 'SUBSCRIPTION_REQUIRED', subscriptionStatus: subscription?.status || 'no_plan' });
   }
   const capability = input.capability || capabilityForModule(input.module) || capabilityForPermission(input.permission);
-  if (subscription?.planId === 'free' && options.requireSubscription !== false) {
+  if (paidPlansEnabled() && subscription?.planId === 'free' && options.requireSubscription !== false) {
     const allowed = input.permission === 'connections.read' || input.permission === 'connections.manage'
       || input.module === 'dashboard' || input.module === 'connected-accounts';
     if (!allowed || input.clientId) throw Object.assign(new Error('Este recurso exige um plano pago.'), { status: 403, code: 'PLAN_CAPABILITY_REQUIRED' });
@@ -1027,7 +1059,7 @@ export function reconcileStudioVideoJob(auth: AuthContext, job: Record<string, a
 /** Read-only adapter for internal orchestration; caller must hold a resolved session. */
 export function isFreeSocialWorkspace(auth: AuthContext) {
   assertGovernanceAccess(auth, { permission: 'connections.manage' });
-  return subscriptionForWorkspace(auth.workspaceId)?.planId === 'free';
+  return paidPlansEnabled() && subscriptionForWorkspace(auth.workspaceId)?.planId === 'free';
 }
 
 export function readGovernanceAccountType(auth: AuthContext) {
@@ -1053,6 +1085,9 @@ export function readKlicGovernance(auth: AuthContext) {
   return {
     accountType: workspace.kind === 'personal' ? 'personal' as const : 'company' as const,
     user: structuredClone(user),
+    clientNames: () => new Map(hasPermission(user, 'clients.read') ? registeredClients
+      .filter(c => c.workspaceId === workspace.id && memberHasScope(user, 'client', c.id))
+      .map(c => [c.id, c.name] as const) : []),
     approvals: hasPermission(user, 'content.approve') ? structuredClone(approvals.filter(item => item.workspaceId === workspace.id).slice(0, 80).map(({ id, workspaceId, contentId, title, stage, scheduledAt }) => ({ id, workspaceId, contentId, title, stage, scheduledAt }))) : [],
     team: hasPermission(user, 'members.read') ? users.filter(item => item.workspaceId === workspace.id).slice(0, 80).map(({ id, workspaceId, name, role, status }) => ({ id, workspaceId, name, role, status })) : [],
     history: auditLogs.filter(item => item.workspaceId === workspace.id && item.actorId === user.id).slice(0, 20).map(({ id, workspaceId, action, createdAt }) => ({ id, workspaceId, action, createdAt })),
@@ -1489,6 +1524,7 @@ export function createGovernanceRouter(options: { dataFile?: string | null; post
     workspaces.push(workspace);
     users.push(user);
     subscriptions.push({ id: id('sub'), workspaceId, planId: 'solo', status: 'no_plan', startedAt: createdAt, renewsAt: '', billingEmail: email, paymentMethod: 'Não configurado', ownerType: 'personal_account', addOns: [], provider: 'none', billingCycle: 'monthly', history: [{ id: id('sub-history'), event: 'created', toStatus: 'no_plan', planId: 'solo', occurredAt: createdAt }] });
+    if (!paidPlansEnabled()) activateFreeAccess(workspace, subscriptionForWorkspace(workspaceId)!);
     usagePools.push(newUsagePool(workspaceId));
     const verificationRequired = process.env.AUTH_EMAIL_VERIFICATION_REQUIRED === 'true';
     const credential: AuthCredential = {
@@ -1615,11 +1651,12 @@ export function createGovernanceRouter(options: { dataFile?: string | null; post
     const workspaceId = id(type === 'personal' ? 'ws-personal' : 'ws-company');
     const userId = id('usr');
     const planId: SaaSPlan['id'] = type === 'personal' ? 'solo' : /enterprise/i.test(String(req.body?.planName)) ? 'enterprise' : /business/i.test(String(req.body?.planName)) ? 'business' : 'team';
-    const plan = plans.find((item) => item.id === planId)!;
+    const plan = paidPlansEnabled() ? plans.find((item) => item.id === planId)! : freePlan;
     const createdAt = nowIso();
     const workspace: GovernanceWorkspace = { id: workspaceId, name, logo: '', planId, maxUsers: plan.maxUsers, activeUsers: 1, subscriptionDate: createdAt, subscriptionStatus: 'no_plan', kind: type === 'personal' ? 'personal' : 'organization', ownerUserId: userId, settings: { inviteExpiryDays: 7, requireApproval: type === 'company', timezone: 'America/Sao_Paulo' } };
     workspaces.push(workspace);
     subscriptions.push({ id: id('sub'), workspaceId, planId, status: 'no_plan', startedAt: createdAt, renewsAt: '', billingEmail: email, paymentMethod: 'Não configurado', ownerType: type === 'personal' ? 'personal_account' : 'organization', addOns: [], provider: 'none', billingCycle: 'monthly', history: [{ id: id('sub-history'), event: 'created', toStatus: 'no_plan', planId, occurredAt: createdAt }] });
+    if (!paidPlansEnabled()) activateFreeAccess(workspace, subscriptionForWorkspace(workspaceId)!);
     usagePools.push(newUsagePool(workspaceId));
     if (type === 'company') for (let index = 0; index < (plan.includedLicenses ?? plan.maxUsers ?? 1); index += 1) licenses.push({ id: id('license'), workspaceId, status: 'available', createdAt, updatedAt: createdAt });
     const license = type === 'company' ? licenses.find(item => item.workspaceId === workspaceId && item.status === 'available') : undefined;
@@ -1668,7 +1705,9 @@ export function createGovernanceRouter(options: { dataFile?: string | null; post
 
   router.use(authenticate);
 
-  router.get('/billing/catalog', (_req, res) => res.json({ version: CATALOG_VERSION, plans: [freePlan, ...plans] }));
+  router.get('/billing/catalog', (_req, res) => res.json(paidPlansEnabled()
+    ? { version: CATALOG_VERSION, plans: [introductoryPlan, ...plans] }
+    : { version: freePlan.catalogVersion, plans: [freePlan] }));
   router.post('/billing/free', requireSameOrigin, permissionOnly('subscription.manage', { requireSubscription: false }), (req: AuthenticatedRequest, res) => {
     const auth = req.auth!;
     const workspace = workspaces.find(item => item.id === auth.workspaceId);
@@ -1678,15 +1717,7 @@ export function createGovernanceRouter(options: { dataFile?: string | null; post
     if (sub.planId === 'free' && sub.status === 'free') return res.json({ activated: true });
     if (sub.status !== 'no_plan' || sub.providerSubscriptionId || sub.checkoutSessionId || subscriptionAccessAllowed(sub))
       return res.status(409).json({ error: 'O plano gratuito está disponível apenas para ambientes novos sem assinatura.' });
-    const startedAt = nowIso();
-    sub.planId = workspace.planId = 'free';
-    sub.status = workspace.subscriptionStatus = 'free';
-    sub.startedAt = workspace.subscriptionDate = startedAt;
-    workspace.maxUsers = 1;
-    sub.paymentMethod = 'Não necessário';
-    sub.entitlementSnapshot = captureEntitlements(freePlan);
-    sub.history ||= [];
-    sub.history.push({ id: id('sub-history'), event: 'activated', fromStatus: 'no_plan', toStatus: 'free', planId: 'free', occurredAt: startedAt });
+    activateFreeAccess(workspace, sub);
     addAudit(auth, 'billing.free_activated', 'subscription:' + sub.id, 'Plano gratuito ativado sem cobrança');
     return res.json({ activated: true });
   });
@@ -1698,6 +1729,7 @@ export function createGovernanceRouter(options: { dataFile?: string | null; post
     res.json({ subscription, workspace, accessAllowed: subscriptionAccessAllowed(subscription) });
   });
   router.post('/billing/checkout', requireSameOrigin, async (req: AuthenticatedRequest, res) => {
+    if (!paidPlansEnabled()) return res.status(403).json({ error: 'Contratações pagas estão suspensas.', code: 'PAID_PLANS_DISABLED' });
     const auth = req.auth!;
     try { assertGovernanceAccess(auth, { permission: 'subscription.manage' }, { requireSubscription: false }); }
     catch (error) { const failure = error as Error & { status?: number; code?: string }; return res.status(failure.status || 403).json({ error: failure.message, code: failure.code }); }
@@ -1876,6 +1908,7 @@ export function createGovernanceRouter(options: { dataFile?: string | null; post
     return res.json({ suggested: !['managed', 'independent'].includes(client.operationState), signals: client.operationSignals });
   });
   router.post('/clients/:clientId/managed-checkout', permissionOnly('clients.manage'), requireSameOrigin, async (req: AuthenticatedRequest, res) => {
+    if (!paidPlansEnabled()) return res.status(403).json({ error: 'Contratações pagas estão suspensas.', code: 'PAID_PLANS_DISABLED' });
     const client = registeredClients.find(item => item.id === req.params.clientId && item.workspaceId === req.auth!.workspaceId);
     if (!client || !memberHasScope(req.auth!.user, 'client', client.id)) return res.status(404).json({ error: 'Cliente não encontrado.' });
     if (workspaces.find(item => item.id === req.auth!.workspaceId)?.parentWorkspaceId) return res.status(409).json({ error: 'Uma operação gerenciada não pode criar subcontas adicionais.', code: 'MANAGED_NESTING_DENIED' });
@@ -1903,7 +1936,7 @@ export function createGovernanceRouter(options: { dataFile?: string | null; post
       return res.status(201).json({ checkoutUrl: payload.url, client: publicClient(client) });
     } catch { return res.status(502).json({ error: 'Não foi possível iniciar o pagamento.', code: 'BILLING_PROVIDER_ERROR' }); }
   });
-  router.get('/plans', permissionOnly('subscription.read', { requireSubscription: false }), (_req, res) => res.json(plans));
+  router.get('/plans', permissionOnly('subscription.read', { requireSubscription: false }), (_req, res) => res.json(paidPlansEnabled() ? plans : [freePlan]));
   router.get('/access/effective', (req: AuthenticatedRequest, res) => {
     const auth = req.auth!;
     const workspace = workspaces.find(item => item.id === auth.workspaceId)!;
@@ -2023,6 +2056,7 @@ export function createGovernanceRouter(options: { dataFile?: string | null; post
   router.post('/licenses', permissionOnly('licenses.manage'), requireSameOrigin, (req: AuthenticatedRequest, res) => {
     const workspace = workspaces.find(item => item.id === req.auth!.workspaceId)!;
     if (workspace.kind !== 'organization') return res.status(409).json({ error: 'Contas pessoais não utilizam licenças.' });
+    if (workspace.planId === 'free') return res.status(403).json({ error: 'Use as vagas incluídas no plano gratuito.' });
     const quantity = Number(req.body?.quantity);
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > 100) return res.status(400).json({ error: 'Informe uma quantidade de licenças entre 1 e 100.' });
     const createdAt = nowIso();
@@ -2097,8 +2131,9 @@ export function createGovernanceRouter(options: { dataFile?: string | null; post
     const resource = String(req.body?.resource || '') as UsageResource;
     const quantity = Number(req.body?.quantity);
     if (!usageResources.includes(resource) || !Number.isFinite(quantity) || quantity <= 0) return res.status(400).json({ error: 'Complemento inválido.' });
-    if (resource === 'clients') return res.status(409).json({ error: 'Clientes cadastrados não possuem cobrança por quantidade. Para uma operação separada, contrate uma licença gerenciada ou convide o cliente a assinar.', code: 'CLIENT_REGISTRATION_FREE' });
+    if (resource === 'clients') return res.status(409).json({ error: 'Clientes cadastrados não possuem cobrança por quantidade. Convide o cliente para criar uma conta própria.', code: 'CLIENT_REGISTRATION_FREE' });
     const subscription = subscriptions.find(item => item.workspaceId === req.auth!.workspaceId)!;
+    if (subscription.planId === 'free') return res.status(403).json({ error: 'O plano gratuito não oferece complementos.' });
     const addOn = { id: id('addon'), resource, quantity, status: 'active' as const, createdAt: nowIso() };
     subscription.addOns ||= []; subscription.addOns.push(addOn);
     const pool = usagePools.find(item => item.workspaceId === req.auth!.workspaceId)!;
