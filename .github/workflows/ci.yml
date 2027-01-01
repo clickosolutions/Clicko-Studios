@@ -87,7 +87,7 @@ jobs:
         run: python -m pytest --tb=line -q
 
   clicko-preview:
-    name: Publicar e verificar prévia estática da Clicko
+    name: Publicar e verificar prévia autenticada da Clicko
     needs: [node, python]
     if: github.repository == 'clickosolutions/Clicko-Studios' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
@@ -105,7 +105,11 @@ jobs:
       - run: npm ci
       - run: npm run build
       - id: preview
-        run: node scripts/stage-clicko-preview.mjs
+        env:
+          PUBLIC_APP_URL: https://clicko-studios-previa.vercel.app
+          CLICKO_API_ORIGIN: https://clicko-studios.onrender.com
+          CLICKO_YOUTUBE_TRIAL: 'true'
+        run: node scripts/stage-auth-vercel.mjs
       - name: Instalar CLI fora do projeto
         run: npm install --prefix "$RUNNER_TEMP/cli" --no-fund --no-audit vercel@68.6.0
       - name: Publicar somente o diretório público no projeto existente

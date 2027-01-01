@@ -24,6 +24,7 @@ for(const [route,status] of [['health',200],[trial?'ready/youtube':'ready',200],
 execFileSync(process.execPath,['scripts/verify-build.mjs']);
 const config=JSON.parse(readFileSync('vercel.json','utf8'));
 const html=readFileSync('dist/web/index.html','utf8');
+config.headers[0].headers.push({key:'X-Clicko-Build',value:createHash('sha256').update(html).digest('hex')});
 const inline=html.match(/<script data-clicko-theme-bootstrap>([\s\S]*?)<\/script>/)[1];
 // HTML parsers normalize Windows CRLF and lone CR before CSP hashes the script.
 const hash=createHash('sha256').update(inline.replace(/\r\n?/g,'\n')).digest('base64');
@@ -37,4 +38,5 @@ const dir=mkdtempSync(path.join(tmpdir(),'clicko-web-'));
 cpSync('dist/web',path.join(dir,'web'),{recursive:true,filter:source=>
   !['stitch','auth/README.md'].includes(path.relative('dist/web',source).split(path.sep).join('/'))});
 writeFileSync(path.join(dir,'vercel.json'),JSON.stringify(config,null,2),{flag:'wx'});
+if(process.env.GITHUB_OUTPUT) writeFileSync(process.env.GITHUB_OUTPUT,'dir='+dir+'\n',{flag:'a'});
 console.info(dir);

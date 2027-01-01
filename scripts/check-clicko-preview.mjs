@@ -26,4 +26,10 @@ for(let attempt=1;;attempt++){
   catch(error){if(attempt>=6)throw error;await wait(5000);}
 }
 for(let i=1;i<paths.length;i+=4)await Promise.all(paths.slice(i,i+4).map(verify));
-console.log('Verified static preview:',paths.length,'routes and JS bundle',expected);
+for (const [route,status] of [['health',200],['governance/auth/session',401],['governance/billing/catalog',401]]) {
+  const response=await fetch(origin+'/api/'+route,{redirect:'error',signal:AbortSignal.timeout(30000)});
+  assert.equal(response.status,status,route);
+  assert.match(response.headers.get('content-type') || '',/^application\/json/);
+  assert.match(response.headers.get('cache-control') || '',/no-store/i);
+}
+console.log('Verified authenticated preview:',paths.length,'routes, API and JS bundle',expected);
