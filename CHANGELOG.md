@@ -3,6 +3,103 @@
 Versões geradas automaticamente pelo workflow [Devlog e versão](.github/workflows/devlog.yml), seguindo [SemVer](https://semver.org/lang/pt-BR/) e Conventional Commits. Não edite o bloco abaixo à mão.
 
 <!-- versions:start -->
+## [0.23.28] — 01/01/2027
+
+- Alteração · Preserva API autenticada do Render nas publicações da Vercel e verifica rotas ([`564bf2e`](https://github.com/clickosolutions/Clicko-Studios/commit/564bf2ec9489a8430e0d716f21a44a1edbeece1a)) — loursice-boop (@loursice-boop)
+
+## [0.23.27] — 01/01/2027
+
+- Alteração · Ativa Free completo, suspende vendas e integra avanços de calendário, KLIC e voz ([`58c3b11`](https://github.com/clickosolutions/Clicko-Studios/commit/58c3b1180017bf705efb59dffe0caf060fe88239)) — loursice-boop (@loursice-boop)
+
+## [0.23.26] — 31/12/2026
+
+- Alteração · Permit authenticated calendar and analytics reads in the public preview without enabling delivery ([`d6b8118`](https://github.com/clickosolutions/Clicko-Studios/commit/d6b8118ccbf6ad11181d83d8bc2882cbc39de54b)) — loursice-boop (@loursice-boop)
+
+## [0.23.25] — 31/12/2026
+
+- Alteração · Resolve private Library uploads for scheduled YouTube and X delivery ([`dbac6ef`](https://github.com/clickosolutions/Clicko-Studios/commit/dbac6ef3f58e6fc38e5b0467125bff28d879cb19)) — loursice-boop (@loursice-boop)
+
+## [0.23.24] — 31/12/2026
+
+- Alteração · Integrate scoped social analytics, calendar delivery checks and gated YouTube and X uploads ([`26ddf6f`](https://github.com/clickosolutions/Clicko-Studios/commit/26ddf6fee27556b10b61697307104d3f5693594f)) — loursice-boop (@loursice-boop)
+
+## [0.23.23] — 31/12/2026
+
+- Alteração · Suspend Pinterest alongside LinkedIn and hide paused networks from customer surfaces ([`679cfc3`](https://github.com/clickosolutions/Clicko-Studios/commit/679cfc38ee0f48ecdb7b30938a8f53f0139ce586)) — loursice-boop (@loursice-boop)
+
+## [0.23.22] — 31/12/2026
+
+- Alteração · Initialize governance for standalone Threads callback tests ([`b31a2ff`](https://github.com/clickosolutions/Clicko-Studios/commit/b31a2ff6a196c90f686efbb7c6e075d973bf3444)) — loursice-boop (@loursice-boop)
+
+## [0.23.21] — 31/12/2026
+
+- Alteração · Verify Threads basic connections via profile and identify callback failures by stage ([`5600526`](https://github.com/clickosolutions/Clicko-Studios/commit/5600526a5072bf9e31d739c20bf8c1406108a12c)) — loursice-boop (@loursice-boop)
+
+## [0.23.20] — 30/12/2026
+
+- Alteração · Gate Threads preview connections on dedicated credentials and request basic access only ([`99fc786`](https://github.com/clickosolutions/Clicko-Studios/commit/99fc7866faa3dc402686f8d2f3784c03bbe803a5)) — loursice-boop (@loursice-boop)
+
+## [0.23.19] — 30/12/2026
+
+- Alteração · Suspend LinkedIn across Clicko while preserving stored accounts and scheduled jobs ([`a8d9598`](https://github.com/clickosolutions/Clicko-Studios/commit/a8d95985b874a5f0d7f48661f214e8a2c63a8931)) — loursice-boop (@loursice-boop)
+
+## [0.23.18] — 30/12/2026
+
+- Alteração · Remove Evolution shortcut from expanded and compact sidebar ([`b49962c`](https://github.com/clickosolutions/Clicko-Studios/commit/b49962c33f3962bfdd059908371eff4639f01661)) — loursice-boop (@loursice-boop)
+
+## [0.23.17] — 30/12/2026
+
+- Alteração · Enable read-only X OAuth with PKCE in the connections preview and free plan ([`310a134`](https://github.com/clickosolutions/Clicko-Studios/commit/310a134d99c20f35d7ffe774dbaceb157bf0a360)) — loursice-boop (@loursice-boop)
+
+## [0.23.16] — 30/12/2026
+
+- Alteração · Consolidate shared helpers, streamline dashboard and analytics, and isolate the preview scheduler ([`f665b22`](https://github.com/clickosolutions/Clicko-Studios/commit/f665b22d10ee4f46ae01f082fd41a440c818c97e)) — loursice-boop (@loursice-boop)
+
+## [0.23.15] — 30/12/2026
+
+- Alteração · Allow credential-gated Meta profile connections in read-only preview ([`fddabf3`](https://github.com/clickosolutions/Clicko-Studios/commit/fddabf3b74b4fede33aadb5a1ef04d6742ec48e2)) — loursice-boop (@loursice-boop)
+
+## [0.23.14] — 30/12/2026
+
+- Alteração · Accept TikTok v2 success envelopes during profile authorization and sync ([`912f0b0`](https://github.com/clickosolutions/Clicko-Studios/commit/912f0b09a8caf6c6995a9329dd1239e1e972fd39)) — loursice-boop (@loursice-boop)
+
+## [0.23.13] — 30/12/2026
+
+- Alteração · Initialize social storage before Render handoff without starting the scheduler ([`9b5e0f8`](https://github.com/clickosolutions/Clicko-Studios/commit/9b5e0f89907ae7926bd239560023be06a08bc42f)) — loursice-boop (@loursice-boop)
+
+## [0.23.12] — 30/12/2026
+
+- Alteração · Enable TikTok profile-only trial and serialize identity handoff during Render rollout ([`c2085fd`](https://github.com/clickosolutions/Clicko-Studios/commit/c2085fd305931b323169fa156561379862353f5e)) — loursice-boop (@loursice-boop)
+
+## [0.23.11] — 30/12/2026
+
+- Alteração · Use authenticated preview session to show plans without a second status request ([`6cb192e`](https://github.com/clickosolutions/Clicko-Studios/commit/6cb192eeb7b38abc323a9d9db45c579a21060649)) — loursice-boop (@loursice-boop)
+
+## [0.23.10] — 30/12/2026
+
+- Alteração · Restore authenticated plan status lookup for YouTube trial ([`0737716`](https://github.com/clickosolutions/Clicko-Studios/commit/073771696c7e5c3d7da4bba77532bf529b28d0c7)) — loursice-boop (@loursice-boop)
+
+## [0.23.9] — 30/12/2026
+
+- Alteração · Normalize CSP bootstrap hash for Windows builds and record YouTube preflight ([`135c8ba`](https://github.com/clickosolutions/Clicko-Studios/commit/135c8baad682a0573216523c0571892172fb5909)) — loursice-boop (@loursice-boop)
+
+## [0.23.8] — 30/12/2026
+
+- Alteração · Isola a homologação autenticada do YouTube e verifica os dois bancos sem liberar Studios ([`a167b50`](https://github.com/clickosolutions/Clicko-Studios/commit/a167b503343d4ab8aa97e9f0e5fdfd6ea8dc8330)) — loursice-boop
+
+## [0.23.7] — 30/12/2026
+
+- Alteração · Homologa acesso gratuito e fluxo de leitura do YouTube com validação de credenciais e isolamento das conexões ([`4a5aafb`](https://github.com/clickosolutions/Clicko-Studios/commit/4a5aafbd54acf5aa43c93aaa92e0bb13d99247f3)) — loursice-boop
+
+## [0.23.6] — 28/12/2026
+
+- Alteração · Valida perfis sociais por conta e isola o parser de anexos da KLIC no Windows ([`fe9f992`](https://github.com/clickosolutions/Clicko-Studios/commit/fe9f9921e3eac93be036f4a13a35fb23294c1acb)) — loursice-boop
+
+## [0.23.5] — 27/12/2026
+
+- CI · publica a prévia estática da main no projeto Vercel da Clicko e confere o bundle ([`88463ef`](https://github.com/clickosolutions/Clicko-Studios/commit/88463ef3d888b14b3ed6f91928c88beef6a0d7b0)) — loursice-boop
+- Alteração · Retira endereço Vercel desativado e exige origem de homologação explícita ([`7f825ff`](https://github.com/clickosolutions/Clicko-Studios/commit/7f825ff92b36aa2feaa7bdbe47bbd0b040d9d9f8)) — loursice-boop
+
 ## [0.23.4] — 27/12/2026
 
 - Alteração · Registra clickosolutions/Clicko-Studios como repositório exclusivo ([`cb0b737`](https://github.com/clickosolutions/Clicko-Studios/commit/cb0b737be2ecbcdf5592037fa876f3f2d37a31f2)) — loursice-boop (@loursice-boop)

@@ -1,7 +1,1475 @@
 {
-  "version": "0.23.4",
-  "lastSha": "3912e113e81643286431073f3e94b63ae64c80e4",
+  "version": "0.23.28",
+  "lastSha": "564bf2ec9489a8430e0d716f21a44a1edbeece1a",
   "entries": [
+    {
+      "sha": "564bf2ec9489a8430e0d716f21a44a1edbeece1a",
+      "version": "0.23.28",
+      "previousVersion": "0.23.27",
+      "date": "2027-01-01T19:24:45-03:00",
+      "author": "loursice-boop",
+      "login": "loursice-boop",
+      "type": "other",
+      "scope": null,
+      "breaking": false,
+      "subject": "Preserva API autenticada do Render nas publicações da Vercel e verifica rotas",
+      "body": "",
+      "fileCount": 3,
+      "files": [
+        {
+          "status": "M",
+          "path": ".github/workflows/ci.yml"
+        },
+        {
+          "status": "M",
+          "path": "scripts/check-clicko-preview.mjs"
+        },
+        {
+          "status": "M",
+          "path": "scripts/stage-auth-vercel.mjs"
+        }
+      ]
+    },
+    {
+      "sha": "58c3b1180017bf705efb59dffe0caf060fe88239",
+      "version": "0.23.27",
+      "previousVersion": "0.23.26",
+      "date": "2027-01-01T19:24:45-03:00",
+      "author": "loursice-boop",
+      "login": "loursice-boop",
+      "type": "other",
+      "scope": null,
+      "breaking": false,
+      "subject": "Ativa Free completo, suspende vendas e integra avanços de calendário, KLIC e voz",
+      "body": "",
+      "fileCount": 64,
+      "files": [
+        {
+          "status": "M",
+          "path": "Clicko - Desenvolvimento/01 Produto/Mapa do produto.md"
+        },
+        {
+          "status": "M",
+          "path": "Clicko - Desenvolvimento/02 Planejamento/Roadmap.md"
+        },
+        {
+          "status": "M",
+          "path": "\"Clicko - Desenvolvimento/03 Hist\\303\\263rico/Devlog.md\""
+        },
+        {
+          "status": "A",
+          "path": "backend/app/plan_policy.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/app/routers/auth.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/app/routers/workspace_features.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/app/routers/workspaces.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/tests/test_local_agents.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/tests/test_workspace_features.py"
+        },
+        {
+          "status": "M",
+          "path": "docs/calendario-redes-homologacao.md"
+        },
+        {
+          "status": "A",
+          "path": "docs/klic-local.md"
+        },
+        {
+          "status": "M",
+          "path": "package.json"
+        },
+        {
+          "status": "A",
+          "path": "scripts/check-klic-local.ts"
+        },
+        {
+          "status": "A",
+          "path": "scripts/check-social-pilot.mjs"
+        },
+        {
+          "status": "A",
+          "path": "scripts/check-social-pilot.test.mjs"
+        },
+        {
+          "status": "A",
+          "path": "scripts/klic-local.mjs"
+        },
+        {
+          "status": "A",
+          "path": "scripts/klic-voice.py"
+        },
+        {
+          "status": "M",
+          "path": "server.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/billing.test.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/governance.test.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/governance.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/integrations.test.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/integrations.ts"
+        },
+        {
+          "status": "A",
+          "path": "server/integrations/postMetrics.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/integrations/types.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/klic/adapters.ts"
+        },
+        {
+          "status": "A",
+          "path": "server/klic/connectionAnswer.test.ts"
+        },
+        {
+          "status": "A",
+          "path": "server/klic/connectionAnswer.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/klic/context.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/klic/conversationRouter.ts"
+        },
+        {
+          "status": "A",
+          "path": "server/klic/localChat.test.ts"
+        },
+        {
+          "status": "A",
+          "path": "server/klic/localChat.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/klic/localProduction.test.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/klic/localProduction.ts"
+        },
+        {
+          "status": "A",
+          "path": "server/klic/operationalAnswer.test.ts"
+        },
+        {
+          "status": "A",
+          "path": "server/klic/operationalAnswer.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/klic/orchestrator.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/klic/providerErrors.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/klic/router.ts"
+        },
+        {
+          "status": "A",
+          "path": "server/klic/socialInsights.test.ts"
+        }
+      ]
+    },
+    {
+      "sha": "d6b8118ccbf6ad11181d83d8bc2882cbc39de54b",
+      "version": "0.23.26",
+      "previousVersion": "0.23.25",
+      "date": "2026-12-31T17:20:40-03:00",
+      "author": "loursice-boop",
+      "login": "loursice-boop",
+      "type": "other",
+      "scope": null,
+      "breaking": false,
+      "subject": "Permit authenticated calendar and analytics reads in the public preview without enabling delivery",
+      "body": "",
+      "fileCount": 3,
+      "files": [
+        {
+          "status": "M",
+          "path": "server.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/production.test.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/production.ts"
+        }
+      ]
+    },
+    {
+      "sha": "dbac6ef3f58e6fc38e5b0467125bff28d879cb19",
+      "version": "0.23.25",
+      "previousVersion": "0.23.24",
+      "date": "2026-12-31T17:07:00-03:00",
+      "author": "loursice-boop",
+      "login": "loursice-boop",
+      "type": "other",
+      "scope": null,
+      "breaking": false,
+      "subject": "Resolve private Library uploads for scheduled YouTube and X delivery",
+      "body": "",
+      "fileCount": 13,
+      "files": [
+        {
+          "status": "M",
+          "path": "docs/calendario-redes-homologacao.md"
+        },
+        {
+          "status": "M",
+          "path": "server/governance.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/integrations.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/integrations/binaryMedia.test.ts"
+        },
+        {
+          "status": "A",
+          "path": "server/integrations/libraryMedia.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/integrations/providers/binaryMedia.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/integrations/providers/x.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/integrations/providers/youtube.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/integrations/scheduling.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/integrations/types.ts"
+        },
+        {
+          "status": "M",
+          "path": "src/components/EditorialCalendarView.tsx"
+        },
+        {
+          "status": "M",
+          "path": "src/operations/publicationRequest.ts"
+        },
+        {
+          "status": "M",
+          "path": "src/types.ts"
+        }
+      ]
+    },
+    {
+      "sha": "26ddf6fee27556b10b61697307104d3f5693594f",
+      "version": "0.23.24",
+      "previousVersion": "0.23.23",
+      "date": "2026-12-31T13:32:55-03:00",
+      "author": "loursice-boop",
+      "login": "loursice-boop",
+      "type": "other",
+      "scope": null,
+      "breaking": false,
+      "subject": "Integrate scoped social analytics, calendar delivery checks and gated YouTube and X uploads",
+      "body": "",
+      "fileCount": 29,
+      "files": [
+        {
+          "status": "A",
+          "path": "docs/calendario-redes-homologacao.md"
+        },
+        {
+          "status": "M",
+          "path": "scripts/qa-social-store.mjs"
+        },
+        {
+          "status": "M",
+          "path": "server/governance.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/integrations.test.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/integrations.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/integrations/analytics.ts"
+        },
+        {
+          "status": "A",
+          "path": "server/integrations/binaryMedia.test.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/integrations/postgresRepository.ts"
+        },
+        {
+          "status": "A",
+          "path": "server/integrations/providers/binaryMedia.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/integrations/providers/meta.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/integrations/providers/shared.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/integrations/providers/threads.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/integrations/providers/tiktok.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/integrations/providers/x.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/integrations/providers/youtube.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/integrations/publishing.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/integrations/repository.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/integrations/scheduling.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/integrations/types.ts"
+        },
+        {
+          "status": "M",
+          "path": "src/analytics/analyticsModel.test.ts"
+        },
+        {
+          "status": "M",
+          "path": "src/analytics/analyticsModel.ts"
+        },
+        {
+          "status": "M",
+          "path": "src/analytics/providerSnapshot.ts"
+        },
+        {
+          "status": "M",
+          "path": "src/analytics/useAnalyticsReport.ts"
+        },
+        {
+          "status": "M",
+          "path": "src/components/AnalyticsIntelligenceView.tsx"
+        },
+        {
+          "status": "M",
+          "path": "src/components/ConnectedAccountsView.tsx"
+        },
+        {
+          "status": "M",
+          "path": "src/components/EditorialCalendarView.tsx"
+        },
+        {
+          "status": "M",
+          "path": "src/operations/publicationRequest.test.ts"
+        },
+        {
+          "status": "M",
+          "path": "src/operations/publicationRequest.ts"
+        },
+        {
+          "status": "M",
+          "path": "src/types.ts"
+        }
+      ]
+    },
+    {
+      "sha": "679cfc38ee0f48ecdb7b30938a8f53f0139ce586",
+      "version": "0.23.23",
+      "previousVersion": "0.23.22",
+      "date": "2026-12-31T11:33:12-03:00",
+      "author": "loursice-boop",
+      "login": "loursice-boop",
+      "type": "other",
+      "scope": null,
+      "breaking": false,
+      "subject": "Suspend Pinterest alongside LinkedIn and hide paused networks from customer surfaces",
+      "body": "",
+      "fileCount": 17,
+      "files": [
+        {
+          "status": "M",
+          "path": "scripts/stage-auth-vercel.mjs"
+        },
+        {
+          "status": "M",
+          "path": "server.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/integrations.test.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/integrations/types.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/klic/actions.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/production.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/radar.ts"
+        },
+        {
+          "status": "M",
+          "path": "src/analytics/analyticsModel.ts"
+        },
+        {
+          "status": "M",
+          "path": "src/components/ConnectedAccountsView.tsx"
+        },
+        {
+          "status": "M",
+          "path": "src/components/CreationStudioView.tsx"
+        },
+        {
+          "status": "M",
+          "path": "src/components/KlicRadarSection.tsx"
+        },
+        {
+          "status": "M",
+          "path": "src/components/PublicComplianceView.tsx"
+        },
+        {
+          "status": "M",
+          "path": "src/components/PublishedHistory.tsx"
+        },
+        {
+          "status": "M",
+          "path": "src/components/SpotlightModal.tsx"
+        },
+        {
+          "status": "M",
+          "path": "src/data/supportContent.ts"
+        },
+        {
+          "status": "M",
+          "path": "src/operations/socialConnections.test.ts"
+        },
+        {
+          "status": "M",
+          "path": "src/operations/socialConnections.ts"
+        }
+      ]
+    },
+    {
+      "sha": "b31a2ff6a196c90f686efbb7c6e075d973bf3444",
+      "version": "0.23.22",
+      "previousVersion": "0.23.21",
+      "date": "2026-12-31T10:20:36-03:00",
+      "author": "loursice-boop",
+      "login": "loursice-boop",
+      "type": "other",
+      "scope": null,
+      "breaking": false,
+      "subject": "Initialize governance for standalone Threads callback tests",
+      "body": "",
+      "fileCount": 1,
+      "files": [
+        {
+          "status": "M",
+          "path": "server/integrations.test.ts"
+        }
+      ]
+    },
+    {
+      "sha": "5600526a5072bf9e31d739c20bf8c1406108a12c",
+      "version": "0.23.21",
+      "previousVersion": "0.23.20",
+      "date": "2026-12-31T10:18:57-03:00",
+      "author": "loursice-boop",
+      "login": "loursice-boop",
+      "type": "other",
+      "scope": null,
+      "breaking": false,
+      "subject": "Verify Threads basic connections via profile and identify callback failures by stage",
+      "body": "",
+      "fileCount": 3,
+      "files": [
+        {
+          "status": "M",
+          "path": "server/integrations.test.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/integrations.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/integrations/types.ts"
+        }
+      ]
+    },
+    {
+      "sha": "99fc7866faa3dc402686f8d2f3784c03bbe803a5",
+      "version": "0.23.20",
+      "previousVersion": "0.23.19",
+      "date": "2026-12-30T23:48:52-03:00",
+      "author": "loursice-boop",
+      "login": "loursice-boop",
+      "type": "other",
+      "scope": null,
+      "breaking": false,
+      "subject": "Gate Threads preview connections on dedicated credentials and request basic access only",
+      "body": "",
+      "fileCount": 7,
+      "files": [
+        {
+          "status": "M",
+          "path": "Clicko - Desenvolvimento/01 Produto/Mapa do produto.md"
+        },
+        {
+          "status": "M",
+          "path": "\"Clicko - Desenvolvimento/03 Hist\\303\\263rico/Devlog.md\""
+        },
+        {
+          "status": "M",
+          "path": "server/integrations.test.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/integrations.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/integrations/providers/threads.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/production.test.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/production.ts"
+        }
+      ]
+    },
+    {
+      "sha": "a8d95985b874a5f0d7f48661f214e8a2c63a8931",
+      "version": "0.23.19",
+      "previousVersion": "0.23.18",
+      "date": "2026-12-30T23:43:42-03:00",
+      "author": "loursice-boop",
+      "login": "loursice-boop",
+      "type": "other",
+      "scope": null,
+      "breaking": false,
+      "subject": "Suspend LinkedIn across Clicko while preserving stored accounts and scheduled jobs",
+      "body": "",
+      "fileCount": 31,
+      "files": [
+        {
+          "status": "M",
+          "path": ".env.example"
+        },
+        {
+          "status": "M",
+          "path": "Clicko - Desenvolvimento/01 Produto/Mapa do produto.md"
+        },
+        {
+          "status": "M",
+          "path": "Clicko - Desenvolvimento/02 Planejamento/Roadmap.md"
+        },
+        {
+          "status": "M",
+          "path": "\"Clicko - Desenvolvimento/03 Hist\\303\\263rico/Devlog.md\""
+        },
+        {
+          "status": "M",
+          "path": "scripts/configure-social-env.mjs"
+        },
+        {
+          "status": "M",
+          "path": "scripts/import-social-credential-from-clipboard.ps1"
+        },
+        {
+          "status": "M",
+          "path": "scripts/import-social-credential-local.mjs"
+        },
+        {
+          "status": "M",
+          "path": "server.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/governance.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/integrations.test.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/integrations.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/integrations/postgresRepository.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/integrations/providers/linkedin.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/integrations/providers/registry.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/integrations/repository.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/integrations/types.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/klic/actions.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/production.test.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/production.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/radar.ts"
+        },
+        {
+          "status": "M",
+          "path": "src/analytics/analyticsDemo.ts"
+        },
+        {
+          "status": "M",
+          "path": "src/components/ConnectedAccountsView.tsx"
+        },
+        {
+          "status": "M",
+          "path": "src/components/CreationStudioView.tsx"
+        },
+        {
+          "status": "M",
+          "path": "src/components/EditorialCalendarView.tsx"
+        },
+        {
+          "status": "M",
+          "path": "src/components/KlicRadarSection.tsx"
+        },
+        {
+          "status": "M",
+          "path": "src/components/PublicComplianceView.tsx"
+        },
+        {
+          "status": "M",
+          "path": "src/components/SpotlightModal.tsx"
+        },
+        {
+          "status": "M",
+          "path": "src/components/StrategyView.tsx"
+        },
+        {
+          "status": "M",
+          "path": "src/context/OperationsContext.tsx"
+        },
+        {
+          "status": "M",
+          "path": "src/data/mockData.ts"
+        },
+        {
+          "status": "M",
+          "path": "src/data/supportContent.ts"
+        }
+      ]
+    },
+    {
+      "sha": "b49962c33f3962bfdd059908371eff4639f01661",
+      "version": "0.23.18",
+      "previousVersion": "0.23.17",
+      "date": "2026-12-30T23:43:41-03:00",
+      "author": "loursice-boop",
+      "login": "loursice-boop",
+      "type": "other",
+      "scope": null,
+      "breaking": false,
+      "subject": "Remove Evolution shortcut from expanded and compact sidebar",
+      "body": "",
+      "fileCount": 1,
+      "files": [
+        {
+          "status": "M",
+          "path": "src/components/Sidebar.tsx"
+        }
+      ]
+    },
+    {
+      "sha": "310a134d99c20f35d7ffe774dbaceb157bf0a360",
+      "version": "0.23.17",
+      "previousVersion": "0.23.16",
+      "date": "2026-12-30T23:24:01-03:00",
+      "author": "loursice-boop",
+      "login": "loursice-boop",
+      "type": "other",
+      "scope": null,
+      "breaking": false,
+      "subject": "Enable read-only X OAuth with PKCE in the connections preview and free plan",
+      "body": "",
+      "fileCount": 5,
+      "files": [
+        {
+          "status": "M",
+          "path": "server/integrations.test.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/integrations.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/integrations/providers/x.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/production.test.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/production.ts"
+        }
+      ]
+    },
+    {
+      "sha": "f665b22d10ee4f46ae01f082fd41a440c818c97e",
+      "version": "0.23.16",
+      "previousVersion": "0.23.15",
+      "date": "2026-12-30T22:35:22-03:00",
+      "author": "loursice-boop",
+      "login": "loursice-boop",
+      "type": "other",
+      "scope": null,
+      "breaking": false,
+      "subject": "Consolidate shared helpers, streamline dashboard and analytics, and isolate the preview scheduler",
+      "body": "",
+      "fileCount": 25,
+      "files": [
+        {
+          "status": "M",
+          "path": "Clicko - Desenvolvimento/01 Produto/Mapa do produto.md"
+        },
+        {
+          "status": "M",
+          "path": "Clicko - Desenvolvimento/02 Planejamento/Roadmap.md"
+        },
+        {
+          "status": "M",
+          "path": "\"Clicko - Desenvolvimento/03 Hist\\303\\263rico/Devlog.md\""
+        },
+        {
+          "status": "M",
+          "path": "backend/app/routers/studios.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/app/services/studios/craft_blender.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/app/services/studios/material_effects.py"
+        },
+        {
+          "status": "M",
+          "path": "backend/scripts/recompile_motion_canvas_plan.py"
+        },
+        {
+          "status": "M",
+          "path": "scripts/run-audit-tests.cjs"
+        },
+        {
+          "status": "M",
+          "path": "server/governance.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/integrations.test.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/integrations.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/integrations/providers/pinterest.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/integrations/providers/shared.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/integrations/providers/x.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/klic/router.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/klic/store.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/production.ts"
+        },
+        {
+          "status": "A",
+          "path": "server/security/cookies.ts"
+        },
+        {
+          "status": "M",
+          "path": "src/analytics/analyticsWorkbench.ts"
+        },
+        {
+          "status": "M",
+          "path": "src/analytics/useAnalyticsReport.ts"
+        },
+        {
+          "status": "M",
+          "path": "src/components/EditorialCalendarView.tsx"
+        },
+        {
+          "status": "M",
+          "path": "src/components/PublishedHistory.tsx"
+        },
+        {
+          "status": "M",
+          "path": "src/components/dashboardOperationalModel.ts"
+        },
+        {
+          "status": "M",
+          "path": "src/utils/calendarDates.ts"
+        },
+        {
+          "status": "M",
+          "path": "workers/material-effects/matte.py"
+        }
+      ]
+    },
+    {
+      "sha": "fddabf3b74b4fede33aadb5a1ef04d6742ec48e2",
+      "version": "0.23.15",
+      "previousVersion": "0.23.14",
+      "date": "2026-12-30T18:57:38-03:00",
+      "author": "loursice-boop",
+      "login": "loursice-boop",
+      "type": "other",
+      "scope": null,
+      "breaking": false,
+      "subject": "Allow credential-gated Meta profile connections in read-only preview",
+      "body": "",
+      "fileCount": 4,
+      "files": [
+        {
+          "status": "M",
+          "path": "\"Clicko - Desenvolvimento/03 Hist\\303\\263rico/Devlog.md\""
+        },
+        {
+          "status": "M",
+          "path": "server/integrations.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/production.test.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/production.ts"
+        }
+      ]
+    },
+    {
+      "sha": "912f0b09a8caf6c6995a9329dd1239e1e972fd39",
+      "version": "0.23.14",
+      "previousVersion": "0.23.13",
+      "date": "2026-12-30T18:42:54-03:00",
+      "author": "loursice-boop",
+      "login": "loursice-boop",
+      "type": "other",
+      "scope": null,
+      "breaking": false,
+      "subject": "Accept TikTok v2 success envelopes during profile authorization and sync",
+      "body": "",
+      "fileCount": 3,
+      "files": [
+        {
+          "status": "M",
+          "path": "\"Clicko - Desenvolvimento/03 Hist\\303\\263rico/Devlog.md\""
+        },
+        {
+          "status": "M",
+          "path": "server/integrations.test.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/integrations/http.ts"
+        }
+      ]
+    },
+    {
+      "sha": "9b5e0f89907ae7926bd239560023be06a08bc42f",
+      "version": "0.23.13",
+      "previousVersion": "0.23.12",
+      "date": "2026-12-30T18:33:30-03:00",
+      "author": "loursice-boop",
+      "login": "loursice-boop",
+      "type": "other",
+      "scope": null,
+      "breaking": false,
+      "subject": "Initialize social storage before Render handoff without starting the scheduler",
+      "body": "",
+      "fileCount": 4,
+      "files": [
+        {
+          "status": "M",
+          "path": "\"Clicko - Desenvolvimento/03 Hist\\303\\263rico/Devlog.md\""
+        },
+        {
+          "status": "M",
+          "path": "server.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/integrations.test.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/integrations.ts"
+        }
+      ]
+    },
+    {
+      "sha": "c2085fd305931b323169fa156561379862353f5e",
+      "version": "0.23.12",
+      "previousVersion": "0.23.11",
+      "date": "2026-12-30T17:46:17-03:00",
+      "author": "loursice-boop",
+      "login": "loursice-boop",
+      "type": "other",
+      "scope": null,
+      "breaking": false,
+      "subject": "Enable TikTok profile-only trial and serialize identity handoff during Render rollout",
+      "body": "",
+      "fileCount": 9,
+      "files": [
+        {
+          "status": "M",
+          "path": "Clicko - Desenvolvimento/01 Produto/Mapa do produto.md"
+        },
+        {
+          "status": "M",
+          "path": "Clicko - Desenvolvimento/02 Planejamento/Roadmap.md"
+        },
+        {
+          "status": "M",
+          "path": "\"Clicko - Desenvolvimento/03 Hist\\303\\263rico/Devlog.md\""
+        },
+        {
+          "status": "M",
+          "path": "server.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/integrations.test.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/integrations.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/integrations/providers/tiktok.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/production.test.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/production.ts"
+        }
+      ]
+    },
+    {
+      "sha": "6cb192eeb7b38abc323a9d9db45c579a21060649",
+      "version": "0.23.11",
+      "previousVersion": "0.23.10",
+      "date": "2026-12-30T17:02:18-03:00",
+      "author": "loursice-boop",
+      "login": "loursice-boop",
+      "type": "other",
+      "scope": null,
+      "breaking": false,
+      "subject": "Use authenticated preview session to show plans without a second status request",
+      "body": "",
+      "fileCount": 4,
+      "files": [
+        {
+          "status": "M",
+          "path": "Clicko - Desenvolvimento/01 Produto/Mapa do produto.md"
+        },
+        {
+          "status": "M",
+          "path": "\"Clicko - Desenvolvimento/03 Hist\\303\\263rico/Devlog.md\""
+        },
+        {
+          "status": "M",
+          "path": "scripts/stage-auth-vercel.mjs"
+        },
+        {
+          "status": "M",
+          "path": "src/components/SubscriptionExperience.tsx"
+        }
+      ]
+    },
+    {
+      "sha": "073771696c7e5c3d7da4bba77532bf529b28d0c7",
+      "version": "0.23.10",
+      "previousVersion": "0.23.9",
+      "date": "2026-12-30T16:58:14-03:00",
+      "author": "loursice-boop",
+      "login": "loursice-boop",
+      "type": "other",
+      "scope": null,
+      "breaking": false,
+      "subject": "Restore authenticated plan status lookup for YouTube trial",
+      "body": "",
+      "fileCount": 5,
+      "files": [
+        {
+          "status": "M",
+          "path": "Clicko - Desenvolvimento/01 Produto/Mapa do produto.md"
+        },
+        {
+          "status": "M",
+          "path": "\"Clicko - Desenvolvimento/03 Hist\\303\\263rico/Devlog.md\""
+        },
+        {
+          "status": "M",
+          "path": "scripts/stage-auth-vercel.mjs"
+        },
+        {
+          "status": "M",
+          "path": "server/production.test.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/production.ts"
+        }
+      ]
+    },
+    {
+      "sha": "135c8baad682a0573216523c0571892172fb5909",
+      "version": "0.23.9",
+      "previousVersion": "0.23.8",
+      "date": "2026-12-30T13:01:30-03:00",
+      "author": "loursice-boop",
+      "login": "loursice-boop",
+      "type": "other",
+      "scope": null,
+      "breaking": false,
+      "subject": "Normalize CSP bootstrap hash for Windows builds and record YouTube preflight",
+      "body": "",
+      "fileCount": 4,
+      "files": [
+        {
+          "status": "M",
+          "path": "Clicko - Desenvolvimento/01 Produto/Mapa do produto.md"
+        },
+        {
+          "status": "M",
+          "path": "Clicko - Desenvolvimento/02 Planejamento/Roadmap.md"
+        },
+        {
+          "status": "M",
+          "path": "\"Clicko - Desenvolvimento/03 Hist\\303\\263rico/Devlog.md\""
+        },
+        {
+          "status": "M",
+          "path": "scripts/stage-auth-vercel.mjs"
+        }
+      ]
+    },
+    {
+      "sha": "a167b503343d4ab8aa97e9f0e5fdfd6ea8dc8330",
+      "version": "0.23.8",
+      "previousVersion": "0.23.7",
+      "date": "2026-12-30T12:53:43-03:00",
+      "author": "loursice-boop",
+      "login": null,
+      "type": "other",
+      "scope": null,
+      "breaking": false,
+      "subject": "Isola a homologação autenticada do YouTube e verifica os dois bancos sem liberar Studios",
+      "body": "",
+      "fileCount": 6,
+      "files": [
+        {
+          "status": "M",
+          "path": "Clicko - Desenvolvimento/01 Produto/Mapa do produto.md"
+        },
+        {
+          "status": "M",
+          "path": "\"Clicko - Desenvolvimento/03 Hist\\303\\263rico/Devlog.md\""
+        },
+        {
+          "status": "M",
+          "path": "scripts/stage-auth-vercel.mjs"
+        },
+        {
+          "status": "M",
+          "path": "server.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/production.test.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/production.ts"
+        }
+      ]
+    },
+    {
+      "sha": "4a5aafbd54acf5aa43c93aaa92e0bb13d99247f3",
+      "version": "0.23.7",
+      "previousVersion": "0.23.6",
+      "date": "2026-12-30T12:47:43-03:00",
+      "author": "loursice-boop",
+      "login": null,
+      "type": "other",
+      "scope": null,
+      "breaking": false,
+      "subject": "Homologa acesso gratuito e fluxo de leitura do YouTube com validação de credenciais e isolamento das conexões",
+      "body": "",
+      "fileCount": 28,
+      "files": [
+        {
+          "status": "M",
+          "path": ".env.example"
+        },
+        {
+          "status": "M",
+          "path": "Clicko - Desenvolvimento/01 Produto/Mapa do produto.md"
+        },
+        {
+          "status": "M",
+          "path": "Clicko - Desenvolvimento/02 Planejamento/Roadmap.md"
+        },
+        {
+          "status": "M",
+          "path": "\"Clicko - Desenvolvimento/03 Hist\\303\\263rico/Devlog.md\""
+        },
+        {
+          "status": "M",
+          "path": "server/billing.test.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/governance.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/integrations.test.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/integrations.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/integrations/errors.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/integrations/http.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/integrations/postgresRepository.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/integrations/providers/meta.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/integrations/providers/youtube.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/integrations/repository.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/integrations/types.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/production.test.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/production.ts"
+        },
+        {
+          "status": "M",
+          "path": "src/App.tsx"
+        },
+        {
+          "status": "A",
+          "path": "src/components/ConnectedAccountsView.css"
+        },
+        {
+          "status": "M",
+          "path": "src/components/ConnectedAccountsView.tsx"
+        },
+        {
+          "status": "M",
+          "path": "src/components/DashboardEditorialView.tsx"
+        },
+        {
+          "status": "M",
+          "path": "src/components/SubscriptionExperience.css"
+        },
+        {
+          "status": "M",
+          "path": "src/components/SubscriptionExperience.tsx"
+        },
+        {
+          "status": "M",
+          "path": "src/components/SubscriptionView.tsx"
+        },
+        {
+          "status": "M",
+          "path": "src/components/ThemeSystem.css"
+        },
+        {
+          "status": "M",
+          "path": "src/context/GovernanceContext.tsx"
+        },
+        {
+          "status": "M",
+          "path": "src/operations/socialConnections.ts"
+        },
+        {
+          "status": "M",
+          "path": "src/types.ts"
+        }
+      ]
+    },
+    {
+      "sha": "fe9f9921e3eac93be036f4a13a35fb23294c1acb",
+      "version": "0.23.6",
+      "previousVersion": "0.23.5",
+      "date": "2026-12-28T19:28:22-03:00",
+      "author": "loursice-boop",
+      "login": null,
+      "type": "other",
+      "scope": null,
+      "breaking": false,
+      "subject": "Valida perfis sociais por conta e isola o parser de anexos da KLIC no Windows",
+      "body": "",
+      "fileCount": 9,
+      "files": [
+        {
+          "status": "M",
+          "path": "Clicko - Desenvolvimento/01 Produto/Mapa do produto.md"
+        },
+        {
+          "status": "M",
+          "path": "Clicko - Desenvolvimento/02 Planejamento/Roadmap.md"
+        },
+        {
+          "status": "M",
+          "path": "\"Clicko - Desenvolvimento/03 Hist\\303\\263rico/Devlog.md\""
+        },
+        {
+          "status": "M",
+          "path": "server/integrations.test.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/integrations.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/integrations/providers/tiktok.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/klic/attachmentProcessing.ts"
+        },
+        {
+          "status": "M",
+          "path": "server/klic/attachmentWorker.ts"
+        },
+        {
+          "status": "M",
+          "path": "src/components/ConnectedAccountsView.tsx"
+        }
+      ]
+    },
+    {
+      "sha": "88463ef3d888b14b3ed6f91928c88beef6a0d7b0",
+      "version": "0.23.5",
+      "previousVersion": "0.23.5",
+      "date": "2026-12-27T20:41:05-03:00",
+      "author": "loursice-boop",
+      "login": null,
+      "type": "ci",
+      "scope": null,
+      "breaking": false,
+      "subject": "publica a prévia estática da main no projeto Vercel da Clicko e confere o bundle",
+      "body": "",
+      "fileCount": 6,
+      "files": [
+        {
+          "status": "M",
+          "path": ".github/workflows/ci.yml"
+        },
+        {
+          "status": "M",
+          "path": "Clicko - Desenvolvimento/01 Produto/Mapa do produto.md"
+        },
+        {
+          "status": "M",
+          "path": "Clicko - Desenvolvimento/02 Planejamento/Roadmap.md"
+        },
+        {
+          "status": "M",
+          "path": "\"Clicko - Desenvolvimento/03 Hist\\303\\263rico/Devlog.md\""
+        },
+        {
+          "status": "A",
+          "path": "scripts/check-clicko-preview.mjs"
+        },
+        {
+          "status": "A",
+          "path": "scripts/stage-clicko-preview.mjs"
+        }
+      ]
+    },
+    {
+      "sha": "7f825ff92b36aa2feaa7bdbe47bbd0b040d9d9f8",
+      "version": "0.23.5",
+      "previousVersion": "0.23.4",
+      "date": "2026-12-27T18:04:09-03:00",
+      "author": "loursice-boop",
+      "login": null,
+      "type": "other",
+      "scope": null,
+      "breaking": false,
+      "subject": "Retira endereço Vercel desativado e exige origem de homologação explícita",
+      "body": "",
+      "fileCount": 7,
+      "files": [
+        {
+          "status": "M",
+          "path": "\"Clicko - Desenvolvimento/01 Produto/Homologa\\303\\247\\303\\243o p\\303\\272blica 02.md\""
+        },
+        {
+          "status": "M",
+          "path": "\"Clicko - Desenvolvimento/01 Produto/Homologa\\303\\247\\303\\243o p\\303\\272blica 03.md\""
+        },
+        {
+          "status": "M",
+          "path": "Clicko - Desenvolvimento/01 Produto/Mapa do produto.md"
+        },
+        {
+          "status": "M",
+          "path": "Clicko - Desenvolvimento/02 Planejamento/Roadmap.md"
+        },
+        {
+          "status": "M",
+          "path": "\"Clicko - Desenvolvimento/03 Hist\\303\\263rico/Devlog.md\""
+        },
+        {
+          "status": "M",
+          "path": "deploy/homologacao.json"
+        },
+        {
+          "status": "M",
+          "path": "scripts/public-origins.test.mjs"
+        }
+      ]
+    },
     {
       "sha": "cb0b737be2ecbcdf5592037fa876f3f2d37a31f2",
       "version": "0.23.4",
